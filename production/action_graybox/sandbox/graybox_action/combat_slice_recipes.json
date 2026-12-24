@@ -1,0 +1,12 @@
+{
+  "overrides": {
+    "light":{"assist_cone_deg":15.0,"assist_yaw_deg":4.0,"assist_rate_deg_s":72.0,"tolerance_m":0.018,"hold_steps":[1,1,2]},
+    "heavy":{"tolerance_m":0.027,"hold_steps":[2,3,4]},
+    "thrust":{"assist_cone_deg":24.0,"assist_yaw_deg":12.0,"assist_rate_deg_s":120.0,"assist_lunge_m":0.14,"assist_axis_m":0.23,"tolerance_m":0.026,"tip_tolerance_m":0.016,"hold_steps":[1,1,2]},
+    "power_thrust":{"assist_cone_deg":24.0,"assist_yaw_deg":12.0,"assist_rate_deg_s":120.0,"assist_lunge_m":0.14,"assist_axis_m":0.23,"tolerance_m":0.023,"tip_tolerance_m":0.018,"hold_steps":[1,2,2]}
+  },
+  "recipes":[
+    {"id":"double_thrust","base":"thrust","label":"连刺 · 两段","pose_tag":"double_thrust","windup":0.115,"active":0.218,"recovery":0.206,"lunge":0.22,"lunge_time":0.085,"hold_steps":[1,1,1],"strike_windows":[[0.124,0.156,0.185],[0.237,0.277,0.320]],"dodge_cancel_s":0.201},
+    {"id":"charge_slash","base":"heavy","label":"蓄力斩","pose_tag":"charge_slash","anchor_tag":"paired","windup":0.19,"active":0.15,"recovery":0.34,"contact_open_phase":0.25,"contact_peak_phase":0.54,"follow_phase":0.17,"lunge":0.15,"lunge_time":0.12,"reach":2.07,"arc_deg":146.0,"strike_width":0.18,"charge_cap_s":0.62,"wind_move":0.32,"recoil_mps":0.0,"dodge_cancel_s":0.065,"buffer":0.12,"hold_steps":[3,4,5]}
+  ]
+}

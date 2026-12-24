@@ -1,0 +1,18 @@
+{
+  "variants": [
+    {"label":"原版法棍","sequence":["light","thrust","heavy"]},
+    {"label":"升级突刺","sequence":["power_thrust"]},
+    {"label":"棍花","sequence":["flourish"]},
+    {"label":"蓄力冲击波","sequence":["charge_wave"]},
+    {"label":"回旋飞饼","sequence":["flatbread"]}
+  ],
+  "overrides": {
+    "thrust":{"pose_tag":"thrust","anchor_tag":"palm"}
+  },
+  "recipes":[
+    {"id":"power_thrust","base":"thrust","label":"升级突刺","pose_tag":"thrust","anchor_tag":"palm","windup":0.18,"active":0.09,"recovery":0.24,"lunge":0.31,"lunge_time":0.09,"reach":2.50,"strike_width":0.15},
+    {"id":"flourish","base":"heavy","label":"棍花","module":"Orbit","pose_tag":"spin","anchor_tag":"shoulder","windup":0.23,"active":0.30,"recovery":0.27,"arc_deg":310.0,"reach":1.70,"orbit_inner_m":0.76,"strike_width":0.14,"lunge":0.0,"hitstop":0.038},
+    {"id":"charge_wave","base":"heavy","label":"蓄力砸波","module":"Slam","pose_tag":"charge_slam","anchor_tag":"chest","windup":0.23,"active":0.12,"recovery":0.34,"reach":1.51,"strike_width":0.27,"lunge":0.10,"lunge_time":0.09,"charge_cap_s":0.62,"recoil_mps":0.50,"delivery":"Shockwave","projectile_style":"wave","projectile_radius":0.33,"projectile_speed":6.0,"projectile_ttl_s":0.52},
+    {"id":"flatbread","base":"light","label":"回旋飞饼","module":"Boomerang","pose_tag":"throw","anchor_tag":"palm","windup":0.18,"active":0.10,"recovery":0.24,"reach":0.68,"lunge":0.0,"charge_cap_s":0.55,"recoil_mps":1.8,"projectile_style":"flatbread","projectile_radius":0.21,"projectile_speed":7.0,"projectile_ttl_s":1.15,"return_after_s":0.36,"spawn_forward":0.46,"hitstop":0.026}
+  ]
+}

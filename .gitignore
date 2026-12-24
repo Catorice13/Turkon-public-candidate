@@ -1,0 +1,15 @@
+# Downloaded portable distributions and disposable evidence
+/production/.tools/
+/production/staging/smoke-*/
+*.blend[0-9]
+*.aup3-wal
+*.aup3-shm
+__pycache__/
+Godot_v4.7.2-stable_win64.exe
+Godot_v4.7.2-stable_win64_console.exe
+# Local Godot caches and generated action evidence
+.godot/
+/production/action_graybox/captures/
+/production/action_graybox/evidence/
+/production/action_graybox/review/
+/production/action_graybox/videos/

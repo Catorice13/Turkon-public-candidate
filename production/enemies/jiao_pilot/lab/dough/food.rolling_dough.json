@@ -1,0 +1,9 @@
+{
+  "id": "rolling_dough",
+  "display_name": "圆滚滚面团",
+  "description": "趁热，接好了！",
+  "chance": 0.08,
+  "radius_m": 1.2,
+  "base_multiplier": 2.4,
+  "fall_seconds": 0.40
+}

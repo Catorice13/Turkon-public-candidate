@@ -1,0 +1,8 @@
+{
+  "archetype": {"height": 1.68, "leg": 0.80, "stride": 1.04, "foot_policy": "FIXED_CONTACT", "foot_reach_L": 0.39, "step_time": 0.19, "walk": 2.60, "run": 4.16, "run_after": 2.50, "run_ramp": 0.30, "initial_speed_fraction": 0.22, "walk_ramp": 0.80, "brake": 22.0, "attack_brake": 40.0, "return_accel": 24.0, "dodge_distance": 2.75, "dodge_time": 0.22, "dodge_cooldown": 0.45},
+  "recipes": [
+    {"id":"light","label":"轻扫","module":"Arc","windup":0.10,"active":0.08,"recovery":0.16,"contact_open_phase":0.10,"contact_peak_phase":0.52,"contact_close_phase":1.0,"follow_phase":0.0,"move_cancel_phase":0.40,"dodge_anchor":"ContactClose","chain_phase":0.68,"wind_move":0.80,"active_limit":0.20,"recover_move":0.48,"lunge":0.16,"lunge_time":0.08,"buffer":0.10,"reach":1.80,"arc_deg":112.0,"strike_width":0.15,"align_window":0.040,"hitstop":0.035},
+    {"id":"heavy","label":"重扫","module":"WideArc","windup":0.20,"active":0.12,"recovery":0.32,"contact_open_phase":0.08,"contact_peak_phase":0.55,"contact_close_phase":1.0,"follow_phase":0.0625,"move_cancel_phase":0.65,"dodge_anchor":"FollowThrough","chain_phase":0.77,"wind_move":0.50,"active_limit":0.05,"recover_move":0.44,"lunge":0.34,"lunge_time":0.12,"buffer":0.12,"reach":2.08,"arc_deg":156.0,"strike_width":0.17,"align_window":0.050,"hitstop":0.057},
+    {"id":"thrust","label":"直刺轨迹对照","module":"LineThrust","windup":0.11,"active":0.07,"recovery":0.16,"contact_open_phase":0.08,"contact_peak_phase":0.55,"contact_close_phase":1.0,"follow_phase":0.0,"move_cancel_phase":0.45,"dodge_anchor":"ContactClose","chain_phase":0.70,"wind_move":0.75,"active_limit":0.10,"recover_move":0.46,"lunge":0.22,"lunge_time":0.07,"buffer":0.10,"reach":2.12,"arc_deg":0.0,"strike_width":0.21,"align_window":0.040,"hitstop":0.030}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "definition_id": "enemy.soy_unsweetened",
+  "hp": 310,
+  "notice_m": 5.6,
+  "trigger_m": 3.25,
+  "windup_s": 0.68,
+  "aim_lock_lead_s": 0.30,
+  "recovery_s": 0.55,
+  "cooldown_s": 2.05,
+  "range_m": 3.5,
+  "width_m": 0.8,
+  "flight_mps": 6.8,
+  "puddle_s": 3.0,
+  "puddle_width_m": 0.74,
+  "damage": 13
+}

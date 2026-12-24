@@ -1,0 +1,14 @@
+{
+  "definition_id": "food.soy_skin",
+  "display_name": "豆浆豆奶豆皮",
+  "description": "原汤化原食！",
+  "chance": 0.20,
+  "multiplier": 1.20,
+  "splash_radius_m": 0.20,
+  "range_m": 3.5,
+  "width_m": 0.8,
+  "flight_mps": 8.6,
+  "puddle_s": 3.0,
+  "puddle_width_m": 0.74,
+  "recharge_multiplier": 1.15
+}

@@ -1,0 +1,12 @@
+{
+  "definition_id": "food.baoli_zha",
+  "display_name": "爆力炸",
+  "description": "油条就得暴力炸！",
+  "trigger": "PlayerDamagedByEnemy",
+  "chance": 0.2,
+  "cooldown_seconds": 0.5,
+  "radius_m": 1.0,
+  "spread_seconds": 0.116666667,
+  "base_multiplier": 3.0,
+  "status": "prototype"
+}

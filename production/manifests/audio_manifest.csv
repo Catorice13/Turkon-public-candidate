@@ -1,0 +1,2 @@
+AssetID,Category,SourcePath,ProjectPath,ExportPath,SampleRate,Channels,Format,DurationSeconds,LicenseRecord,QAStatus,ApprovalStatus,RuntimePath
+QA-TONE-001,QA,production/audio/source/qa_tone.wav,production/audio/projects/qa_trim.aup3,production/audio/exports/qa_trim.wav,44100,1,PCM16 WAV,0.5,QA-TONE-001,PASS,TestOnly,

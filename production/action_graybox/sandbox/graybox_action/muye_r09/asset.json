@@ -1,0 +1,125 @@
+{
+  "source": "CH_Muye_R09.blend",
+  "sha256": "3c54b683da5766807c53dc7077fa359d947cc522118b0efee3b7cf75e93b4484",
+  "source_triangles": 1449228,
+  "preview_triangles": 232884,
+  "preview_vertices": 120046,
+  "bone_count": 78,
+  "source_meshes": 678,
+  "source_facing": "+Z after glTF",
+  "sockets": {
+    "WindGuide_Palm.L": {
+      "bone": "hand.L",
+      "p": [
+        0.28499997,
+        0.73666668,
+        0.04333331
+      ]
+    },
+    "WindGuide_Shoulder.L": {
+      "bone": "upper_arm.L",
+      "p": [
+        0.21666664,
+        1.1500001,
+        0.02500002
+      ]
+    },
+    "WindGuide_Cuff.L": {
+      "bone": "cuff_2.L",
+      "p": [
+        0.32166663,
+        0.9883334,
+        0.04166666
+      ]
+    },
+    "WindGuide_Chest.L": {
+      "bone": "chest",
+      "p": [
+        0.13166666,
+        1.11666667,
+        0.09666666
+      ]
+    },
+    "Sole_Heel.L": {
+      "bone": "foot.L",
+      "p": [
+        0.16499998,
+        0.0,
+        -0.065
+      ]
+    },
+    "Sole_Ball.L": {
+      "bone": "foot.L",
+      "p": [
+        0.22499999,
+        1e-08,
+        0.07999999
+      ]
+    },
+    "Sole_Toe.L": {
+      "bone": "toe.L",
+      "p": [
+        0.25333333,
+        -0.0,
+        0.13833335
+      ]
+    },
+    "WindGuide_Palm.R": {
+      "bone": "hand.R",
+      "p": [
+        -0.285,
+        0.73666668,
+        0.05499997
+      ]
+    },
+    "WindGuide_Shoulder.R": {
+      "bone": "upper_arm.R",
+      "p": [
+        -0.21666664,
+        1.1500001,
+        0.02500002
+      ]
+    },
+    "WindGuide_Cuff.R": {
+      "bone": "cuff_2.R",
+      "p": [
+        -0.32166663,
+        0.9883334,
+        0.04166666
+      ]
+    },
+    "WindGuide_Chest.R": {
+      "bone": "chest",
+      "p": [
+        -0.13166666,
+        1.11666667,
+        0.09666666
+      ]
+    },
+    "Sole_Heel.R": {
+      "bone": "foot.R",
+      "p": [
+        -0.16499999,
+        0.0,
+        -0.065
+      ]
+    },
+    "Sole_Ball.R": {
+      "bone": "foot.R",
+      "p": [
+        -0.22500001,
+        0.0,
+        0.08000001
+      ]
+    },
+    "Sole_Toe.R": {
+      "bone": "toe.R",
+      "p": [
+        -0.25333333,
+        1e-08,
+        0.13833335
+      ]
+    }
+  },
+  "preview_only": true
+}

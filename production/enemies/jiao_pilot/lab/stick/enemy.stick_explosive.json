@@ -1,0 +1,17 @@
+{
+  "definition_id": "enemy.stick_explosive",
+  "display_name": "爆炸油条",
+  "hp": 390,
+  "notice_m": 5.1,
+  "trigger_m": 2.25,
+  "hop_m": 1.15,
+  "hop_height_m": 0.37,
+  "windup_seconds": 0.90,
+  "radius_m": 1.5,
+  "spread_seconds": 0.15,
+  "damage": 14,
+  "recovery_seconds": 0.44,
+  "char_seconds": 1.65,
+  "cooldown_seconds": 2.25,
+  "status": "prototype"
+}

@@ -1,0 +1,3 @@
+extends Node3D
+## Destroys distance-swept, flat kernel meshes after asserting a metre-distance contract.
+const SPACED := true
