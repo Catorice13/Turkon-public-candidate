@@ -1,0 +1,324 @@
+extends Node
+## 试玩日志：帧率、卡顿和战斗过程，写进 production 下各入口自己的 logs/，一局一个文件。
+## 逐行落盘，中途崩溃也不丢。只读战斗状态，不影响规则。不写用户名和本机路径。
+
+const Fighter = preload("res://combat/fighter.gd")
+const Models = preload("view/models.gd")
+const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+	Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW]
+const EVERY_MS := 5000.0
+## 一帧超过平时的 2.5 倍，且超过 40 毫秒，记作一次卡顿。
+const SLOW := 2.5
+const SLOW_MS := 40.0
+## 平时的水平取最近这么多帧的中位数，攒够 LEARN 帧才开始判断。
+const RECENT := 60
+const LEARN := 15
+## 画面比规则晚几帧才画出来，对原因时往回看这么多帧。
+const LOOK_BACK := 5
+
+
+## 引擎报的错误和警告。可能来自别的线程，先攒着，由主线程写。
+class ErrorTap:
+	extends Logger
+	var _lock := Mutex.new()
+	var _lines: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		_lines.append("%s %s（%s:%d）" % ["警告" if type == ERROR_TYPE_WARNING else "错误", rationale if rationale != "" else code, file.get_file(), line])
+		_lock.unlock()
+
+	func take() -> Array[String]:
+		_lock.lock()
+		var out := _lines
+		_lines = []
+		_lock.unlock()
+		return out
+
+
+var room: Node3D
+var folder := "whitebox_room/logs"
+var title := "白盒战斗房试玩日志"
+var path := ""
+## 右上角显示的文字。
+var text := ""
+
+var _file: FileAccess
+var _errors := ErrorTap.new()
+var _error_count := 0
+var _began := 0
+var _measuring := false
+var _last := 0
+var _recent := PackedFloat32Array()
+var _window := PackedFloat32Array()
+var _window_ms := 0.0
+var _logic_ms := 0.0
+var _gpu_ms := 0.0
+var _text_ms := 0.0
+var _text_frames := 0
+var _text_worst := 0.0
+var _frames := 0
+var _total_ms := 0.0
+var _worst := 0.0
+var _hitches := 0
+var _compiled := 0
+## 见过的东西。第一次出现的写进卡顿记录，方便对上原因。
+var _seen := {}
+var _fresh: Array[String] = []
+var _older: Array[Array] = []
+var _sheet := {}
+var _room_ticks := 0
+
+
+func open(target: Node3D, options: PackedStringArray, seed_used: int) -> void:
+	room = target
+	_began = Time.get_ticks_usec()
+	var home := Models.production() + folder
+	DirAccess.make_dir_recursive_absolute(home)
+	path = home.path_join("play_%s.txt" % Time.get_datetime_string_from_system().replace("T", "_").replace(":", "-"))
+	_file = FileAccess.open(path, FileAccess.WRITE)
+	if _file == null:
+		push_warning("日志文件建不了，这局不记日志。")
+	OS.add_logger(_errors)
+	RenderingServer.viewport_set_measure_render_time(room.get_viewport().get_viewport_rid(), true)
+	var window := DisplayServer.window_get_size()
+	line("%s %s" % [title, Time.get_datetime_string_from_system(false, true)])
+	line("Godot %s，%s / %s" % [Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()])
+	line("显卡 %s，处理器 %s（%d 线程）" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name(), OS.get_processor_count()])
+	line("窗口 %d×%d，屏幕刷新率 %.0f，垂直同步 %s" % [window.x, window.y, DisplayServer.screen_get_refresh_rate(), "开" if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED else "关"])
+	line("参数 %s，随机种子 %d" % [" ".join(options) if not options.is_empty() else "无", seed_used])
+
+
+func line(words: String) -> void:
+	if _file == null:
+		return
+	var at := (Time.get_ticks_usec() - _began) / 1000000.0
+	_file.store_line("[%02d:%05.2f] %s" % [int(at / 60.0), fmod(at, 60.0), words])
+	_file.flush()
+
+
+## 过场用时。times 是预热每件用的毫秒数。
+func crossing(report: Dictionary, times: Array[Array]) -> void:
+	var list := func(rows: Array) -> String: return "、".join(rows.map(func(row: Array) -> String: return "%s %.0f 毫秒" % row))
+	if not times.is_empty():
+		line("  预热了 %d 件：%s" % [times.size(), "、".join(times.map(func(row: Array) -> String: return row[0]))])
+	line("准备完毕，用时 %.1f 秒，%d 帧，最长一帧 %.0f 毫秒" % [report.seconds, report.frames, report.worst_ms])
+	line("  停得最久的几帧在这些工作之后：" + list.call(report.stalls))
+	line("  最慢的几件工作：" + list.call(report.slowest))
+
+
+## 准备完毕，开始计帧。
+func begin() -> void:
+	_measuring = true
+	_last = Time.get_ticks_usec()
+	_compiled = _compile_count()
+
+
+## 过场期间不计帧，准备工作占的时间另有记录。
+func pause() -> void:
+	_measuring = false
+
+
+func mark() -> void:
+	line("★ 玩家按下 F4：%s" % _scene())
+
+
+func _exit_tree() -> void:
+	OS.remove_logger(_errors)
+	if _file == null:
+		return
+	_write_errors()
+	_write_sheet("结束时")
+	if _frames > 0:
+		line("合计 %d 帧，平均 %.0f 帧/秒，最慢一帧 %.0f 毫秒，卡顿 %d 次，错误和警告 %d 条" % [_frames, _frames * 1000.0 / maxf(_total_ms, 0.001), _worst, _hitches, _error_count])
+	_file.close()
+	_file = null
+
+
+# --- 帧 -----------------------------------------------------------------
+
+func _process(_delta: float) -> void:
+	_write_errors()
+	if not _measuring:
+		return
+	# 不用 delta：引擎会把它抹平，长卡顿看不出来。
+	var now := Time.get_ticks_usec()
+	var ms := (now - _last) / 1000.0
+	_last = now
+	_frames += 1
+	_total_ms += ms
+	_worst = maxf(_worst, ms)
+	_window.append(ms)
+	_window_ms += ms
+	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(room.get_viewport().get_viewport_rid())
+	var compiled := _compile_count()
+	var usual := _median()
+	_older.append(_fresh)
+	_fresh = []
+	if _recent.size() >= LEARN and ms > maxf(SLOW_MS, usual * SLOW):
+		_hitches += 1
+		var first := []
+		for some in _older:
+			first.append_array(some)
+		line("!! 卡顿 %.0f 毫秒（平时 %.0f）。刚刚第一次出现：%s。新编译管线 %d 条。%s" % [ms, usual, "、".join(first) if not first.is_empty() else "无", compiled - _compiled, _scene()])
+	_recent.append(ms)
+	if _recent.size() > RECENT:
+		_recent.remove_at(0)
+	if _older.size() > LOOK_BACK:
+		_older.pop_front()
+	_compiled = compiled
+	_show(ms)
+	if _window_ms >= EVERY_MS:
+		_write_window()
+
+
+func _median() -> float:
+	var sorted := _recent.duplicate()
+	sorted.sort()
+	return sorted[sorted.size() / 2] if not sorted.is_empty() else 0.0
+
+
+func _show(ms: float) -> void:
+	_text_ms += ms
+	_text_frames += 1
+	_text_worst = maxf(_text_worst, ms)
+	if _text_ms >= 500.0:
+		text = "%.0f 帧  最慢 %.0f 毫秒" % [_text_frames * 1000.0 / _text_ms, _text_worst]
+		_text_ms = 0.0
+		_text_frames = 0
+		_text_worst = 0.0
+
+
+func _write_window() -> void:
+	var sorted := _window.duplicate()
+	sorted.sort()
+	var slow := sorted.slice(sorted.size() - maxi(1, sorted.size() / 100))
+	var slow_ms := 0.0
+	for ms in slow:
+		slow_ms += ms / slow.size()
+	line("%.0f 帧/秒，最慢 %.1f 毫秒，最慢 1%% 平均 %.1f；规则最慢 %.1f，显卡平均 %.1f；%s；绘制 %d 次，显存 %.0f MB" % [
+		_window.size() * 1000.0 / _window_ms, sorted[-1], slow_ms, _logic_ms, _gpu_ms / _window.size(), _scene(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	_window.clear()
+	_window_ms = 0.0
+	_logic_ms = 0.0
+	_gpu_ms = 0.0
+
+
+static func _compile_count() -> int:
+	var sum := 0
+	for monitor: Performance.Monitor in PIPELINES:
+		sum += int(Performance.get_monitor(monitor))
+	return sum
+
+
+func _scene() -> String:
+	var battle: Node3D = room.session.battle
+	return "玩家 %d，敌人 %d，飞行物 %d%s" % [battle.fighters.size(), battle.enemies_left(), battle.shots.size(), "，战斗中" if room.session.fighting() else ""]
+
+
+func _write_errors() -> void:
+	for words in _errors.take():
+		_error_count += 1
+		if _error_count <= 50:
+			line(words)
+
+
+# --- 战斗 ---------------------------------------------------------------
+
+## 每个规则步调用一次。logic_ms 是这一步规则用掉的时间。
+func step(events: Array, logic_ms: float) -> void:
+	_logic_ms = maxf(_logic_ms, logic_ms)
+	_room_ticks += 1
+	for e: Dictionary in events:
+		match e.kind:
+			&"foe_enter":
+				_first("敌人 " + e.foe.def.label)
+			&"fire":
+				_first("飞行物 " + e.shot.id)
+			&"commit":
+				if e.run.owner is Fighter:
+					_first("%dP 出手（%s）" % [e.run.owner.slot + 1, e.run.owner.weapon.def.label])
+					_add(e.run.owner, "swings")
+				else:
+					_first("%s出手（预警圈）" % e.run.owner.def.label)
+			&"hit":
+				_hit(e)
+			&"dodge":
+				_add(e.fighter, "dodges")
+			&"perfect_dodge":
+				_first("完美闪避")
+				_add(e.fighter, "perfect")
+			&"trigger":
+				_first("道具 " + e.by)
+				_add(room.session.battle.fighters[e.slot], "triggers")
+			&"cut", &"reflect":
+				_first("挡子弹")
+				if e.owner is Fighter:
+					_add(e.owner, "blocks")
+			&"down":
+				_add(e.fighter, "downs")
+				line("%dP 倒地" % (e.fighter.slot + 1))
+			&"revive":
+				line("%dP 起身" % (e.fighter.slot + 1))
+			&"room_locked":
+				_write_sheet("进房前")
+				_first("房间关门")
+				line("进入战斗房 %s" % e.room.id)
+			&"room_cleared":
+				_write_sheet("清场 %s，用时 %.1f 秒" % [e.room.id, _room_ticks / 60.0])
+			&"wiped":
+				_write_sheet("全员倒下，这间打了 %.1f 秒" % (_room_ticks / 60.0))
+			&"restarted":
+				_write_sheet("重来前")
+				line("回到起点")
+
+
+func _hit(e: Dictionary) -> void:
+	if not e.dealt:
+		return
+	_first("命中数字（%s）" % ("武器" if e.by == &"" else "道具"))
+	if e.target is Fighter:
+		_add(e.target, "hurt")
+		_add(e.target, "lost", e.lost)
+		var from: Variant = e.get("owner")
+		var by := "死后留下的飞行物" if e.has("shot") else "其他"
+		if is_instance_valid(from) and from.get("def") != null and "label" in from.def:
+			by = from.def.label
+		var list: Dictionary = _of(e.target).get_or_add("by", {})
+		list[by] = list.get(by, 0) + 1
+	elif e.get("owner") is Fighter:
+		_add(e.owner, "hits" if e.by == &"" else "item_hits")
+		_add(e.owner, "damage" if e.by == &"" else "item_damage", e.amount)
+
+
+func _first(what: String) -> void:
+	if not _seen.has(what):
+		_seen[what] = true
+		_fresh.append(what)
+
+
+func _of(fighter: Fighter) -> Dictionary:
+	return _sheet.get_or_add(fighter.slot, {"weapon": fighter.weapon.def.label})
+
+
+func _add(fighter: Fighter, key: String, amount := 1.0) -> void:
+	var row := _of(fighter)
+	row[key] = row.get(key, 0.0) + amount
+
+
+## 写下从上一次到现在每名玩家的统计，然后清零。
+func _write_sheet(title: String) -> void:
+	if not _sheet.is_empty():
+		line(title)
+	for slot: int in _sheet:
+		var row: Dictionary = _sheet[slot]
+		var n := func(key: String) -> int: return roundi(row.get(key, 0.0))
+		var by := PackedStringArray()
+		for who: String in row.get("by", {}):
+			by.append("%s %d 次" % [who, row.by[who]])
+		line("  %dP %s：出手 %d，命中 %d（伤害 %d），道具触发 %d、命中 %d（伤害 %d），闪避 %d（完美 %d），挡弹 %d，挨打 %d%s，掉血 %d，倒地 %d" % [
+			slot + 1, row.weapon, n.call("swings"), n.call("hits"), n.call("damage"), n.call("triggers"), n.call("item_hits"), n.call("item_damage"),
+			n.call("dodges"), n.call("perfect"), n.call("blocks"), n.call("hurt"), "（%s）" % "，".join(by) if not by.is_empty() else "", n.call("lost"), n.call("downs")])
+	_sheet.clear()
+	_room_ticks = 0

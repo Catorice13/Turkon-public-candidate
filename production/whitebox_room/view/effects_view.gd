@@ -45,7 +45,7 @@ func _init() -> void:
 	_sparks.instance_count = MAX_SPARKS
 	_sparks.visible_instance_count = 0
 	# 实例到处移动，不为裁剪反复重算范围。
-	_sparks.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 20, 120))
+	_sparks.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 20, 800))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _sparks
 	node.material_override = _glow(Color.WHITE)
@@ -106,6 +106,37 @@ func _take(def: Resource) -> Node3D:
 	var node: Node3D = _templates[def].duplicate()
 	add_child(node)
 	return node
+
+
+## 预先备好几枚，返回给调用方摆放；用完交给 put_back。
+func stock(def: Resource, count: int) -> Array[Node3D]:
+	var nodes: Array[Node3D] = []
+	for i in count:
+		nodes.append(_take(def))
+	return nodes
+
+
+func put_back(def: Resource, nodes: Array[Node3D]) -> void:
+	for node in nodes:
+		node.visible = false
+		_idle[def].append(node)
+
+
+## 预热用：火花、光带和各种数字各亮一次。
+func show_off(at: Vector3) -> void:
+	_burst(at + Vector3.UP, 0.6, WEAPON, 1.0)
+	_show_sparks(0.0)
+	_ribbon(at, at + Vector3.RIGHT)
+	numbers.show_off(at)
+
+
+## 收起所有还亮着的特效。
+func rest() -> void:
+	_life.fill(0.0)
+	_sparks.visible_instance_count = 0
+	for ribbon in _ribbons:
+		ribbon.visible = false
+	numbers.rest()
 
 
 func _exit_tree() -> void:

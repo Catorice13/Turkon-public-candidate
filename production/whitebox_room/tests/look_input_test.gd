@@ -5,6 +5,8 @@ const ActorView = preload("../view/actor_view.gd")
 const DeviceInput = preload("res://players/device_input.gd")
 const NumbersView = preload("../view/numbers_view.gd")
 const Pilot = preload("../pilot.gd")
+const WarmUp = preload("../warm_up.gd")
+const ActionDef = preload("res://combat/data/action_def.gd")
 const PAD := 3
 var kit: Kit
 
@@ -309,6 +311,19 @@ func _whole_room() -> void:
 	await _settle()
 	await _settle()
 	kit.expect(fighter.global_position.distance_to(room.session.start_points[0]) < 0.05, "R 回到起点")
+	# 开场预热靠它找全弹丸。拿武器、敌人、道具实际会发射的逐一核对。
+	var ready := WarmUp.find([room.WEAPONS, room.Items.ALL, room.session.rooms.map(func(r: Node3D) -> Array: return r.waves)], WarmUp.ShotDef)
+	var used := {}
+	for action: Resource in WarmUp.find([room.WEAPONS, room.session.rooms.map(func(r: Node3D) -> Array: return r.waves)], ActionDef):
+		for strike in action.strikes:
+			if strike.shot != null:
+				used[strike.shot] = true
+				if strike.shot.burst_shot != null:
+					used[strike.shot.burst_shot] = true
+	for rule: Resource in room.Items.ALL:
+		if rule.shot != null:
+			used[rule.shot] = true
+	kit.expect(used.size() >= 4 and ready.size() == used.size() and used.keys().all(func(s: Resource) -> bool: return s in ready), "开场预热的清单包含全部 %d 种弹丸" % used.size())
 	physics_frame.disconnect(watch)
 	await _items_in_room(room)
 	room.queue_free()

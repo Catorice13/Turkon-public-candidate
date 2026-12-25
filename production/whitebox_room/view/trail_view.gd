@@ -55,6 +55,18 @@ func setup(view: WeaponView) -> void:
 	add_child(_drops)
 
 
+## 预热用：画一小片水幕，甩几滴水。
+func show_off() -> void:
+	_drops.global_position = weapon.tip
+	_drops.emitting = true
+	_mesh.clear_surfaces()
+	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector3 in [Vector3.ZERO, Vector3.RIGHT * 0.3, Vector3.UP * 0.3]:
+		_mesh.surface_set_color(Color(0.86, 0.98, 0.97, 0.9))
+		_mesh.surface_add_vertex(weapon.tip + corner)
+	_mesh.surface_end()
+
+
 func present(delta: float) -> void:
 	_age += delta
 	var motion := weapon.tip - _last_tip

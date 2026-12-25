@@ -5,6 +5,8 @@ const Foe = preload("res://combat/foe.gd")
 const StrikeDef = preload("res://combat/data/strike_def.gd")
 const Models = preload("models.gd")
 const WARNING = preload("warning.gdshader")
+## 现成模型对应的身体半径。数据里的半径更大时，模型跟着放大。
+const MODEL_RADIUS := {&"bun": 0.5, &"jiao": 0.48}
 
 var foe: Foe
 var body: Node3D
@@ -25,7 +27,10 @@ func setup(target: Foe) -> void:
 	if body == null:
 		body = Node3D.new()
 		body.add_child(Models.part(Models.ball(foe.def.radius), Models.paint(Color("f1e4cb") if foe.def.look == &"bun" else Color("dfe6cf")), Vector3.UP * foe.def.radius))
-	add_child(body)
+	var holder := Node3D.new()
+	holder.scale = Vector3.ONE * foe.def.radius / MODEL_RADIUS.get(foe.def.look, foe.def.radius)
+	holder.add_child(body)
+	add_child(holder)
 	_flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# 略高于 1，抵消色调映射的压暗；再高就会触发泛光，看不清轮廓。
@@ -38,6 +43,14 @@ func setup(target: Foe) -> void:
 	_warn = Models.part(plane, _paint)
 	_warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_warn)
+
+
+## 预热用：受击闪白和预警圈同时亮出来。
+func show_off() -> void:
+	_warn.visible = true
+	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
+	for mesh in _meshes:
+		mesh.material_overlay = _flash
 
 
 func present(delta: float) -> void:

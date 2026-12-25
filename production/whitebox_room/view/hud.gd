@@ -4,12 +4,16 @@ extends Control
 const Fighter = preload("res://combat/fighter.gd")
 const Session = preload("res://rooms/floor_session.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
-const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· 1/2 换武器 · C 换角色 · R 重来 · F1 隐藏提示\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励"
+const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· 1/2 换武器 · C 换角色 · R 重来 · F1 隐藏提示\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
 var session: Session
 var camera: Camera3D
+var title := "白盒战斗房 · 早市底板"
+var help := HELP
 var help_shown := true
 var note := ""
+## 右上角的帧率，空着就不显示。
+var speed := ""
 var _note_left := 0.0
 ## [玩家, 规则] → 最近一次触发后还亮多久。
 var _lit := {}
@@ -67,15 +71,18 @@ func _draw() -> void:
 		_over_head(fighter, tint)
 	for foe in session.battle.foes:
 		if foe.hp < foe.def.max_hp and foe.state != foe.State.ENTER:
-			var at := camera.unproject_position(foe.global_position + Vector3.UP * 1.25)
+			var at := camera.unproject_position(foe.global_position + Vector3.UP * 1.25 * maxf(foe.def.radius * 2.0, 1.0))
 			draw_rect(Rect2(at.x - 26, at.y, 52, 5), Color(0, 0, 0, 0.35))
 			draw_rect(Rect2(at.x - 26, at.y, 52 * foe.hp / foe.def.max_hp, 5), Color("cf4a35"))
 	if help_shown:
-		_text(Vector2(20, 26), "白盒战斗房 · 早市底板", 18, ink)
+		_text(Vector2(20, 26), title, 18, ink)
 		var row := 48.0
-		for line in HELP.split("\n"):
+		for line in help.split("\n"):
 			_text(Vector2(20, row), line, 13, ink)
 			row += 19.0
+	if speed != "":
+		draw_rect(Rect2(size.x - 216, 8, 206, 26), Color(1, 1, 1, 0.55))
+		_text(Vector2(size.x - 206, 27), speed, 15, ink)
 	if _note_left > 0.0:
 		_text(Vector2(0, size.y * 0.20), note, 26, Color(ink, minf(_note_left * 2.0, 1.0)), size.x, true)
 

@@ -13,3 +13,5 @@ Godot_v4.7.2-stable_win64_console.exe
 /production/action_graybox/evidence/
 /production/action_graybox/review/
 /production/action_graybox/videos/
+/production/whitebox_room/logs/
+/production/dungeon_floor/logs/

@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="FloorTheme" format=3]
+
+[ext_resource type="Script" path="res://floors/data/encounter_def.gd" id="1_3pd5g"]
+[ext_resource type="Script" path="res://floors/data/wave_def.gd" id="2_4w4js"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="3_tiu16"]
+[ext_resource type="Resource" path="res://combat/content/bun.tres" id="4_a7bcx"]
+[ext_resource type="Resource" path="res://combat/content/jiao.tres" id="5_4gahd"]
+[ext_resource type="Resource" path="res://../production/dungeon_floor/theme/captain_bun.tres" id="6_irm31"]
+[ext_resource type="Resource" path="res://../production/dungeon_floor/theme/captain_jiao.tres" id="7_vl50i"]
+[ext_resource type="Resource" path="res://../production/whitebox_room/items/dummy.tres" id="8_ytqw3"]
+[ext_resource type="Script" path="res://floors/data/prop_def.gd" id="9_i4j61"]
+[ext_resource type="Script" path="res://floors/data/floor_theme.gd" id="10_gqqi0"]
+[ext_resource type="Script" path="res://../production/dungeon_floor/view/morning.gd" id="11_view"]
+
+[sub_resource type="Resource" id="Resource_msnph"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_bp205"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("6_irm31"), ExtResource("7_vl50i"), ExtResource("4_a7bcx"), ExtResource("4_a7bcx")])
+
+[sub_resource type="Resource" id="Resource_eivca"]
+script = ExtResource("1_3pd5g")
+waves = Array[ExtResource("2_4w4js")]([SubResource("Resource_msnph"), SubResource("Resource_bp205")])
+
+[sub_resource type="Resource" id="Resource_4i3we"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_0xh0e"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_44wna"]
+script = ExtResource("1_3pd5g")
+weight = 3.0
+waves = Array[ExtResource("2_4w4js")]([SubResource("Resource_4i3we"), SubResource("Resource_0xh0e")])
+
+[sub_resource type="Resource" id="Resource_qf0yf"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("5_4gahd"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_x32bk"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_rbj05"]
+script = ExtResource("1_3pd5g")
+weight = 3.0
+waves = Array[ExtResource("2_4w4js")]([SubResource("Resource_qf0yf"), SubResource("Resource_x32bk")])
+
+[sub_resource type="Resource" id="Resource_wn76r"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("4_a7bcx")])
+
+[sub_resource type="Resource" id="Resource_044oa"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_0l5ul"]
+script = ExtResource("1_3pd5g")
+weight = 2.0
+waves = Array[ExtResource("2_4w4js")]([SubResource("Resource_wn76r"), SubResource("Resource_044oa")])
+
+[sub_resource type="Resource" id="Resource_ys15m"]
+script = ExtResource("2_4w4js")
+foes = Array[ExtResource("3_tiu16")]([ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("4_a7bcx"), ExtResource("5_4gahd"), ExtResource("5_4gahd")])
+
+[sub_resource type="Resource" id="Resource_gfqer"]
+script = ExtResource("1_3pd5g")
+waves = Array[ExtResource("2_4w4js")]([SubResource("Resource_ys15m")])
+
+[sub_resource type="Resource" id="Resource_ex0t8"]
+script = ExtResource("9_i4j61")
+look = &"stall"
+weight = 3.0
+
+[sub_resource type="Resource" id="Resource_p3oym"]
+script = ExtResource("9_i4j61")
+look = &"crates"
+weight = 2.0
+size = Vector3(1.6, 0.9, 1.6)
+
+[sub_resource type="Resource" id="Resource_4pevg"]
+script = ExtResource("9_i4j61")
+look = &"jars"
+weight = 1.5
+size = Vector3(2.2, 0.8, 0.9)
+
+[resource]
+script = ExtResource("10_gqqi0")
+id = &"morning_draft"
+label = "早市（占位）"
+encounters = Array[ExtResource("1_3pd5g")]([SubResource("Resource_44wna"), SubResource("Resource_rbj05"), SubResource("Resource_0l5ul"), SubResource("Resource_gfqer")])
+boss_encounters = Array[ExtResource("1_3pd5g")]([SubResource("Resource_eivca")])
+dummy = ExtResource("8_ytqw3")
+props = Array[ExtResource("9_i4j61")]([SubResource("Resource_ex0t8"), SubResource("Resource_p3oym"), SubResource("Resource_4pevg")])
+scenery = ExtResource("11_view")

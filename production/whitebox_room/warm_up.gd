@@ -1,0 +1,85 @@
+extends "res://crossing/warm_up.gd"
+## 占位外观的预热：每种敌人、飞行物、角色和特效怎样摆出来给显卡看。
+## 清单由 res://crossing/warm_up.gd 从数据里自动收集，新加的内容不用在这里登记。
+
+const Fighter = preload("res://combat/fighter.gd")
+const Foe = preload("res://combat/foe.gd")
+const FoeDef = preload("res://combat/data/foe_def.gd")
+const ShotDef = preload("res://combat/data/shot_def.gd")
+const WeaponInstance = preload("res://combat/weapon_instance.gd")
+const ActorView = preload("view/actor_view.gd")
+const FoeView = preload("view/foe_view.gd")
+const Models = preload("view/models.gd")
+const GATE = preload("view/gate_mist.gdshader")
+const DT := 1.0 / 60.0
+## 每种弹丸先备好的枚数。
+const SHOTS := 12
+
+var _room: Node3D
+var _stock: Array[Array] = []
+
+
+func _init(room: Node3D) -> void:
+	_room = room
+
+
+## sources 是会用到的全部数据：武器、道具、各房间的敌人，随便怎么嵌套。
+func gather(sources: Array) -> Array[Array]:
+	var out := from_data(sources, {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot]})
+	for look: ActorView.Look in ActorView.Look.values():
+		for weapon: Resource in _room.WEAPONS:
+			if once([look, weapon]):
+				out.append(["角色 %d 用%s" % [look + 1, weapon.label], _actor.bind(look, weapon)])
+	if once(&"effects"):
+		out.append(["命中火花、光带和数字", func(shelf: Node3D, at: Vector3) -> void: _room.effects.show_off(shelf.global_position + at)])
+		out.append(["门上的雾", _gate])
+	return out
+
+
+## 看完了，把借来的弹丸和特效收回去。
+func finish() -> void:
+	for pair in _stock:
+		_room.effects.put_back(pair[0], pair[1])
+	_stock.clear()
+	_room.effects.rest()
+
+
+func _foe(shelf: Node3D, at: Vector3, def: FoeDef) -> void:
+	var foe := Foe.new()
+	foe.setup(def, RandomNumberGenerator.new())
+	foe.collision_layer = 0
+	shelf.add_child(foe)
+	var view := FoeView.new()
+	shelf.add_child(view)
+	view.setup(foe)
+	view.position = at
+	view.show_off()
+
+
+func _shot(shelf: Node3D, at: Vector3, def: ShotDef) -> void:
+	var nodes: Array[Node3D] = _room.effects.stock(def, SHOTS)
+	for i in nodes.size():
+		nodes[i].global_position = shelf.global_position + at + Vector3(0.05 * i, 0.72, 0)
+	_stock.append([def, nodes])
+
+
+func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource) -> void:
+	var fighter := Fighter.new()
+	fighter.setup(0, _room.BODY, WeaponInstance.new(weapon))
+	fighter.collision_layer = 0
+	shelf.add_child(fighter)
+	fighter.position = at
+	var view := ActorView.new()
+	shelf.add_child(view)
+	view.setup(fighter, look)
+	view.present(DT, _room.camera.global_basis.z)
+	view.show_off()
+
+
+func _gate(shelf: Node3D, at: Vector3) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = GATE
+	paint.set_shader_parameter("amount", 1.0)
+	var curtain := Models.part(QuadMesh.new(), paint, at + Vector3.UP * 0.5)
+	curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shelf.add_child(curtain)

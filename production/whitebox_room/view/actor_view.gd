@@ -66,6 +66,11 @@ func present(delta: float, toward_camera: Vector3) -> void:
 	_mist.global_position = fighter.global_position + Vector3.UP * 0.10
 
 
+## 预热用：不出手也把水幕和水滴画出来。
+func show_off() -> void:
+	_trail.show_off()
+
+
 func snap() -> void:
 	weapon.snap()
 	performer.snap()

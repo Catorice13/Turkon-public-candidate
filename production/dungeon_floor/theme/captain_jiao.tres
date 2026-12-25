@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="1_yup28"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="2_nv5er"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="3_w3kvn"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="4_cqmg2"]
+
+[sub_resource type="Resource" id="Resource_tuwc3"]
+script = ExtResource("3_w3kvn")
+id = &"gold_kernel"
+look = &"gold_kernel"
+speed = 5.0
+radius = 0.14
+life_ticks = 130
+damage = 7.0
+knockback = 0.12
+
+[sub_resource type="Resource" id="Resource_enqyq"]
+script = ExtResource("2_nv5er")
+shape = 3
+open_tick = 36
+close_tick = 36
+reach = 0.6
+cuts_shots = false
+shot = SubResource("Resource_tuwc3")
+shot_count = 9
+spread_deg = 100.0
+
+[sub_resource type="Resource" id="Resource_78m8v"]
+script = ExtResource("1_yup28")
+id = &"jiao_fan"
+label = "吐玉米"
+gesture = "fire"
+strikes = Array[ExtResource("2_nv5er")]([SubResource("Resource_enqyq")])
+commit_tick = 36
+total_ticks = 64
+chain_tick = 64
+cancel_tick = 64
+lunge = 0.0
+
+[sub_resource type="Resource" id="Resource_vlqet"]
+script = ExtResource("3_w3kvn")
+id = &"filling_ball"
+look = &"filling_ball"
+speed = 4.4
+radius = 0.36
+life_ticks = 170
+damage = 18.0
+poise = 3.0
+knockback = 0.6
+big = true
+
+[sub_resource type="Resource" id="Resource_7hrwq"]
+script = ExtResource("2_nv5er")
+shape = 3
+open_tick = 48
+close_tick = 48
+reach = 0.7
+cuts_shots = false
+shot = SubResource("Resource_vlqet")
+shot_count = 3
+spread_deg = 50.0
+
+[sub_resource type="Resource" id="Resource_51mpt"]
+script = ExtResource("1_yup28")
+id = &"jiao_ball"
+label = "大馅弹"
+gesture = "lob"
+strikes = Array[ExtResource("2_nv5er")]([SubResource("Resource_7hrwq")])
+commit_tick = 48
+total_ticks = 82
+chain_tick = 82
+cancel_tick = 82
+lunge = 0.0
+
+[resource]
+script = ExtResource("4_cqmg2")
+id = &"captain_jiao"
+label = "大水饺"
+role = "shooter"
+max_hp = 190.0
+speed = 1.7
+radius = 0.75
+poise = 7.0
+weight = 3.0
+attacks = Array[ExtResource("1_yup28")]([SubResource("Resource_78m8v"), SubResource("Resource_51mpt"), SubResource("Resource_78m8v")])
+attack_range = 9.5
+keep_range = Vector2(4.5, 7.5)
+rest_ticks = Vector2i(50, 95)
+look = &"jiao"

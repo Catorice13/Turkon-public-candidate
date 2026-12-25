@@ -20,6 +20,7 @@ func _initialize() -> void:
 		options[pair[0]] = pair[1] if pair.size() > 1 else ""
 	await process_frame
 	room = ROOM.instantiate()
+	room.live = false
 	root.add_child(room)
 	room.set_physics_process(false)
 	await physics_frame

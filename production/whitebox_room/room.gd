@@ -1,5 +1,6 @@
 extends Node3D
 ## 白盒战斗房入口：把正式工程的规则、镜头和角色表演接到占位场地上。
+## 整层地牢的入口 production/dungeon_floor/floor.gd 继承它，只换场地、界面和日志。
 ## 启动参数（写在 -- 之后）：
 ##   demo        自动玩家操作两名角色
 ##   duo         开局就让方向键 2P 加入
@@ -7,6 +8,7 @@ extends Node3D
 ##   weapon=corn 1P 改用玉米
 ##   items       开局就给 1P 测试道具
 ##   spar        配合 demo：先打一会儿木桩再进房
+##   cold        跳过开场预热，用来对比卡顿
 
 const Session = preload("res://rooms/floor_session.gd")
 const Fighter = preload("res://combat/fighter.gd")
@@ -25,35 +27,50 @@ const FoeView = preload("view/foe_view.gd")
 const EffectsView = preload("view/effects_view.gd")
 const RoomView = preload("view/room_view.gd")
 const Hud = preload("view/hud.gd")
+const PlayLog = preload("play_log.gd")
+const WarmUp = preload("warm_up.gd")
+const Cover = preload("view/cover.gd")
+const Crossing = preload("res://crossing/crossing.gd")
 const DT := 1.0 / 60.0
 ## 木桩立在走廊里，起点和房门之间。
 const DUMMY_AT := Vector3(-9.0, 0, -1.3)
 const DUMMY_RETURN := 60
 
-var session := Session.new()
+var session: Session
 var devices := DeviceInput.new()
 var camera := PartyCamera.new()
-var room_view := RoomView.new()
+var room_view: RoomView
 var effects := EffectsView.new()
-var hud := Hud.new()
+var hud: Hud
 var actors: Array[ActorView] = []
 var foe_views := {}
 var pilots: Array[Pilot] = []
 var ticks := 0
+## 有人在玩：开场预热、显示帧率、写日志。自动测试和录制时关闭。
+var live := DisplayServer.get_name() != "headless"
+var play_log: PlayLog
+var show_speed := true
 var _dummy_wait := 0
+
+
+func _init() -> void:
+	_make_parts()
+
+
+func _make_parts() -> void:
+	session = Session.new()
+	hud = Hud.new()
+	play_log = PlayLog.new()
 
 
 func _ready() -> void:
 	var options := OS.get_cmdline_user_args()
-	session.battle.rng.randomize()
+	session.battle.rng.seed = randi()
 	for option in options:
 		if option.begins_with("seed="):
 			session.battle.rng.seed = int(option.trim_prefix("seed="))
 	add_child(session)
-	var stage := Stage.new()
-	stage.build(session)
-	add_child(room_view)
-	room_view.setup(session, stage)
+	_build_place()
 	add_child(effects)
 	effects.setup(session.battle)
 	add_child(camera)
@@ -70,20 +87,78 @@ func _ready() -> void:
 	devices.pointer = func() -> Vector3: return camera.ground_point(get_viewport().get_mouse_position())
 	devices.joined.connect(_join)
 	_join(0, 1 if "weapon=corn" in options else 0)
-	if "duo" in options or "demo" in options:
-		devices.join(DeviceInput.Source.KEYBOARD_ARROWS)
+	for slot in range(1, _crew(options)):
+		# 方向键只有一套，再多的人占用不存在的手柄，只供自动玩家使用。
+		devices.join(DeviceInput.Source.KEYBOARD_ARROWS if slot == 1 else DeviceInput.Source.PAD, 0 if slot == 1 else 100 + slot)
 	if "items" in options:
 		_toggle_items()
-	if "demo" in options:
-		pilots = [Pilot.new(), Pilot.new()]
+	if _demo(options):
+		pilots = _make_pilots(session.battle.fighters.size())
 		hud.help_shown = false
 		if "spar" in options:
 			for pilot in pilots:
 				pilot.spar_until = 480
+	_begin(options)
+
+
+func _demo(options: PackedStringArray) -> bool:
+	return "demo" in options
+
+
+## 开局几个人。
+func _crew(options: PackedStringArray) -> int:
+	return 2 if "duo" in options or _demo(options) else 1
+
+
+func _build_place() -> void:
+	var stage := Stage.new()
+	stage.build(session)
+	room_view = RoomView.new()
+	add_child(room_view)
+	room_view.setup(session, stage)
+
+
+func _make_pilots(count: int) -> Array[Pilot]:
+	var out: Array[Pilot] = []
+	for i in count:
+		out.append(Pilot.new())
+	return out
 
 
 func _exit_tree() -> void:
 	Models.forget()
+	if play_log.get_parent() == null:
+		play_log.free()
+
+
+func _begin(options: PackedStringArray) -> void:
+	if not live:
+		return
+	add_child(play_log)
+	play_log.open(self, options, session.battle.rng.seed)
+	if not "cold" in options:
+		set_physics_process(false)
+		camera.advance(DT)
+		var crossing := Crossing.new()
+		crossing.least_seconds = 0.0
+		crossing.curtain = Cover.new()
+		add_child(crossing)
+		crossing.add_child(crossing.curtain)
+		var warm := WarmUp.new(self)
+		var sources: Array = [WEAPONS, Items.ALL, Items.DUMMY]
+		for battle_room in session.rooms:
+			sources.append(battle_room.waves)
+		await crossing.run(warm.jobs(self, session.battle.fighters[0].global_position, warm.gather(sources), warm.finish))
+		play_log.crossing(crossing.report, warm.times)
+		crossing.queue_free()
+		set_physics_process(true)
+	play_log.begin()
+
+
+## 屏幕提示，同时写进日志。
+func _say(text: String) -> void:
+	hud.say(text)
+	play_log.line(text)
 
 
 func _join(slot: int, weapon_index := -1) -> void:
@@ -94,7 +169,7 @@ func _join(slot: int, weapon_index := -1) -> void:
 	_dress(slot, slot % 2)
 	camera.members = session.battle.fighters
 	if slot > 0:
-		hud.say("%dP 加入" % (slot + 1))
+		_say("%dP 加入" % (slot + 1))
 
 
 func _dress(slot: int, look: ActorView.Look) -> void:
@@ -119,7 +194,12 @@ func advance() -> void:
 		else:
 			frames.append(devices.read(fighter.slot, fighter.global_position))
 	_keep_dummy()
+	var from := Time.get_ticks_usec()
 	session.step(frames)
+	_after_rules()
+	if live:
+		play_log.step(session.battle.events, (Time.get_ticks_usec() - from) / 1000.0)
+		hud.speed = play_log.text if show_speed else ""
 	_react()
 	for actor in actors:
 		actor.present(DT, camera.global_basis.z)
@@ -133,8 +213,21 @@ func advance() -> void:
 	camera.fighting = session.fighting()
 	camera.advance(DT)
 	effects.present(DT)
-	room_view.present(DT)
+	_present_place()
 	hud.present(DT)
+
+
+## 规则走完一步、画面还没动时调用。
+func _after_rules() -> void:
+	pass
+
+
+func _present_place() -> void:
+	room_view.present(DT)
+
+
+func _dummy_at() -> Vector3:
+	return DUMMY_AT
 
 
 ## 木桩被打掉后过一秒再立起来。
@@ -144,7 +237,7 @@ func _keep_dummy() -> void:
 		return
 	_dummy_wait -= 1
 	if _dummy_wait <= 0:
-		session.battle.add_foe(Items.DUMMY, DUMMY_AT)
+		session.battle.add_foe(Items.DUMMY, _dummy_at())
 
 
 ## 全套测试道具给 1P，再按一次收回。
@@ -156,7 +249,7 @@ func _toggle_items() -> void:
 			hub.drop(0, rule.id)
 		elif hub.held(0, rule.id) == null:
 			hub.hold(0, rule)
-	hud.say("收回测试道具" if has else "1P 得到测试道具")
+	_say("收回测试道具" if has else "1P 得到测试道具")
 
 
 ## 只开关格挡，对场上所有玩家生效。
@@ -169,7 +262,7 @@ func _toggle_block() -> void:
 			hub.drop(fighter.slot, Items.LID.id)
 		elif hub.held(fighter.slot, Items.LID.id) == null:
 			hub.hold(fighter.slot, Items.LID)
-	hud.say("格挡 关" if all else "格挡 开（全员）")
+	_say("格挡 关" if all else "格挡 开（全员）")
 
 
 func _react() -> void:
@@ -216,6 +309,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.physical_keycode:
 		KEY_F1:
 			hud.help_shown = not hud.help_shown
+		KEY_F3:
+			show_speed = not show_speed
+		KEY_F4:
+			play_log.mark()
+			hud.say("已记进日志")
 		KEY_F2:
 			devices.join(DeviceInput.Source.KEYBOARD_ARROWS)
 		KEY_1, KEY_2:
@@ -238,3 +336,4 @@ func _swap_weapon(index: int) -> void:
 		return
 	fighter.weapon = WeaponInstance.new(WEAPONS[index])
 	_dress(0, actors[0].look)
+	play_log.line("1P 换成%s" % fighter.weapon.def.label)
