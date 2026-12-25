@@ -10,6 +10,7 @@ func _initialize() -> void:
 	await _combo()
 	await _tap_and_hold()
 	await _cancel()
+	_quick_dodge()
 	await _counter()
 	await _corn()
 	await _skills()
@@ -105,6 +106,47 @@ func _cancel() -> void:
 	kit.expect(_of(log, &"commit").size() == 1 and dodge.size() == 1, "提交后提前按闪避：攻击仍计数，闪避不丢")
 	kit.expect(dodge[0].t - 1 >= 12, "闪避在取消窗口打开后执行（第 %d 步）" % (dodge[0].t - 1))
 	kit.close(s)
+
+
+## 按下闪避到真正冲出去隔几步。0 = 同一步，-1 = 没冲出去。stage 为 -1 时不出手。
+func _dodge_wait(weapon: Resource, stage: int, press: int, hit: bool) -> int:
+	var battle := kit.field([weapon])
+	var me: Kit.Fighter = battle.fighters[0]
+	if hit:
+		kit.target(battle, me.global_position + Vector3.FORWARD * 1.2)
+	me.weapon.combo_index = maxi(stage, 0)
+	var out := -1
+	for t in press + 40:
+		var f := kit.frame(Vector3.RIGHT if t >= press else Vector3.ZERO, Vector3.FORWARD)
+		f.attack = stage >= 0 and t == 0
+		f.dodge = t == press
+		var from := me.global_position.x
+		battle.step([f])
+		if t >= press and me.global_position.x - from > 0.12:
+			out = t - press
+			break
+	root.remove_child(battle)
+	battle.free()
+	return out
+
+
+func _quick_dodge() -> void:
+	print("闪避不慢半拍、不吞键")
+	kit.expect(_dodge_wait(Kit.BAGUETTE, -1, 5, false) == 0, "站着按闪避，当步就冲出去")
+	for weapon: Resource in [Kit.BAGUETTE, Kit.CORN]:
+		var lost := 0
+		var late := 0
+		var tried := 0
+		for stage: int in weapon.recipe.combo.size():
+			var action: Resource = weapon.recipe.combo[stage]
+			for hit: bool in [false, true]:
+				for press in range(1, action.total_ticks):
+					var wait := _dodge_wait(weapon, stage, press, hit)
+					tried += 1
+					lost += int(wait < 0)
+					# 顿帧最多再冻 8 步，取消窗口之后按的必须当步生效。
+					late += int(press >= action.cancel_tick + 8 and wait > 0)
+		kit.expect(lost == 0 and late == 0, "%s：连招里任何一步按闪避都不丢，收招时当步冲出（试 %d 次，丢 %d，慢 %d）" % [weapon.label, tried, lost, late])
 
 
 func _counter() -> void:

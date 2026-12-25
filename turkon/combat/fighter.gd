@@ -123,6 +123,10 @@ func step(frame: InputFrame) -> void:
 			extra = _step_attack()
 		State.DODGE:
 			extra = _step_dodge()
+	if state == State.DODGE and state_ticks == 0:
+		# 接受闪避的这一步就冲出去，不先原地停一步。
+		state_ticks = 1
+		extra = _step_dodge()
 	_turn()
 	_travel(extra)
 	if state == State.DODGE:
@@ -131,9 +135,11 @@ func step(frame: InputFrame) -> void:
 
 
 func _read_buffers() -> void:
-	_attack_wait = def.attack_buffer_ticks if input.attack else maxi(_attack_wait - 1, 0)
-	_skill_wait = def.attack_buffer_ticks if input.skill else maxi(_skill_wait - 1, 0)
-	_dodge_wait = def.dodge_buffer_ticks if input.dodge else maxi(_dodge_wait - 1, 0)
+	# 顿帧时攻击时钟停着，预输入也跟着停，否则打中敌人反而更容易吞键。
+	var passed := 0 if hold > 0 else 1
+	_attack_wait = def.attack_buffer_ticks if input.attack else maxi(_attack_wait - passed, 0)
+	_skill_wait = def.attack_buffer_ticks if input.skill else maxi(_skill_wait - passed, 0)
+	_dodge_wait = def.dodge_buffer_ticks if input.dodge else maxi(_dodge_wait - passed, 0)
 	if not input.attack_held:
 		_press_alive = false
 	if input.aim != Vector3.ZERO:

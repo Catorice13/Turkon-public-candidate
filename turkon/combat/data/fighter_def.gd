@@ -22,7 +22,8 @@ extends Resource
 
 @export_group("Buffer")
 @export var attack_buffer_ticks := 12
-@export var dodge_buffer_ticks := 6
+## 要长过任何一段连招从提交到可取消的间隔（最长是连刺的 12 步），否则会吞键。
+@export var dodge_buffer_ticks := 14
 
 @export_group("Hurt")
 @export var hurt_safe_ticks := 36

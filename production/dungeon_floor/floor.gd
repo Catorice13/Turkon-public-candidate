@@ -17,8 +17,11 @@ const Curtain = preload("view/curtain.gd")
 const Marks = preload("view/marks.gd")
 const Gifts = preload("gifts.gd")
 const RULES = preload("res://floors/rules_default.tres")
+const FloorTheme = preload("res://floors/data/floor_theme.gd")
 const THEME = preload("theme/morning.tres")
 
+## 换主题的入口在 _make_parts 里换掉它，再按需要覆盖“换层”一节开头的几个小函数。
+var theme: FloorTheme = THEME
 var dungeon: Dungeon
 var world: World
 var scenery: Scenery
@@ -82,17 +85,49 @@ func _begin(options: PackedStringArray) -> void:
 
 # --- 换层 ---------------------------------------------------------------
 
+func _title() -> String:
+	return "第 %d 层" % (dungeon.depth + 1)
+
+
+## 画图纸的办法，在别的线程里执行。
+func _draft(seed_value: int) -> Callable:
+	return Blueprint.draft.bind(RULES, theme, seed_value)
+
+
+func _make_world() -> World:
+	return World.new()
+
+
+func _make_scenery() -> Scenery:
+	return theme.scenery.new()
+
+
+## 碰撞和外观搭好以后、人进场以前还要做的事。
+func _fit_jobs() -> Array[Array]:
+	return []
+
+
+## 预热的架子摆在哪里。
+func _warm_spot() -> Vector3:
+	return dungeon.start_points[0]
+
+
+## 预热之后、揭幕之前还要做的事，跳过预热时也做。
+func _last_jobs() -> Array[Array]:
+	return []
+
+
 ## 播过场，期间放掉旧的一层，生成、搭好并预热新的一层，全部备好才揭开。用 await 可以等到能玩。
 func change_floor(seed_value: int) -> void:
 	floor_seed = seed_value
-	curtain.title = "第 %d 层" % (dungeon.depth + 1)
+	curtain.title = _title()
 	play_log.pause()
 	var jobs: Array[Array] = [["收起旧的一层", _put_away]]
 	if scenery != null:
 		jobs.append(Crossing.release("拆外观", scenery))
 	if world != null:
 		jobs.append(Crossing.release("拆碰撞", world))
-	jobs.append(Crossing.in_background("画图纸", Blueprint.draft.bind(RULES, THEME, seed_value), _build))
+	jobs.append(Crossing.in_background("画图纸", _draft(seed_value), _build))
 	await crossing.run(jobs, _unveil)
 	if live:
 		play_log.crossing(crossing.report, warm.times)
@@ -113,12 +148,13 @@ func _put_away() -> void:
 
 
 func _build(sheet: Blueprint) -> Array[Array]:
-	world = World.new()
+	world = _make_world()
 	dungeon.add_child(world)
-	scenery = THEME.scenery.new()
+	scenery = _make_scenery()
 	add_child(scenery)
 	var jobs := world.jobs(sheet)
 	jobs.append_array(scenery.jobs(world))
+	jobs.append_array(_fit_jobs())
 	jobs.append(["进场", _enter])
 	jobs.append(["收集预热清单", _warm_jobs])
 	return jobs
@@ -137,18 +173,21 @@ func _enter() -> void:
 ## 主题、武器、道具的数据里提到的一切，加上刚搭好的场景里每种材质，都先画一遍。以前画过的不再重复。
 func _warm_jobs() -> Array[Array]:
 	get_viewport().disable_3d = false
-	if "cold" in OS.get_cmdline_user_args():
-		return []
-	# 场景先全部藏起来，光线、角色、敌人、墙地一样一样出现，免得第一帧要编译所有东西。
-	for piece in scenery.pieces:
-		piece.visible = false
-	var exhibits := warm.gather([WEAPONS, Items.ALL, THEME])
-	exhibits.append_array(warm.from_scene(scenery))
-	for exhibit in scenery.exhibits():
-		if warm.once(exhibit[0]):
-			exhibits.append(exhibit)
-	var jobs: Array[Array] = [["光线和天空", func() -> int: return Crossing.NEXT_FRAME]]
-	jobs.append_array(warm.jobs(self, dungeon.start_points[0], exhibits, warm.finish))
+	var jobs: Array[Array] = []
+	if not "cold" in OS.get_cmdline_user_args():
+		# 场景先全部藏起来，光线、角色、敌人、墙地一样一样出现，免得第一帧要编译所有东西。
+		for piece in scenery.pieces:
+			piece.visible = false
+		var exhibits := warm.gather([WEAPONS, Items.ALL, theme])
+		exhibits.append_array(warm.from_scene(scenery))
+		for exhibit in scenery.exhibits():
+			if warm.once(exhibit[0]):
+				exhibits.append(exhibit)
+		jobs.append(["光线和天空", func() -> int: return Crossing.NEXT_FRAME])
+		jobs.append_array(warm.jobs(self, _warm_spot(), exhibits, warm.finish))
+	jobs.append_array(_last_jobs())
+	if jobs.is_empty():
+		return jobs
 	jobs.append(["开场画面", func() -> int:
 		scenery.cull(camera, camera.height)
 		return Crossing.NEXT_FRAME])
