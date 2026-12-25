@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_boom"
+label = "引爆"
+hint = "投射物命中时爆炸"
+on = &"hit"
+need = 8
+effect = &"blast"
+value = 4.0
+radius = 1.5
+knockback = 0.12

@@ -1,0 +1,410 @@
+extends CharacterBody3D
+## 追画人的规则状态。每个物理步吃一份 InputFrame；
+## 这里没有任何动画或模型引用，换角色外观不会改变结果。
+
+enum State { FREE, CHARGE, ATTACK, DODGE, DOWN }
+
+const FighterDef = preload("data/fighter_def.gd")
+const ActionDef = preload("data/action_def.gd")
+const InputFrame = preload("input_frame.gd")
+const AttackRun = preload("attack_run.gd")
+const WeaponInstance = preload("weapon_instance.gd")
+const DodgeTrail = preload("dodge_trail.gd")
+const DT := 1.0 / 60.0
+const TURN_RATE := deg_to_rad(1080.0)
+const STEER := 40.0
+const PUSH_FADE := 18.0
+const LOOK_TICKS := 50
+
+var slot := 0
+var team: StringName = &"crew"
+var def: FighterDef
+var weapon: WeaponInstance
+var battle: Node
+var input := InputFrame.new()
+
+var state := State.FREE
+var state_ticks := 0
+var hp := 0.0
+## 先于生命承受伤害。全部挡住时不算受伤。
+var shield := 0.0
+var gold := 0
+var safe := 0
+var facing := Vector3.FORWARD
+var aim := Vector3.FORWARD
+var run: AttackRun
+var hold := 0
+var charge_ticks := 0
+var steer := Vector3.ZERO
+var push := Vector3.ZERO
+var move_ticks := 0
+var travel_ticks := 0
+var run_mix := 0.0
+var dodge_dir := Vector3.FORWARD
+var dodge_cool := 0
+var trail := DodgeTrail.new()
+var look := 0
+var rescue_target: Node3D
+var rescue_ticks := 0
+var last_motion := Vector3.ZERO
+## 这一步自己走出去多远，不含攻击自带的位移、被击退和场景机关。
+var stride := 0.0
+
+var _attack_wait := 0
+var _skill_wait := 0
+var _dodge_wait := 0
+var _press_alive := false
+var _rescue_locked := false
+
+
+func setup(index: int, definition: FighterDef, held: WeaponInstance) -> void:
+	slot = index
+	def = definition
+	weapon = held
+	hp = def.max_hp
+	name = "Fighter%d" % (index + 1)
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	collision_layer = 2
+	collision_mask = 1
+	var shape := CapsuleShape3D.new()
+	shape.radius = def.radius
+	shape.height = 1.5
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position.y = 0.8
+	add_child(collider)
+
+
+func radius() -> float:
+	return def.radius
+
+
+func alive() -> bool:
+	return state != State.DOWN
+
+
+func walking() -> bool:
+	return alive() and (state == State.DODGE or input.move != Vector3.ZERO)
+
+
+## 站立只看“谁让我动的”：自己走、闪避、被击退才打断。
+## 攻击自带的位移和场景机关带动都不算，它们不经过这三项。
+func standing() -> bool:
+	return alive() and not walking() and push.length() < 0.05
+
+
+func charge_ratio() -> float:
+	if state != State.CHARGE:
+		return 0.0
+	return clampf(float(charge_ticks) / weapon.recipe().charge_full_ticks, 0.0, 1.0)
+
+
+func step(frame: InputFrame) -> void:
+	input = frame
+	state_ticks += 1
+	safe = maxi(safe - 1, 0)
+	dodge_cool = maxi(dodge_cool - 1, 0)
+	look = maxi(look - 1, 0)
+	weapon.tick(state == State.ATTACK or state == State.CHARGE)
+	if state == State.DOWN:
+		steer = Vector3.ZERO
+		_travel(Vector3.ZERO)
+		trail.fade(battle.ticks)
+		return
+	_read_buffers()
+	_step_rescue()
+	var extra := Vector3.ZERO
+	match state:
+		State.FREE:
+			_try_start()
+		State.CHARGE:
+			_step_charge()
+		State.ATTACK:
+			extra = _step_attack()
+		State.DODGE:
+			extra = _step_dodge()
+	_turn()
+	_travel(extra)
+	if state == State.DODGE:
+		trail.add(global_position, battle.ticks)
+	trail.fade(battle.ticks)
+
+
+func _read_buffers() -> void:
+	_attack_wait = def.attack_buffer_ticks if input.attack else maxi(_attack_wait - 1, 0)
+	_skill_wait = def.attack_buffer_ticks if input.skill else maxi(_skill_wait - 1, 0)
+	_dodge_wait = def.dodge_buffer_ticks if input.dodge else maxi(_dodge_wait - 1, 0)
+	if not input.attack_held:
+		_press_alive = false
+	if input.aim != Vector3.ZERO:
+		aim = input.aim
+	elif input.move != Vector3.ZERO:
+		aim = input.move.normalized()
+
+
+# --- 出手 ---------------------------------------------------------------
+
+func _try_start() -> bool:
+	if _try_dodge():
+		return true
+	if _skill_wait > 0 and weapon.skill_wait == 0 and weapon.recipe().skill != null:
+		_skill_wait = 0
+		weapon.skill_wait = weapon.recipe().skill_cooldown_ticks
+		_begin(weapon.recipe().skill, &"skill")
+		battle.note(&"weapon_skill", {"fighter": self, "weapon": weapon.id})
+		return true
+	if _attack_wait > 0:
+		_attack_wait = 0
+		_press_alive = input.attack_held
+		_begin(weapon.recipe().combo[weapon.combo_index], &"combo")
+		return true
+	return false
+
+
+func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
+	run = AttackRun.new(action, self)
+	run.kind = kind
+	run.power = power
+	run.weapon_id = weapon.id
+	run.source = StringName(weapon.def.attack_source)
+	run.open_deed()
+	_enter(State.ATTACK)
+	if input.soft_aim:
+		aim = battle.soft_aim(self, aim)
+	travel_ticks = 0
+	run_mix = 0.0
+	look = LOOK_TICKS
+
+
+func _step_charge() -> void:
+	charge_ticks += 1
+	look = LOOK_TICKS
+	if _dodge_wait > 0 and dodge_cool == 0:
+		_try_dodge()
+		return
+	if input.attack_held:
+		return
+	var recipe := weapon.recipe()
+	if charge_ticks >= recipe.charge_min_ticks:
+		var ratio := inverse_lerp(recipe.charge_min_ticks, recipe.charge_full_ticks, charge_ticks)
+		_begin(recipe.charge, &"charge", lerpf(1.0, recipe.charge_power, clampf(ratio, 0.0, 1.0)))
+	else:
+		# 蓄力不足就补完原来那一段轻击，不吞掉这次输入。
+		_begin(recipe.combo[weapon.combo_index], &"combo")
+		run.clock = mini(recipe.hold_tick, run.def.first_open() - 1)
+
+
+func _step_attack() -> Vector3:
+	look = LOOK_TICKS
+	if hold > 0:
+		hold -= 1
+		return Vector3.ZERO
+	var recipe := weapon.recipe()
+	if run.kind == &"combo" and _press_alive and not run.committed and recipe.charge != null and run.clock + 1 >= recipe.hold_tick:
+		run = null
+		charge_ticks = 0
+		_enter(State.CHARGE)
+		return Vector3.ZERO
+	var was_committed := run.committed
+	hold = run.advance(battle)
+	if run.committed and not was_committed:
+		weapon.actions_committed += 1
+		if run.kind == &"combo":
+			weapon.commit_combo()
+	var forward := facing * run.lunge_step()
+	# 提交前可以随时闪避；提交后要等取消窗口。
+	if (not run.committed or run.clock >= run.def.cancel_tick) and _try_dodge():
+		return Vector3.ZERO
+	if run.clock >= run.def.chain_tick and (_attack_wait > 0 or _skill_wait > 0):
+		if _try_start():
+			return forward
+	if run.finished():
+		run = null
+		_enter(State.FREE)
+	return forward
+
+
+func _enter(next: State) -> void:
+	state = next
+	state_ticks = 0
+	hold = 0
+
+
+# --- 移动 ---------------------------------------------------------------
+
+func _try_dodge() -> bool:
+	if _dodge_wait <= 0 or dodge_cool > 0:
+		return false
+	_dodge_wait = 0
+	run = null
+	dodge_dir = input.move.normalized() if input.move != Vector3.ZERO else facing
+	dodge_cool = def.dodge_cooldown_ticks + def.dodge_ticks
+	_enter(State.DODGE)
+	trail.start(global_position, battle.ticks)
+	battle.note(&"dodge", {"fighter": self})
+	return true
+
+
+func _step_dodge() -> Vector3:
+	var a := float(state_ticks - 1) / def.dodge_ticks
+	var b := float(state_ticks) / def.dodge_ticks
+	var step := def.dodge_distance * (sin(b * PI * 0.5) - sin(a * PI * 0.5))
+	if state_ticks >= def.dodge_ticks:
+		_enter(State.FREE)
+		if input.move != Vector3.ZERO:
+			# 按住方向完成闪避，直接接上奔跑。
+			travel_ticks = def.run_after_ticks
+			move_ticks = def.walk_ramp_ticks
+			run_mix = 1.0
+			steer = input.move * def.walk * (1.0 + def.run_bonus)
+	return dodge_dir * step
+
+
+func dodging() -> bool:
+	return state == State.DODGE and state_ticks >= def.dodge_safe.x and state_ticks <= def.dodge_safe.y
+
+
+func _turn() -> void:
+	var want := facing
+	var limit := TURN_RATE * DT
+	match state:
+		State.FREE:
+			if look > 0:
+				want = aim
+			elif input.move != Vector3.ZERO:
+				want = input.move.normalized()
+		State.CHARGE:
+			want = aim
+		State.ATTACK:
+			# 前摇结束时必须正好对准瞄准方向，向身后出手也不会偏。
+			var left := run.def.first_open() - run.clock
+			if left > 0:
+				want = aim
+				limit = maxf(limit, facing.angle_to(aim) / maxf(left - 1, 1))
+		State.DODGE:
+			want = dodge_dir
+	var angle := facing.signed_angle_to(want, Vector3.UP)
+	facing = facing.rotated(Vector3.UP, clampf(angle, -limit, limit)).normalized()
+
+
+func _travel(extra: Vector3) -> void:
+	var factor := 1.0
+	match state:
+		State.CHARGE:
+			factor = weapon.recipe().charge_move
+		State.ATTACK:
+			factor = run.move_factor()
+		State.DODGE, State.DOWN:
+			factor = 0.0
+	var moving := input.move != Vector3.ZERO and state != State.DOWN
+	if moving:
+		move_ticks += 1
+		if state == State.FREE or state == State.DODGE:
+			travel_ticks += 1
+	else:
+		move_ticks = 0
+		travel_ticks = 0
+	run_mix = move_toward(run_mix, 1.0 if travel_ticks > def.run_after_ticks else 0.0, 1.0 / def.run_ramp_ticks)
+	var ramp := 1.0 - pow(1.0 - clampf(float(move_ticks) / def.walk_ramp_ticks, 0.0, 1.0), 3.0)
+	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix)
+	var want := input.move * speed * factor if moving else Vector3.ZERO
+	steer = steer.move_toward(want, (STEER if moving else def.brake) * DT)
+	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
+	var before := global_position
+	battle.travel(self, (steer + push) * DT + extra)
+	last_motion = global_position - before
+	# 攻击自带的位移（以后的自动追击也在 extra 里）不算自己走的。
+	var own := steer * DT + (extra if state == State.DODGE else Vector3.ZERO)
+	stride = minf(own.length(), last_motion.length())
+
+
+# --- 受伤、倒地与救援 ---------------------------------------------------
+
+## 返回攻击是否打中。真正扣掉的生命写进 info.lost，护盾全挡时为 0。
+func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: Dictionary) -> bool:
+	if state == State.DOWN or safe > 0 or dodging():
+		return false
+	var lost := minf(maxf(amount - shield, 0.0), hp)
+	shield = maxf(shield - amount, 0.0)
+	info["lost"] = lost
+	safe = def.hurt_safe_ticks
+	if lost <= 0.0:
+		return true
+	hp -= lost
+	push += away * sqrt(2.0 * PUSH_FADE * knockback)
+	travel_ticks = 0
+	run_mix = 0.0
+	stop_rescue(true)
+	if hp <= 0.0:
+		run = null
+		_enter(State.DOWN)
+		battle.note(&"down", {"fighter": self})
+	return true
+
+
+## 自己烧血：不算受击，不打断任何连续，也不会把自己烧死。
+func burn(amount: float) -> void:
+	var paid := minf(amount, hp - 1.0)
+	if not alive() or paid <= 0.0:
+		return
+	hp -= paid
+	battle.note(&"self_hurt", {"fighter": self, "amount": paid})
+
+
+func heal(amount: float) -> void:
+	var gained := minf(amount, def.max_hp - hp)
+	if not alive() or gained <= 0.0:
+		return
+	hp += gained
+	battle.note(&"healed", {"fighter": self, "amount": gained})
+
+
+func revive(ratio: float, safe_ticks: int) -> void:
+	hp = maxf(def.max_hp * ratio, 1.0)
+	safe = safe_ticks
+	run = null
+	push = Vector3.ZERO
+	_enter(State.FREE)
+	battle.note(&"revive", {"fighter": self})
+
+
+func _step_rescue() -> void:
+	if not input.interact_held:
+		stop_rescue(false)
+		_rescue_locked = false
+		return
+	if _rescue_locked:
+		return
+	var busy := state != State.FREE or input.move != Vector3.ZERO or input.attack or input.skill or input.dodge
+	if busy:
+		stop_rescue(true)
+		return
+	if rescue_target == null or rescue_target.alive() or global_position.distance_to(rescue_target.global_position) > def.rescue_radius:
+		rescue_target = battle.nearest_downed(self, def.rescue_radius)
+		rescue_ticks = 0
+	if rescue_target == null:
+		return
+	rescue_ticks += 1
+	if rescue_ticks >= def.rescue_ticks:
+		var friend := rescue_target
+		stop_rescue(false)
+		friend.revive(def.rescue_hp, def.rescue_safe_ticks)
+
+
+## 打断后必须松开再按，避免无意间立刻重新开始。
+func stop_rescue(interrupted: bool) -> void:
+	if interrupted and rescue_ticks > 0:
+		_rescue_locked = true
+		battle.note(&"rescue_broken", {"fighter": self})
+	rescue_target = null
+	rescue_ticks = 0
+
+
+## 房间规则把人带到新位置：清掉惯性，保留连招与生命。
+func relocate(to: Vector3, safe_ticks: int) -> void:
+	global_position = to
+	steer = Vector3.ZERO
+	push = Vector3.ZERO
+	safe = maxi(safe, safe_ticks)
+	if state == State.DODGE:
+		_enter(State.FREE)

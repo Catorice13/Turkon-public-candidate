@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="1_vo33x"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="2_yd4jn"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="3_hmqk3"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="4_niduc"]
+
+[sub_resource type="Resource" id="Resource_hqnja"]
+script = ExtResource("3_hmqk3")
+id = &"gold_kernel"
+look = &"gold_kernel"
+speed = 5.0
+radius = 0.14
+life_ticks = 130
+damage = 7.0
+knockback = 0.12
+
+[sub_resource type="Resource" id="Resource_6h4pi"]
+script = ExtResource("2_yd4jn")
+shape = 3
+open_tick = 36
+close_tick = 36
+reach = 0.6
+cuts_shots = false
+shot = SubResource("Resource_hqnja")
+shot_count = 5
+spread_deg = 56.0
+
+[sub_resource type="Resource" id="Resource_spt8v"]
+script = ExtResource("1_vo33x")
+id = &"jiao_fan"
+label = "吐玉米"
+gesture = "fire"
+strikes = Array[ExtResource("2_yd4jn")]([SubResource("Resource_6h4pi")])
+commit_tick = 36
+total_ticks = 64
+chain_tick = 64
+cancel_tick = 64
+lunge = 0.0
+
+[sub_resource type="Resource" id="Resource_p12cy"]
+script = ExtResource("3_hmqk3")
+id = &"filling_ball"
+look = &"filling_ball"
+speed = 4.4
+radius = 0.36
+life_ticks = 170
+damage = 18.0
+poise = 3.0
+knockback = 0.6
+big = true
+
+[sub_resource type="Resource" id="Resource_p7vtu"]
+script = ExtResource("2_yd4jn")
+shape = 3
+open_tick = 48
+close_tick = 48
+reach = 0.7
+cuts_shots = false
+shot = SubResource("Resource_p12cy")
+
+[sub_resource type="Resource" id="Resource_1jl27"]
+script = ExtResource("1_vo33x")
+id = &"jiao_ball"
+label = "大馅弹"
+gesture = "lob"
+strikes = Array[ExtResource("2_yd4jn")]([SubResource("Resource_p7vtu")])
+commit_tick = 48
+total_ticks = 82
+chain_tick = 82
+cancel_tick = 82
+lunge = 0.0
+
+[resource]
+script = ExtResource("4_niduc")
+id = &"jiao"
+label = "水饺"
+role = "shooter"
+max_hp = 42.0
+speed = 1.7
+radius = 0.48
+poise = 2.0
+attacks = Array[ExtResource("1_vo33x")]([SubResource("Resource_spt8v"), SubResource("Resource_1jl27"), SubResource("Resource_spt8v")])
+attack_range = 9.5
+keep_range = Vector2(4.5, 7.5)
+rest_ticks = Vector2i(50, 95)
+look = &"jiao"

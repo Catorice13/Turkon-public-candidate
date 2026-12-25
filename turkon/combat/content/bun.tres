@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="1_rb5fc"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="2_bvo7h"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="3_vi8j6"]
+
+[sub_resource type="Resource" id="Resource_45srq"]
+script = ExtResource("2_bvo7h")
+shape = 2
+open_tick = 36
+close_tick = 38
+damage = 14.0
+knockback = 0.5
+hold_ticks = 0
+reach = 1.3
+cuts_shots = false
+
+[sub_resource type="Resource" id="Resource_4n2sp"]
+script = ExtResource("1_rb5fc")
+id = &"bun_slam"
+label = "跳砸"
+gesture = "slam"
+strikes = Array[ExtResource("2_bvo7h")]([SubResource("Resource_45srq")])
+commit_tick = 36
+total_ticks = 74
+chain_tick = 74
+cancel_tick = 74
+lunge = 1.25
+lunge_from = 24
+lunge_ticks = 12
+
+[resource]
+script = ExtResource("3_vi8j6")
+id = &"bun"
+label = "肉包"
+radius = 0.5
+weight = 1.4
+attacks = Array[ExtResource("1_rb5fc")]([SubResource("Resource_4n2sp")])
+attack_range = 2.2
+keep_range = Vector2(0.9, 1.5)
+rest_ticks = Vector2i(35, 75)
+look = &"bun"

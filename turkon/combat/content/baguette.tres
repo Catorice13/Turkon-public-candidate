@@ -1,0 +1,176 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="1_cy3dh"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="2_v45xn"]
+[ext_resource type="Script" path="res://combat/data/recipe_def.gd" id="3_cdy1x"]
+[ext_resource type="Script" path="res://combat/data/weapon_def.gd" id="4_tc17e"]
+
+[sub_resource type="Resource" id="Resource_j63m4"]
+script = ExtResource("2_v45xn")
+open_tick = 6
+close_tick = 12
+damage = 26.0
+poise = 4.0
+knockback = 0.9
+hold_ticks = 5
+reach = 2.3
+width = 0.4
+arc_deg = 200.0
+reflect_window = Vector2i(5, 12)
+
+[sub_resource type="Resource" id="Resource_jjj4k"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_charge"
+label = "蓄力斩"
+gesture = "slam"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_j63m4")])
+commit_tick = 6
+total_ticks = 36
+chain_tick = 29
+cancel_tick = 15
+lunge = 0.9
+lunge_from = 2
+lunge_ticks = 9
+move_windup = 0.3
+move_active = 0.1
+move_recover = 0.5
+
+[sub_resource type="Resource" id="Resource_g1odo"]
+script = ExtResource("2_v45xn")
+
+[sub_resource type="Resource" id="Resource_1atvn"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_sweep"
+label = "轻扫"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_g1odo")])
+
+[sub_resource type="Resource" id="Resource_egjyc"]
+script = ExtResource("2_v45xn")
+side = -1
+
+[sub_resource type="Resource" id="Resource_4pgul"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_backsweep"
+label = "反扫"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_egjyc")])
+
+[sub_resource type="Resource" id="Resource_pcaxj"]
+script = ExtResource("2_v45xn")
+shape = 1
+open_tick = 8
+damage = 7.0
+hold_ticks = 1
+reach = 2.12
+width = 0.42
+
+[sub_resource type="Resource" id="Resource_40vdc"]
+script = ExtResource("2_v45xn")
+shape = 1
+open_tick = 16
+close_tick = 19
+damage = 7.0
+hold_ticks = 1
+reach = 2.12
+width = 0.42
+
+[sub_resource type="Resource" id="Resource_gtsn0"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_double_thrust"
+label = "连刺"
+gesture = "thrust"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_pcaxj"), SubResource("Resource_40vdc")])
+commit_tick = 8
+total_ticks = 32
+chain_tick = 25
+cancel_tick = 20
+lunge = 0.22
+lunge_from = 6
+
+[sub_resource type="Resource" id="Resource_1lvjj"]
+script = ExtResource("2_v45xn")
+open_tick = 13
+close_tick = 19
+damage = 22.0
+poise = 3.0
+knockback = 0.6
+hold_ticks = 4
+reach = 2.08
+width = 0.36
+arc_deg = 156.0
+reflect_window = Vector2i(12, 17)
+
+[sub_resource type="Resource" id="Resource_xwwcd"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_heavy"
+label = "重扫"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_1lvjj")])
+commit_tick = 13
+total_ticks = 42
+chain_tick = 33
+cancel_tick = 21
+lunge = 0.34
+lunge_from = 10
+lunge_ticks = 7
+move_windup = 0.5
+move_active = 0.2
+move_recover = 0.5
+
+[sub_resource type="Resource" id="Resource_3gpen"]
+script = ExtResource("2_v45xn")
+shape = 2
+open_tick = 6
+close_tick = 16
+damage = 9.0
+poise = 1.5
+hold_ticks = 1
+reach = 1.95
+
+[sub_resource type="Resource" id="Resource_pookb"]
+script = ExtResource("2_v45xn")
+shape = 2
+open_tick = 17
+close_tick = 27
+damage = 9.0
+poise = 1.5
+hold_ticks = 1
+reach = 1.95
+
+[sub_resource type="Resource" id="Resource_8anux"]
+script = ExtResource("2_v45xn")
+shape = 2
+open_tick = 28
+close_tick = 38
+damage = 12.0
+poise = 3.0
+knockback = 0.8
+hold_ticks = 3
+reach = 2.1
+
+[sub_resource type="Resource" id="Resource_1tulm"]
+script = ExtResource("1_cy3dh")
+id = &"baguette_whirl"
+label = "旋风长棍"
+gesture = "spin"
+strikes = Array[ExtResource("2_v45xn")]([SubResource("Resource_3gpen"), SubResource("Resource_pookb"), SubResource("Resource_8anux")])
+commit_tick = 6
+total_ticks = 52
+chain_tick = 45
+cancel_tick = 39
+lunge = 0.0
+move_active = 0.85
+move_recover = 0.6
+
+[sub_resource type="Resource" id="Resource_vd5g7"]
+script = ExtResource("3_cdy1x")
+id = &"baguette_plain"
+label = "原味法棍"
+combo = Array[ExtResource("1_cy3dh")]([SubResource("Resource_1atvn"), SubResource("Resource_4pgul"), SubResource("Resource_gtsn0"), SubResource("Resource_xwwcd")])
+charge = SubResource("Resource_jjj4k")
+skill = SubResource("Resource_1tulm")
+
+[resource]
+script = ExtResource("4_tc17e")
+id = &"baguette"
+label = "法棍"
+recipe = SubResource("Resource_vd5g7")
+look = &"baguette"

@@ -1,0 +1,178 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="1_rmxvf"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="2_hgaew"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="3_aulub"]
+[ext_resource type="Script" path="res://combat/data/recipe_def.gd" id="4_5vbkt"]
+[ext_resource type="Script" path="res://combat/data/weapon_def.gd" id="5_kq6qk"]
+
+[sub_resource type="Resource" id="Resource_emq7k"]
+script = ExtResource("3_aulub")
+id = &"popcorn_flake"
+look = &"popcorn"
+speed = 8.0
+radius = 0.16
+life_ticks = 13
+damage = 4.0
+knockback = 0.08
+
+[sub_resource type="Resource" id="Resource_s6kpu"]
+script = ExtResource("3_aulub")
+id = &"popcorn_bomb"
+look = &"popcorn_bomb"
+speed = 10.0
+radius = 0.24
+life_ticks = 44
+damage = 8.0
+poise = 2.0
+knockback = 0.5
+blast_radius = 1.7
+blast_damage = 16.0
+blast_poise = 3.0
+burst_count = 10
+burst_shot = SubResource("Resource_emq7k")
+
+[sub_resource type="Resource" id="Resource_i1514"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 5
+close_tick = 5
+reach = 0.8
+cuts_shots = false
+shot = SubResource("Resource_s6kpu")
+
+[sub_resource type="Resource" id="Resource_vbtgl"]
+script = ExtResource("1_rmxvf")
+id = &"corn_popcorn"
+label = "爆米花炮"
+gesture = "lob"
+strikes = Array[ExtResource("2_hgaew")]([SubResource("Resource_i1514")])
+commit_tick = 5
+total_ticks = 32
+chain_tick = 25
+cancel_tick = 11
+lunge = -0.35
+lunge_ticks = 7
+move_windup = 0.4
+move_active = 0.3
+move_recover = 0.6
+
+[sub_resource type="Resource" id="Resource_p1ewa"]
+script = ExtResource("3_aulub")
+id = &"purple_kernel"
+speed = 15.0
+radius = 0.11
+life_ticks = 34
+
+[sub_resource type="Resource" id="Resource_u338v"]
+script = ExtResource("2_hgaew")
+shape = 3
+close_tick = 7
+hold_ticks = 0
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+
+[sub_resource type="Resource" id="Resource_y53mg"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 10
+close_tick = 10
+hold_ticks = 0
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+
+[sub_resource type="Resource" id="Resource_6xn7h"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 13
+close_tick = 13
+hold_ticks = 0
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+
+[sub_resource type="Resource" id="Resource_ktk3b"]
+script = ExtResource("1_rmxvf")
+id = &"corn_burst"
+label = "三连粒"
+gesture = "fire"
+strikes = Array[ExtResource("2_hgaew")]([SubResource("Resource_u338v"), SubResource("Resource_y53mg"), SubResource("Resource_6xn7h")])
+total_ticks = 22
+cancel_tick = 14
+lunge = 0.0
+move_windup = 0.9
+move_active = 0.75
+move_recover = 0.9
+
+[sub_resource type="Resource" id="Resource_jgd0o"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 9
+close_tick = 9
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+shot_count = 5
+spread_deg = 30.0
+
+[sub_resource type="Resource" id="Resource_538ng"]
+script = ExtResource("1_rmxvf")
+id = &"corn_fan"
+label = "扇射"
+gesture = "fire"
+strikes = Array[ExtResource("2_hgaew")]([SubResource("Resource_jgd0o")])
+commit_tick = 9
+total_ticks = 30
+chain_tick = 23
+cancel_tick = 13
+lunge = -0.18
+lunge_from = 9
+move_active = 0.6
+
+[sub_resource type="Resource" id="Resource_rdq47"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 5
+close_tick = 5
+reach = 0.7
+cuts_shots = false
+shot = SubResource("Resource_emq7k")
+shot_count = 9
+spread_deg = 84.0
+
+[sub_resource type="Resource" id="Resource_l5y1h"]
+script = ExtResource("1_rmxvf")
+id = &"corn_backblast"
+label = "开锅后撤"
+gesture = "lob"
+strikes = Array[ExtResource("2_hgaew")]([SubResource("Resource_rdq47")])
+commit_tick = 5
+total_ticks = 28
+chain_tick = 21
+cancel_tick = 17
+lunge = -2.1
+lunge_ticks = 13
+move_windup = 0.3
+move_active = 0.0
+move_recover = 0.3
+
+[sub_resource type="Resource" id="Resource_uf0s4"]
+script = ExtResource("4_5vbkt")
+id = &"corn_plain"
+label = "紫糯玉米"
+combo = Array[ExtResource("1_rmxvf")]([SubResource("Resource_ktk3b"), SubResource("Resource_ktk3b"), SubResource("Resource_538ng")])
+charge = SubResource("Resource_vbtgl")
+charge_full_ticks = 46
+charge_move = 0.6
+skill = SubResource("Resource_l5y1h")
+
+[resource]
+script = ExtResource("5_kq6qk")
+id = &"corn"
+label = "紫糯玉米"
+attack_source = "ranged"
+recipe = SubResource("Resource_uf0s4")
+look = &"corn"
+length = 0.75

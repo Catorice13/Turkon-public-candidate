@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Resource" path="pellet.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_rhythm"
+label = "连击"
+hint = "连续攻击每 4 次，向四周发射一圈"
+on = &"attack"
+streak = "every"
+n = 4
+effect = &"shots"
+shot = ExtResource("2")
+count = 8
+spread_deg = 360.0

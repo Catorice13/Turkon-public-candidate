@@ -1,0 +1,550 @@
+extends Node3D
+## 战斗世界：固定顺序推进全部参与者，并结算命中、反弹与分离。
+## 只通过 events 告诉画面发生了什么，画面不回写规则。
+
+const InputFrame = preload("input_frame.gd")
+const Fighter = preload("fighter.gd")
+const Foe = preload("foe.gd")
+const Shot = preload("shot.gd")
+const AttackRun = preload("attack_run.gd")
+const WeaponPath = preload("weapon_path.gd")
+const PartyFrame = preload("party_frame.gd")
+const StrikeDef = preload("data/strike_def.gd")
+const ShotDef = preload("data/shot_def.gd")
+const FoeDef = preload("data/foe_def.gd")
+const TriggerHub = preload("triggers/trigger_hub.gd")
+const Reporter = preload("triggers/reporter.gd")
+const Effects = preload("triggers/effects.gd")
+const Firing = preload("triggers/firing.gd")
+const DT := 1.0 / 60.0
+const WALL := 1
+const CHEST := Vector3(0.0, 0.6, 0.0)
+const RETURN_SPEED := 2.2
+const RETURN_POWER := 2.0
+const MAX_FIGHTERS := 4
+## 找目标用的格子边长。
+const CELL := 2.0
+
+var fighters: Array[Fighter] = []
+var foes: Array[Foe] = []
+var shots: Array[Shot] = []
+var events: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
+var ticks := 0
+## 分屏时关闭，共用镜头时打开。
+var shared_view := true
+## 道具、调味料、天赋和武器的触发规则都登记在这里。
+var triggers := TriggerHub.new()
+
+var _reporter := Reporter.new(self, triggers)
+var _effects := Effects.new(self, triggers)
+var _ray := PhysicsRayQueryParameters3D.new()
+## 出现过的最大弹丸半径加一步飞行距离，分格时按它留余量。
+var _shot_span := 0.0
+## 本步内算过的爆炸范围。位置在结算期间不变，同一处连炸不用重算。
+var _reached := {}
+
+
+func _init() -> void:
+	_ray.collision_mask = WALL
+	triggers.seed_from = rng
+	triggers.fired = func(firing: Firing) -> void:
+		note(&"trigger", {"by": firing.holder.rule.id, "slot": firing.holder.slot, "at": firing.fact.at, "chains": firing.chains})
+
+
+func add_fighter(fighter: Fighter, at: Vector3) -> void:
+	assert(fighters.size() < MAX_FIGHTERS)
+	fighter.battle = self
+	fighters.append(fighter)
+	add_child(fighter)
+	fighter.global_position = at
+
+
+func add_foe(def: FoeDef, at: Vector3) -> Foe:
+	var foe := Foe.new()
+	foe.setup(def, rng)
+	foe.battle = self
+	foes.append(foe)
+	add_child(foe)
+	foe.global_position = at
+	var player := nearest_fighter(at)
+	if player != null and player.global_position.distance_to(at) > 0.1:
+		foe.facing = at.direction_to(player.global_position)
+	note(&"foe_enter", {"foe": foe})
+	return foe
+
+
+## frames 按玩家槽位排列，缺席的槽位可以为 null。
+func step(frames: Array) -> void:
+	ticks += 1
+	events.clear()
+	triggers.begin(ticks)
+	for fighter in fighters:
+		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
+		fighter.step(frame if frame != null else InputFrame.new())
+	for foe in foes:
+		foe.step()
+	_separate()
+	_reached.clear()
+	_step_shots()
+	# 触发在清理死者之前结算完，道具打死的敌人当步就按死亡处理。
+	_reporter.close_step()
+	triggers.settle()
+	for foe: Foe in foes.duplicate():
+		if not foe.alive():
+			foes.erase(foe)
+			note(&"foe_down", {"foe": foe, "at": foe.global_position})
+			foe.queue_free()
+
+
+## 一切事件的唯一出口：画面和触发系统看到的是同一件事。
+func note(kind: StringName, data := {}) -> void:
+	data["kind"] = kind
+	events.append(data)
+	_reporter.hear(kind, data)
+
+
+func clear_foes() -> void:
+	for foe in foes:
+		foe.queue_free()
+	foes.clear()
+	shots.clear()
+
+
+## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
+func reset() -> void:
+	clear_foes()
+	triggers.restart()
+	_reporter.restart()
+
+
+## 还挡着清场的敌人。木桩不算。
+func enemies_left() -> int:
+	var count := 0
+	for foe in foes:
+		count += 0 if foe.def.practice else 1
+	return count
+
+
+# --- 查询 ---------------------------------------------------------------
+
+func living() -> Array[Fighter]:
+	return fighters.filter(func(f: Fighter) -> bool: return f.alive())
+
+
+func nearest_fighter(from: Vector3) -> Fighter:
+	var best: Fighter
+	for fighter in fighters:
+		if fighter.alive() and (best == null or from.distance_squared_to(fighter.global_position) < from.distance_squared_to(best.global_position)):
+			best = fighter
+	return best
+
+
+func nearest_downed(from: Fighter, reach: float) -> Fighter:
+	var best: Fighter
+	for fighter in fighters:
+		var distance := from.global_position.distance_to(fighter.global_position)
+		if fighter != from and not fighter.alive() and distance <= reach:
+			best = fighter
+			reach = distance
+	return best
+
+
+func may_attack(foe: Foe) -> bool:
+	if foe.def.role != "brawler":
+		return clear_line(foe.global_position, foe.target.global_position)
+	var busy := 0
+	for other in foes:
+		if other.def.role == "brawler" and other.state == Foe.State.ATTACK:
+			busy += 1
+	return busy <= living().size()
+
+
+func clear_line(from: Vector3, to: Vector3) -> bool:
+	return _wall_hit(from + CHEST, to + CHEST).is_empty()
+
+
+func open_path(from: Vector3, direction: Vector3, reach: float) -> bool:
+	return _wall_hit(from + CHEST, from + CHEST + direction * reach).is_empty()
+
+
+func _wall_hit(from: Vector3, to: Vector3) -> Dictionary:
+	if from.is_equal_approx(to):
+		return {}
+	_ray.from = from
+	_ray.to = to
+	return get_world_3d().direct_space_state.intersect_ray(_ray)
+
+
+## 手柄没有精确瞄准时，在出手方向附近轻轻吸附到最近的敌人。
+func soft_aim(fighter: Fighter, wish: Vector3) -> Vector3:
+	var reach := 9.0 if fighter.weapon.def.attack_source == "ranged" else 3.2
+	var best := wish
+	var best_score := INF
+	for foe in foes:
+		var away := foe.global_position - fighter.global_position
+		away.y = 0.0
+		var angle := absf(wish.angle_to(away))
+		if away.length() < reach and away.length() > 0.05 and angle < deg_to_rad(35.0):
+			var score := away.length() * (1.0 + angle)
+			if score < best_score:
+				best_score = score
+				best = away.normalized()
+	return best
+
+
+# --- 位移 ---------------------------------------------------------------
+
+func _others(body: Node3D) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for fighter in fighters:
+		if fighter != body:
+			points.append(fighter.global_position)
+	return points
+
+
+## 所有角色位移的唯一出口：先受出屏限制，再受墙体限制。
+func travel(body: CharacterBody3D, motion: Vector3) -> void:
+	if body is Foe and body.def.rooted:
+		return
+	var from := body.global_position
+	var bound := shared_view and body is Fighter
+	var friends: Array[Vector3] = []
+	if bound:
+		friends = _others(body)
+		motion = PartyFrame.leash(from, motion, friends)
+	motion.y = 0.0
+	if motion.length_squared() < 1e-10:
+		return
+	body.velocity = motion / DT
+	body.move_and_slide()
+	body.global_position.y = 0.0
+	if bound:
+		# 贴着斜墙滑行会改变方向，再裁一次，避免沿墙滑出画面。
+		var slid := body.global_position - from
+		var kept := PartyFrame.leash(from, slid, friends)
+		if not kept.is_equal_approx(slid):
+			body.global_position = from
+
+
+## 角色之间只做温和推开，不用硬碰撞，家人之间不会互相卡住。
+func _separate() -> void:
+	var bodies: Array[CharacterBody3D] = []
+	for fighter in fighters:
+		if fighter.alive() and fighter.state != Fighter.State.DODGE:
+			bodies.append(fighter)
+	bodies.append_array(foes)
+	for i in bodies.size():
+		for j in range(i + 1, bodies.size()):
+			var a := bodies[i]
+			var b := bodies[j]
+			if a is Fighter and b is Fighter:
+				continue
+			var away := b.global_position - a.global_position
+			away.y = 0.0
+			var overlap: float = a.radius() + b.radius() - away.length()
+			if overlap <= 0.0:
+				continue
+			var direction := away.normalized() if away.length() > 0.001 else Vector3.RIGHT
+			var share := direction * minf(overlap * 0.5, 0.06)
+			travel(a, -share)
+			travel(b, share)
+
+
+# --- 命中 ---------------------------------------------------------------
+
+func _targets(team: StringName) -> Array:
+	return foes if team == &"crew" else living()
+
+
+## 结算一次打击窗口的一步，返回顿帧。
+func strike(run: AttackRun, index: int) -> int:
+	var s := run.def.strikes[index]
+	if s.shape == StrikeDef.Shape.SHOT:
+		if run.clock == s.open_tick:
+			_fire(run, s)
+		return 0
+	var owner := run.owner
+	var origin := owner.global_position
+	var facing: Vector3 = owner.facing
+	var t0 := WeaponPath.phase(s, run.clock - 1)
+	var t1 := WeaponPath.phase(s, run.clock)
+	var hold := 0
+	for target: Node3D in _targets(owner.team):
+		if run.struck[index].has(target):
+			continue
+		if not WeaponPath.touches(origin, facing, s, t0, t1, target.global_position, target.radius()):
+			continue
+		if not clear_line(origin, target.global_position):
+			continue
+		run.struck[index][target] = true
+		if deal(target, origin, s.damage * run.power, s.knockback, s.poise, {
+			"action": run.id, "strike": index, "weapon": run.weapon_id,
+			"source": run.source, "owner": owner, "deed": run.deed}):
+			hold = s.hold_ticks
+			if target is Foe:
+				target.hold = s.hold_ticks
+	if owner.team == &"crew":
+		# 近战碰到子弹需要格挡能力，没有时子弹照常飞过去。
+		if triggers.granted(owner.slot, "block"):
+			hold = maxi(hold, _counter(run, s, origin, facing, t0, t1))
+	elif _dodge_open():
+		_graze(func(at: Vector3, radius: float) -> bool:
+			return WeaponPath.touches(origin, facing, s, t0, t1, at, radius) and clear_line(origin, at))
+	return hold
+
+
+## 一切伤害的唯一出口。返回是否打中。
+func deal(target: Node3D, from: Vector3, amount: float, knockback: float, poise: float, info: Dictionary) -> bool:
+	var away := target.global_position - from
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.001 else Vector3.FORWARD
+	info["target"] = target
+	info["amount"] = amount
+	info["at"] = target.global_position
+	# 由哪条触发规则造成，空表示武器或敌人直接打的。
+	info["by"] = triggers.cause.holder.rule.id if triggers.cause != null else &""
+	info["dealt"] = target.hurt(amount, away, knockback, poise, info)
+	note(&"hit", info)
+	if not info.dealt and target is Fighter and target.dodging():
+		_perfect(target)
+	return info.dealt
+
+
+## 一处爆炸。隔墙炸不到，skip 是已经被直接打中的那个。
+func blast(team: StringName, at: Vector3, radius: float, amount: float, knockback: float, poise: float, info: Dictionary, skip: Node3D = null) -> void:
+	for target: Node3D in _within(team, at, radius):
+		if target != skip and target.alive():
+			deal(target, at, amount, knockback, poise, info.duplicate())
+	if team == &"foes" and _dodge_open():
+		_graze(func(point: Vector3, body: float) -> bool:
+			return point.distance_to(at) <= radius + body and clear_line(at, point))
+
+
+func _within(team: StringName, at: Vector3, radius: float) -> Array:
+	var key := [team, at, radius]
+	if _reached.has(key):
+		return _reached[key]
+	var found := []
+	for target: Node3D in _targets(team):
+		if target.global_position.distance_to(at) <= radius + target.radius() and clear_line(at, target.global_position):
+			found.append(target)
+	_reached[key] = found
+	return found
+
+
+## 近战反制弹幕：扫到的小弹切碎；时机对的重击把大弹拍回。
+func _counter(run: AttackRun, s: StrikeDef, origin: Vector3, facing: Vector3, t0: float, t1: float) -> int:
+	var hold := 0
+	for shot in shots:
+		if shot.team == &"crew" or shot.over:
+			continue
+		if shot.def.big:
+			if run.clock < s.reflect_window.x or run.clock > s.reflect_window.y or s.reflect_window.x < 0:
+				continue
+			var away := shot.at - origin
+			away.y = 0.0
+			if away.length() > s.reach + shot.def.radius + 0.25 or away.dot(facing) < 0.0:
+				continue
+			shot.team = &"crew"
+			shot.owner = run.owner
+			shot.action_id = run.id
+			shot.weapon_id = run.weapon_id
+			shot.source = run.source
+			shot.deed = run.deed
+			shot.flight = facing * shot.def.speed * RETURN_SPEED
+			shot.power *= RETURN_POWER
+			shot.life = shot.def.life_ticks
+			shot.returned = true
+			_shot_span = maxf(_shot_span, shot.def.radius + shot.flight.length() * DT)
+			hold = maxi(hold, 5)
+			note(&"reflect", {"shot": shot, "owner": run.owner, "at": shot.at, "deed": run.deed})
+		elif s.cuts_shots and WeaponPath.touches(origin, facing, s, t0, t1, shot.at, shot.def.radius):
+			shot.over = true
+			note(&"cut", {"shot": shot, "owner": run.owner, "at": shot.at, "deed": run.deed})
+	return hold
+
+
+# --- 完美闪避 -----------------------------------------------------------
+
+func _dodge_open() -> bool:
+	for fighter in fighters:
+		if fighter.trail.open:
+			return true
+	return false
+
+
+## 敌人的攻击扫过时，看有没有落在谁刚离开的轨迹上。covers 判断一个位置会不会被打中。
+func _graze(covers: Callable) -> void:
+	for fighter in fighters:
+		if not fighter.trail.open:
+			continue
+		for at in fighter.trail.left_behind(fighter.global_position, fighter.radius()):
+			if covers.call(at, fighter.radius()):
+				_perfect(fighter)
+				break
+
+
+func _perfect(fighter: Fighter) -> void:
+	if not fighter.trail.open:
+		return
+	fighter.trail.open = false
+	note(&"perfect_dodge", {"fighter": fighter, "at": fighter.global_position})
+
+
+# --- 飞行物 -------------------------------------------------------------
+
+func _fire(run: AttackRun, s: StrikeDef) -> void:
+	var facing: Vector3 = run.owner.facing
+	var fired := fan(run.owner, s.shot, s.reach, s.shot_count, s.spread_deg, facing)
+	for shot in fired:
+		shot.action_id = run.id
+		shot.weapon_id = run.weapon_id
+		shot.source = run.source
+		shot.power = run.power
+		shot.deed = run.deed
+	note(&"fire", {"owner": run.owner, "at": fired[0].at, "facing": facing, "shot": s.shot})
+
+
+## 从一个角色身前发出一排飞行物。spread_deg 为 360 时均匀一圈。
+func fan(owner: Node3D, def: ShotDef, reach: float, count: int, spread_deg: float, facing: Vector3) -> Array[Shot]:
+	var fired: Array[Shot] = []
+	var ring := spread_deg >= 360.0
+	var muzzle := _muzzle(owner.global_position, facing, reach)
+	for i in count:
+		var turn := 0.0
+		if ring:
+			turn = float(i) / count
+		elif count > 1:
+			turn = float(i) / (count - 1) - 0.5
+		var way := facing.rotated(Vector3.UP, deg_to_rad(spread_deg) * turn)
+		var shot := _launch(def, owner.team, _muzzle(owner.global_position, way, reach) if ring else muzzle, way)
+		shot.owner = owner
+		fired.append(shot)
+	return fired
+
+
+## 贴墙开火时从墙前发出，不会把弹丸生成在墙后。
+func _muzzle(start: Vector3, way: Vector3, reach: float) -> Vector3:
+	var out := start + way * reach
+	return out if _wall_hit(start + CHEST, out + CHEST).is_empty() else start
+
+
+func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3) -> Shot:
+	var shot := Shot.new(def)
+	shot.team = team
+	shot.at = at
+	shot.flight = direction * def.speed
+	shot.cause = triggers.cause
+	shots.append(shot)
+	_shot_span = maxf(_shot_span, def.radius + def.speed * DT)
+	return shot
+
+
+func _step_shots() -> void:
+	# 这一步里新爆开的子弹丸下一步才飞。
+	var count := shots.size()
+	if count == 0:
+		return
+	var near_foes := _grid(foes)
+	var near_crew := _grid(living())
+	var grazing := _dodge_open()
+	for i in count:
+		var shot := shots[i]
+		if shot.over:
+			continue
+		triggers.cause = shot.cause
+		var from := shot.at
+		var heading := shot.flight.normalized()
+		var to := from + shot.flight * DT
+		var wall := _wall_hit(from + CHEST, to + heading * shot.def.radius + CHEST)
+		if not wall.is_empty():
+			to = wall.position - CHEST - heading * shot.def.radius
+		var crew := shot.team == &"crew"
+		if grazing and not crew:
+			_graze_shot(shot, from, to)
+		var near: Variant = (near_foes if crew else near_crew).get(Vector2i(floori(from.x / CELL), floori(from.z / CELL)))
+		var victim: Node3D = _first_touched(shot, from, to, near) if near != null else null
+		shot.at = to
+		shot.life -= 1
+		if victim != null:
+			deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), _shot_info(shot))
+			_finish(shot, victim)
+		elif not wall.is_empty() or shot.life <= 0:
+			_finish(shot, null)
+	triggers.cause = null
+	var kept := 0
+	for shot in shots:
+		if not shot.over:
+			shots[kept] = shot
+			kept += 1
+	shots.resize(kept)
+
+
+## 每个目标登记到它可能被碰到的全部格子里，弹丸只查自己所在的一格，不必逐个比对。
+func _grid(bodies: Array) -> Dictionary:
+	var cells := {}
+	for body: Node3D in bodies:
+		var at := body.global_position
+		var reach: float = body.radius() + _shot_span + 0.01
+		for x in range(floori((at.x - reach) / CELL), floori((at.x + reach) / CELL) + 1):
+			for z in range(floori((at.z - reach) / CELL), floori((at.z + reach) / CELL) + 1):
+				var cell := Vector2i(x, z)
+				if cells.has(cell):
+					cells[cell].append(body)
+				else:
+					cells[cell] = [body]
+	return cells
+
+
+## 弹丸从闪避者身上或刚离开的轨迹上穿过，不会消失。
+func _graze_shot(shot: Shot, from: Vector3, to: Vector3) -> void:
+	for fighter in fighters:
+		if not fighter.trail.open:
+			continue
+		var reach := shot.def.radius + fighter.radius()
+		var spots := fighter.trail.left_behind(fighter.global_position, fighter.radius())
+		if fighter.dodging():
+			spots.append(fighter.global_position)
+		for at in spots:
+			if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= reach:
+				_perfect(fighter)
+				break
+
+
+func _shot_info(shot: Shot) -> Dictionary:
+	return {"action": shot.action_id, "strike": -1, "shot": shot.id, "weapon": shot.weapon_id,
+		"source": shot.source, "owner": shot.owner, "deed": shot.deed}
+
+
+func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node3D:
+	var best: Node3D
+	var nearest := INF
+	for target: Node3D in near:
+		if target is Fighter and (target.dodging() or not target.alive()):
+			continue
+		var at := target.global_position
+		var point := Geometry3D.get_closest_point_to_segment(at, from, to)
+		if point.distance_to(at) <= shot.def.radius + target.radius():
+			var along := from.distance_squared_to(point)
+			if along < nearest:
+				nearest = along
+				best = target
+	return best
+
+
+func _finish(shot: Shot, victim: Node3D) -> void:
+	shot.over = true
+	note(&"shot_end", {"shot": shot, "at": shot.at, "hit": victim != null})
+	if shot.def.blast_radius > 0.0:
+		blast(shot.team, shot.at, shot.def.blast_radius, shot.def.blast_damage * shot.power, shot.def.knockback, shot.def.blast_poise, _shot_info(shot), victim)
+	if shot.def.burst_shot != null:
+		var turn := shot.flight.normalized()
+		for i in shot.def.burst_count:
+			var child := _launch(shot.def.burst_shot, shot.team, shot.at, turn.rotated(Vector3.UP, TAU * (i + 0.5) / shot.def.burst_count))
+			child.owner = shot.owner
+			child.action_id = shot.action_id
+			child.weapon_id = shot.weapon_id
+			child.source = shot.source
+			child.power = shot.power
+			child.deed = shot.deed

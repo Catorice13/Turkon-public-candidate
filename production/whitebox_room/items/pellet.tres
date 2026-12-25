@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShotDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_pellet"
+look = &"test_pellet"
+speed = 14.0
+radius = 0.13
+life_ticks = 40
+damage = 3.0
+poise = 0.2

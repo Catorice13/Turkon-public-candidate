@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dummy"
+label = "木桩"
+max_hp = 150.0
+speed = 0.0
+radius = 0.34
+poise = 1000000.0
+look = &"dummy"
+practice = true
+rooted = true

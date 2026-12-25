@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_sidestep"
+label = "闪身"
+hint = "完美闪避时震开身边的敌人"
+on = &"perfect_dodge"
+effect = &"blast"
+value = 10.0
+radius = 2.4
+knockback = 0.8

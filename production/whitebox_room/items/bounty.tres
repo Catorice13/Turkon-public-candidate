@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_bounty"
+label = "赏金"
+hint = "击杀奖励：金币 +5，木桩不给"
+on = &"kill_reward"
+effect = &"gold"
+value = 5.0

@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="FighterDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/fighter_def.gd" id="1_sh5f5"]
+
+[resource]
+script = ExtResource("1_sh5f5")

@@ -1,0 +1,119 @@
+extends Node3D
+## 飘起来的伤害数字和短词，循环使用。只读战斗事件，与命中同一步出现。
+## 武器伤害是墨色大字、白边；道具触发的伤害是青色小字，排在右侧。
+
+enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD }
+
+const Fighter = preload("res://combat/fighter.gd")
+const MAX_LABELS := 96
+## 同一个目标同一步里，每种颜色最多分几行，再多就加进最后一行。
+const ROWS := 3
+## 前后几步的数字轮流错开。左右和高低一起错，免得两个 5 并排看成 55。
+const SIDEWAYS := [0.0, 0.50, 0.25]
+const LIFT := [0.0, 0.10, 0.20]
+const INK := Color("22343a")
+## 颜色、描边、字号、停留秒数。
+const STYLES := {
+	Look.WEAPON: [INK, Color("fffaf0"), 54, 0.60],
+	Look.TRIGGER: [Color("3fd9c8"), INK, 36, 0.60],
+	Look.HURT: [Color("ff6a4d"), INK, 50, 0.75],
+	Look.GOLD: [Color("ffcf3d"), Color("5b3a08"), 46, 1.20],
+	Look.HEAL: [Color("8fe07a"), INK, 42, 0.90],
+	Look.WORD: [Color("d6f0ff"), INK, 44, 0.90],
+}
+
+var _labels: Array[Label3D] = []
+var _from := PackedVector3Array()
+var _age := PackedFloat32Array()
+var _life := PackedFloat32Array()
+var _next := 0
+## 这一步里 [目标, 颜色] → [行数, 最后一行的序号, 最后一行的数值]
+var _rows := {}
+var _turn := 0
+
+
+func _init() -> void:
+	for i in MAX_LABELS:
+		var label := Label3D.new()
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.shaded = false
+		label.pixel_size = 0.0062
+		label.outline_size = 12
+		label.render_priority = 4
+		label.outline_render_priority = 3
+		label.visible = false
+		add_child(label)
+		_labels.append(label)
+	_from.resize(MAX_LABELS)
+	_age.resize(MAX_LABELS)
+	_life.resize(MAX_LABELS)
+
+
+func damage(e: Dictionary) -> void:
+	var look := Look.WEAPON if e.by == &"" else Look.TRIGGER
+	var amount: float = e.amount
+	if e.target is Fighter:
+		look = Look.HURT
+		amount = e.lost
+		if amount <= 0.0:
+			return
+	var key := [e.target, look]
+	var row: Array = _rows.get(key, [0, -1, 0.0])
+	if row[0] >= ROWS:
+		row[2] += amount
+		_labels[row[1]].text = str(roundi(row[2]))
+		return
+	var right := _right()
+	var at: Vector3 = e.at + Vector3.UP * (1.45 + 0.33 * row[0])
+	var aside: float = SIDEWAYS[_turn % SIDEWAYS.size()]
+	at += right * (0.42 + aside if look == Look.TRIGGER else -aside) + Vector3.UP * LIFT[_turn % LIFT.size()]
+	row = [row[0] + 1, _put(at, str(roundi(amount)), look), amount]
+	_rows[key] = row
+
+
+func word(at: Vector3, text: String, look: Look) -> void:
+	var key := [Vector3i(at * 4.0), look]
+	var row: Array = _rows.get(key, [0, -1, 0.0])
+	_put(at + Vector3.UP * (1.75 + 0.3 * row[0]), text, look)
+	_rows[key] = [row[0] + 1, -1, 0.0]
+
+
+func _right() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	return camera.global_basis.x if camera != null else Vector3.RIGHT
+
+
+## 备用的用完就盖掉最早的一个。
+func _put(at: Vector3, text: String, look: Look) -> int:
+	var i := _next
+	_next = (_next + 1) % MAX_LABELS
+	var style: Array = STYLES[look]
+	var label := _labels[i]
+	label.text = text
+	label.modulate = style[0]
+	label.outline_modulate = style[1]
+	label.font_size = style[2]
+	label.visible = true
+	_from[i] = at
+	_age[i] = 0.0
+	_life[i] = style[3]
+	return i
+
+
+func present(delta: float) -> void:
+	if not _rows.is_empty():
+		_turn += 1
+		_rows.clear()
+	for i in MAX_LABELS:
+		if not _labels[i].visible:
+			continue
+		var t := _age[i] / _life[i]
+		if t >= 1.0:
+			_labels[i].visible = false
+			continue
+		# 先弹一下，往上飘，最后缩小消失。不改透明度，免得每帧重做字形。
+		var size := lerpf(1.35, 1.0, minf(t / 0.14, 1.0)) * minf((1.0 - t) / 0.22, 1.0)
+		_labels[i].position = _from[i] + Vector3.UP * 0.55 * (1.0 - pow(1.0 - t, 2.0))
+		_labels[i].scale = Vector3.ONE * maxf(size, 0.01)
+		_age[i] += delta

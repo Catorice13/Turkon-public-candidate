@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Resource" path="pellet.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_lid"
+label = "格挡"
+hint = "近战能切碎和拍回子弹，成功时反击三枚"
+on = &"block"
+effect = &"shots"
+shot = ExtResource("2")
+count = 3
+spread_deg = 40.0
+grants = "block"

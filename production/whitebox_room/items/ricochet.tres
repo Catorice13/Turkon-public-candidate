@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Resource" path="pellet.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"test_ricochet"
+label = "弹射"
+hint = "命中时朝目标发射一枚弹丸"
+on = &"hit"
+effect = &"shots"
+shot = ExtResource("2")

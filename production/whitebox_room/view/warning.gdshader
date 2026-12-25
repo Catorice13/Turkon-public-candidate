@@ -1,0 +1,16 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+// 敌人攻击预警：朱红外缘，由内向外填满时出手。
+uniform vec3 tint : source_color = vec3(0.86, 0.20, 0.12);
+uniform float progress = 0.0;
+uniform float half_angle = 3.2;
+
+void fragment() {
+	vec2 c = UV * 2.0 - 1.0;
+	float r = length(c);
+	float a = abs(atan(c.x, -c.y));
+	float inside = step(r, 1.0) * step(a, half_angle);
+	float rim = max(smoothstep(0.93, 0.955, r), smoothstep(half_angle - 0.05, half_angle - 0.02, a) * step(half_angle, 3.1));
+	ALBEDO = tint;
+	ALPHA = inside * (rim * 0.9 + step(r, progress) * 0.28 + 0.07);
+}
