@@ -44,31 +44,35 @@ func add_effect(name: StringName, gain: bool, act: Callable) -> void:
 	_effects[name] = [gain, act]
 
 
-## 玩家得到一条规则。填错的规则登记不上并报错，返回 null。
-func hold(slot: int, rule: Rule) -> Holder:
+## 玩家得到一条规则。weapon 不为 0 时只听那一把武器。填错的规则登记不上并报错，返回 null。
+func hold(slot: int, rule: Rule, weapon := 0) -> Holder:
 	var wrong := problem(rule)
-	if wrong == "" and _held[slot].has(rule.id):
+	var name := Holder.name_of(rule.id, weapon)
+	if wrong == "" and _held[slot].has(name):
 		wrong = "同一名玩家不能重复持有"
 	if wrong != "":
 		push_error("触发规则 %s 没有登记：%s" % [rule.id, wrong])
 		return null
-	var holder := Holder.new(rule, slot, seed_from.seed if seed_from != null else 0, rule.on != &"" and _effects[rule.effect][0])
-	_held[slot][rule.id] = holder
+	var holder := Holder.new(rule, slot, seed_from.seed if seed_from != null else 0, rule.on != &"" and _effects[rule.effect][0], weapon)
+	_held[slot][name] = holder
 	if rule.on != &"":
 		var table: Dictionary = _mine[slot] if rule.whose == "mine" else _others
 		var list: Array = table.get_or_add(rule.on, [])
 		list.append(holder)
 		# 按名字排队，结果与捡到道具的先后无关。
 		list.sort_custom(func(a: Holder, b: Holder) -> bool:
-			return a.slot < b.slot if a.slot != b.slot else String(a.rule.id) < String(b.rule.id))
+			if a.slot != b.slot:
+				return a.slot < b.slot
+			return String(a.rule.id) < String(b.rule.id) if a.rule.id != b.rule.id else a.weapon < b.weapon)
 	return holder
 
 
-func drop(slot: int, id: StringName) -> void:
-	var holder: Holder = _held[slot].get(id)
+func drop(slot: int, id: StringName, weapon := 0) -> void:
+	var name := Holder.name_of(id, weapon)
+	var holder: Holder = _held[slot].get(name)
 	if holder == null:
 		return
-	_held[slot].erase(id)
+	_held[slot].erase(name)
 	for table: Dictionary in [_mine[slot], _others]:
 		if table.has(holder.rule.on):
 			table[holder.rule.on].erase(holder)
@@ -76,8 +80,15 @@ func drop(slot: int, id: StringName) -> void:
 				table.erase(holder.rule.on)
 
 
-func held(slot: int, id: StringName) -> Holder:
-	return _held[slot].get(id)
+## 收回绑在某把武器上的全部规则。
+func strip(slot: int, weapon: int) -> void:
+	for holder: Holder in _held[slot].values():
+		if holder.weapon == weapon and weapon != 0:
+			drop(slot, holder.rule.id, weapon)
+
+
+func held(slot: int, id: StringName, weapon := 0) -> Holder:
+	return _held[slot].get(Holder.name_of(id, weapon))
 
 
 func holdings(slot: int) -> Array:
@@ -111,8 +122,10 @@ func problem(rule: Rule) -> String:
 		return "连续条件只能配 attack 或 hit"
 	if rule.every < 1 or rule.n < 1:
 		return "次数至少为 1"
-	if rule.effect == &"shots" and rule.shot == null:
+	if rule.effect in [&"shots", &"spray"] and rule.shot == null:
 		return "发射投射物要填 shot"
+	if rule.effect == &"coat" and rule.radius <= 0.0:
+		return "裹酱要填炸开的 radius"
 	return ""
 
 

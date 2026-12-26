@@ -7,8 +7,14 @@ const NumbersView = preload("../view/numbers_view.gd")
 const Pilot = preload("../pilot.gd")
 const WarmUp = preload("../warm_up.gd")
 const ActionDef = preload("res://combat/data/action_def.gd")
+const Sauces = preload("res://combat/content/sauces/all.gd")
+const SauceView = preload("../view/sauce_view.gd")
+const ShotDef = preload("res://combat/data/shot_def.gd")
+const BeamDef = preload("res://combat/data/beam_def.gd")
 const PAD := 3
 var kit: Kit
+## 打这场戏用的酱。
+var _sauced := []
 
 
 func _initialize() -> void:
@@ -28,8 +34,11 @@ func _initialize() -> void:
 ## 同一套输入打同一场战斗，三遍：不带画面、木叶、织丝者。
 func _same_hits() -> void:
 	print("换角色")
-	for case: Array in [[Kit.BAGUETTE, false], [Kit.CORN, false], [Kit.BAGUETTE, true], [Kit.CORN, true]]:
+	for case: Array in [[Kit.BAGUETTE, false], [Kit.CORN, false], [Kit.BAGUETTE, true], [Kit.CORN, true], [Kit.BAGUETTE, false, [0, 1, 3]], [Kit.CORN, false, [2, 0, 1]]]:
 		var name: String = case[0].label + ("＋测试道具" if case[1] else "")
+		_sauced = case[2].map(func(i: int) -> Resource: return Sauces.ALL[i]) if case.size() > 2 else []
+		if not _sauced.is_empty():
+			name += "＋" + "、".join(_sauced.map(func(sauce: Resource) -> String: return sauce.label))
 		var plain := await _fight(case[0], -1, case[1])
 		var muye := await _fight(case[0], ActorView.Look.MUYE, case[1])
 		var weaver := await _fight(case[0], ActorView.Look.WEAVER, case[1])
@@ -50,6 +59,7 @@ func _fight(weapon: Resource, look: int, items: bool) -> Dictionary:
 		for rule: Resource in Kit.Items.ALL:
 			s.battle.triggers.hold(0, rule)
 	var fighter: Kit.Fighter = s.battle.fighters[0]
+	s.battle.pantry.fit(fighter, _sauced)
 	fighter.relocate(Vector3(-3, 0, -12), 0)
 	for i in 3:
 		s.battle.add_foe(Kit.BUN if i < 2 else Kit.JIAO, Vector3(-5 + i * 3, 0, -15))
@@ -199,6 +209,75 @@ func _tap(code: Key) -> void:
 	await _settle()
 
 
+## 试酱的按键、外观和预热清单。
+func _sauces_in_room(room: Node3D) -> void:
+	print("试酱")
+	var battle: Kit.Battle = room.session.battle
+	var one := battle.fighters[0]
+	var two := battle.fighters[1]
+	var worn := func(f: Kit.Fighter) -> Array: return f.weapon.sauces.map(func(sauce: Resource) -> String: return sauce.label if sauce != null else "")
+	var dressed := func(slot: int) -> bool: return room.coats[slot]._pieces.all(func(piece: GeometryInstance3D) -> bool: return piece.material_overlay != null)
+	kit.expect(not dressed.call(0), "没装酱时武器是原样")
+	var ring := []
+	for i in 5:
+		await _tap(KEY_3)
+		ring.append(worn.call(one)[0])
+	kit.expect(ring == ["番茄酱", "麻酱", "可乐", "沙茶酱", ""], "按 3 把头那一槽换一圈 %s" % [ring])
+	for code: Key in [KEY_3, KEY_4, KEY_5]:
+		await _tap(code)
+	kit.expect(worn.call(one) == ["番茄酱", "麻酱", "可乐"] and dressed.call(0), "3、4、5 依次装满三个槽，已经用掉的酱自动跳过，武器裹上酱")
+	_key(KEY_SHIFT, true)
+	await _shifted(KEY_4)
+	var first: Array = worn.call(two)
+	await _shifted(KEY_4)
+	var second: Array = worn.call(two)
+	await _tap(KEY_U)
+	await _shifted(KEY_4)
+	_key(KEY_SHIFT, false)
+	kit.expect(first == ["", "沙茶酱", ""] and second == ["", "", ""] and worn.call(two) == ["", "番茄酱", ""] and dressed.call(1), "Shift+4 换 2P 的中段；全队唯一时只剩沙茶酱可选，按 U 放开以后可以和 1P 重复")
+	one.weapon.combo_index = 0
+	for t in 80:
+		await physics_frame
+	await _tap(KEY_1)
+	kit.expect(one.weapon.base == Kit.BAGUETTE and worn.call(one) == ["番茄酱", "麻酱", "可乐"] and battle.triggers.holdings(0).size() == 2 and dressed.call(0), "换武器时酱跟着走，附带效果没有多出一份")
+	await _tap(KEY_H)
+	var row := battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.id == &"practice")
+	await _tap(KEY_H)
+	kit.expect(row.size() == 4 and not battle.foes.any(func(foe: Node3D) -> bool: return foe.def.id == &"practice") and battle.enemies_left() == 0, "H 摆出四个练习靶，再按收走，不影响清场")
+	await _tap(KEY_0)
+	battle.pantry.fit(two, [])
+	room.coats[1].dress()
+	await _tap(KEY_U)
+	kit.expect(worn.call(one) == ["", "", ""] and not dressed.call(0) and battle.triggers.holdings(0).is_empty() and battle.pantry.unique, "0 全部拆下，恢复原样")
+	# 敌人先死，留下的子弹再打中玩家，画面不能报错。
+	var ghost := battle.add_foe(Kit.JIAO, one.global_position + Vector3(3, 0, 0))
+	for shot in battle.fan(ghost, Kit.JIAO.attacks[0].strikes[0].shot, 0.5, 1, 0.0, Vector3.LEFT):
+		shot.source = &"ranged"
+	ghost.hp = 0.0
+	var health := one.hp
+	for t in 60:
+		await physics_frame
+	kit.expect(one.hp < health and not is_instance_valid(ghost), "敌人死后留下的子弹照样打中人")
+	one.hp = one.def.max_hp
+	# 预热清单要包含酱会用到的每一种飞行物和光束。
+	var warm := WarmUp.new(room)
+	var jobs := warm.gather([room.WEAPONS]).map(func(job: Array) -> String: return job[0])
+	var need := WarmUp.find(Sauces.ALL, ShotDef) + WarmUp.find(Sauces.ALL, BeamDef)
+	kit.expect(need.size() == 11 and need.all(func(def: Resource) -> bool: return warm.shown.has(def)), "预热清单包含酱用到的全部 %d 种飞行物和光束（共 %d 件）" % [need.size(), jobs.size()])
+
+
+func _shifted(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.shift_pressed = true
+		e.pressed = down
+		Input.parse_input_event(e)
+	await _settle()
+	await _settle()
+
+
 ## 测试道具、格挡开关、木桩和伤害数字。
 func _items_in_room(room: Node3D) -> void:
 	var battle: Kit.Battle = room.session.battle
@@ -325,6 +404,7 @@ func _whole_room() -> void:
 			used[rule.shot] = true
 	kit.expect(used.size() >= 4 and ready.size() == used.size() and used.keys().all(func(s: Resource) -> bool: return s in ready), "开场预热的清单包含全部 %d 种弹丸" % used.size())
 	physics_frame.disconnect(watch)
+	await _sauces_in_room(room)
 	await _items_in_room(room)
 	room.queue_free()
 	await process_frame

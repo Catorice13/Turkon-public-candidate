@@ -7,6 +7,7 @@ extends Node3D
 ##   seed=N      固定随机种子
 ##   weapon=corn 1P 改用玉米
 ##   items       开局就给 1P 测试道具
+##   sauces=tomato,,cola  开局就给 1P 的武器装酱，依次是头、中、尾
 ##   spar        配合 demo：先打一会儿木桩再进房
 ##   cold        跳过开场预热，用来对比卡顿
 
@@ -25,6 +26,10 @@ const Models = preload("view/models.gd")
 const Foe = preload("res://combat/foe.gd")
 const FoeView = preload("view/foe_view.gd")
 const EffectsView = preload("view/effects_view.gd")
+const SauceView = preload("view/sauce_view.gd")
+const Sauces = preload("res://combat/content/sauces/all.gd")
+const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
+const PRACTICE = preload("items/practice.tres")
 const RoomView = preload("view/room_view.gd")
 const Hud = preload("view/hud.gd")
 const PlayLog = preload("play_log.gd")
@@ -35,6 +40,9 @@ const DT := 1.0 / 60.0
 ## 木桩立在走廊里，起点和房门之间。
 const DUMMY_AT := Vector3(-9.0, 0, -1.3)
 const DUMMY_RETURN := 60
+const SLOT_NAMES := ["头", "中", "尾"]
+## 按 H 摆出来的一排练习靶，相对木桩的位置。
+const ROW := [Vector3(1.6, 0, 0), Vector3(2.7, 0, 0), Vector3(3.8, 0, 0), Vector3(1.6, 0, 1.3)]
 
 var session: Session
 var devices := DeviceInput.new()
@@ -43,6 +51,7 @@ var room_view: RoomView
 var effects := EffectsView.new()
 var hud: Hud
 var actors: Array[ActorView] = []
+var coats: Array[SauceView] = []
 var foe_views := {}
 var pilots: Array[Pilot] = []
 var ticks := 0
@@ -92,6 +101,9 @@ func _ready() -> void:
 		devices.join(DeviceInput.Source.KEYBOARD_ARROWS if slot == 1 else DeviceInput.Source.PAD, 0 if slot == 1 else 100 + slot)
 	if "items" in options:
 		_toggle_items()
+	for option in options:
+		if option.begins_with("sauces="):
+			_season(0, _named(option.trim_prefix("sauces=")))
 	if _demo(options):
 		pilots = _make_pilots(session.battle.fighters.size())
 		hud.help_shown = false
@@ -166,6 +178,7 @@ func _join(slot: int, weapon_index := -1) -> void:
 	fighter.setup(slot, BODY, WeaponInstance.new(WEAPONS[weapon_index if weapon_index >= 0 else slot % 2]))
 	session.battle.add_fighter(fighter, session.join_spot())
 	actors.append(null)
+	coats.append(null)
 	_dress(slot, slot % 2)
 	camera.members = session.battle.fighters
 	if slot > 0:
@@ -178,6 +191,10 @@ func _dress(slot: int, look: ActorView.Look) -> void:
 	actors[slot] = ActorView.new()
 	add_child(actors[slot])
 	actors[slot].setup(session.battle.fighters[slot], look)
+	# 挂在角色画面下面，换角色时跟着一起换掉。
+	coats[slot] = SauceView.new()
+	actors[slot].add_child(coats[slot])
+	coats[slot].setup(session.battle.fighters[slot], actors[slot].weapon)
 
 
 func _physics_process(_delta: float) -> void:
@@ -201,8 +218,9 @@ func advance() -> void:
 		play_log.step(session.battle.events, (Time.get_ticks_usec() - from) / 1000.0)
 		hud.speed = play_log.text if show_speed else ""
 	_react()
-	for actor in actors:
-		actor.present(DT, camera.global_basis.z)
+	for slot in actors.size():
+		actors[slot].present(DT, camera.global_basis.z)
+		coats[slot].present(DT, session.battle)
 	for foe in session.battle.foes:
 		if not foe_views.has(foe):
 			var view := FoeView.new()
@@ -232,12 +250,72 @@ func _dummy_at() -> Vector3:
 
 ## 木桩被打掉后过一秒再立起来。
 func _keep_dummy() -> void:
-	if session.battle.foes.any(func(foe: Foe) -> bool: return foe.def.practice):
+	if session.battle.foes.any(func(foe: Foe) -> bool: return foe.def == Items.DUMMY):
 		_dummy_wait = DUMMY_RETURN
 		return
 	_dummy_wait -= 1
 	if _dummy_wait <= 0:
 		session.battle.add_foe(Items.DUMMY, _dummy_at())
+
+
+# --- 试酱 ---------------------------------------------------------------
+
+## 给某名玩家的武器装上一组酱，依次是头、中、尾。
+func _season(slot: int, list: Array) -> void:
+	var fighter := session.battle.fighters[slot]
+	var wrong := session.battle.pantry.fit(fighter, list)
+	if wrong != "":
+		_say(wrong)
+		return
+	coats[slot].dress()
+	var names := PackedStringArray()
+	for i in fighter.weapon.sauces.size():
+		var sauce := fighter.weapon.sauces[i]
+		names.append("%s %s" % [SLOT_NAMES[i], sauce.label if sauce != null else "空"])
+	hud.say("%dP %s：%s" % [slot + 1, fighter.weapon.base.label, "　".join(names)])
+	play_log.seasoned(fighter)
+
+
+## 把某个槽换成下一种还能装的酱，转一圈会经过空槽。
+func _next_sauce(slot: int, place: int) -> void:
+	if slot >= session.battle.fighters.size():
+		return
+	var fighter := session.battle.fighters[slot]
+	var list: Array = fighter.weapon.sauces.duplicate()
+	var row: Array = [null] + Sauces.ALL
+	var from := row.find(list[place])
+	for i in range(1, row.size()):
+		list[place] = row[(from + i) % row.size()]
+		if session.battle.pantry.problem(fighter, list) == "":
+			_season(slot, list)
+			return
+
+
+func _named(words: String) -> Array:
+	return Array(words.split(",")).map(func(id: String) -> SeasoningDef:
+		for sauce: SeasoningDef in Sauces.ALL:
+			if sauce.id == StringName(id):
+				return sauce
+		return null)
+
+
+func _toggle_unique() -> void:
+	var pantry := session.battle.pantry
+	pantry.unique = not pantry.unique
+	_say("同一种酱：%s" % ("全队只有一份" if pantry.unique else "不限份数"))
+
+
+## 一排能被推动的练习靶，不还手，也不给奖励。场上还有就收走，没有就摆出来。
+func _toggle_row() -> void:
+	var out := session.battle.foes.filter(func(foe: Foe) -> bool: return foe.def == PRACTICE)
+	for foe: Foe in out:
+		session.battle.foes.erase(foe)
+		_drop(foe)
+		foe.queue_free()
+	if out.is_empty():
+		for at: Vector3 in ROW:
+			session.battle.add_foe(PRACTICE, _dummy_at() + at)
+	_say("练习靶 摆好" if out.is_empty() else "练习靶 收走")
 
 
 ## 全套测试道具给 1P，再按一次收回。
@@ -318,6 +396,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			devices.join(DeviceInput.Source.KEYBOARD_ARROWS)
 		KEY_1, KEY_2:
 			_swap_weapon(event.physical_keycode - KEY_1)
+		KEY_3, KEY_4, KEY_5:
+			_next_sauce(1 if event.shift_pressed else 0, event.physical_keycode - KEY_3)
+		KEY_0:
+			_season(1 if event.shift_pressed and session.battle.fighters.size() > 1 else 0, [])
+		KEY_U:
+			_toggle_unique()
+		KEY_H:
+			_toggle_row()
 		KEY_C:
 			for slot in actors.size():
 				_dress(slot, 1 - actors[slot].look as ActorView.Look)
@@ -332,8 +418,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _swap_weapon(index: int) -> void:
 	var fighter := session.battle.fighters[0]
-	if fighter.state != Fighter.State.FREE or fighter.weapon.def == WEAPONS[index]:
+	if fighter.state != Fighter.State.FREE or fighter.weapon.base == WEAPONS[index]:
 		return
-	fighter.weapon = WeaponInstance.new(WEAPONS[index])
-	_dress(0, actors[0].look)
+	# 试酱方便起见，酱跟着换到新武器上。
+	var sauces := session.battle.pantry.arm(fighter, WeaponInstance.new(WEAPONS[index])).sauces
 	play_log.line("1P 换成%s" % fighter.weapon.def.label)
+	if sauces.any(func(s: SeasoningDef) -> bool: return s != null):
+		_season(0, sauces)
+	_dress(0, actors[0].look)

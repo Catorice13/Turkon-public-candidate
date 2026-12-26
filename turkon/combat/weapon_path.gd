@@ -29,6 +29,14 @@ static func extent(strike: StrikeDef, t: float) -> float:
 	return strike.reach
 
 
+## 直刺在离根部 along 处的半宽。带箭头时，靠近尖端先张开再收成锐角。
+static func half_width(strike: StrikeDef, along: float, tip: float) -> float:
+	var back := tip - along
+	if strike.head_length > 0.0 and back <= strike.head_length:
+		return strike.head_width * 0.5 * clampf(back / strike.head_length, 0.0, 1.0)
+	return strike.width * 0.5
+
+
 ## 返回刀身的根与尖。
 static func blade(origin: Vector3, facing: Vector3, strike: StrikeDef, t: float) -> PackedVector3Array:
 	var center := origin + facing * strike.forward_offset
@@ -47,7 +55,7 @@ static func touches(origin: Vector3, facing: Vector3, strike: StrikeDef, t0: flo
 		return true
 	if strike.shape == StrikeDef.Shape.LINE:
 		var along := away.dot(facing)
-		return along > -radius and absf(away.dot(facing.cross(Vector3.UP))) <= radius + strike.width * 0.5
+		return along > -radius and absf(away.dot(facing.cross(Vector3.UP))) <= radius + half_width(strike, along, extent(strike, t1))
 	if strike.shape == StrikeDef.Shape.RING:
 		return true
 	var here := facing.signed_angle_to(away / distance, Vector3.UP)

@@ -17,6 +17,12 @@ var source: StringName = &"ranged"
 ## 武器打出的记在那次出手的账上；道具发出的记在 cause 名下，爆开的子弹丸照样继承。
 var deed: Deed
 var cause: Firing
+## 裹着酱：落点按这次触发炸开。
+var coat: Firing
+## 已经打过的目标。穿透时每个只打一次，从背后喷出的也不会回头打原来那个。
+var struck: Array[Node3D] = []
+## 已经穿过几个目标。
+var passed := 0
 var at := Vector3.ZERO
 var flight := Vector3.ZERO
 var life := 0

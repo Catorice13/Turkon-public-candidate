@@ -162,9 +162,21 @@ func _try_start() -> bool:
 	if _attack_wait > 0:
 		_attack_wait = 0
 		_press_alive = input.attack_held
-		_begin(weapon.recipe().combo[weapon.combo_index], &"combo")
+		_begin_combo()
 		return true
 	return false
+
+
+## 出当前这一段连招。被酱换过的段用酱的招式和强度。
+func _begin_combo() -> void:
+	var step := weapon.combo_index
+	var layers: int = battle.layers(self)
+	_begin(weapon.step_action(step, layers), &"combo", weapon.step_power(step))
+	run.sauce = weapon.step_sauce(step)
+	run.spends = weapon.brims(step, layers)
+	if weapon.finishing(step):
+		run.deed.peak = true
+		run.rate = weapon.rate(layers, true)
 
 
 func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
@@ -173,6 +185,7 @@ func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
 	run.power = power
 	run.weapon_id = weapon.id
 	run.source = StringName(weapon.def.attack_source)
+	run.rate = weapon.rate(battle.layers(self), false)
 	run.open_deed()
 	_enter(State.ATTACK)
 	if input.soft_aim:
@@ -196,7 +209,7 @@ func _step_charge() -> void:
 		_begin(recipe.charge, &"charge", lerpf(1.0, recipe.charge_power, clampf(ratio, 0.0, 1.0)))
 	else:
 		# 蓄力不足就补完原来那一段轻击，不吞掉这次输入。
-		_begin(recipe.combo[weapon.combo_index], &"combo")
+		_begin_combo()
 		run.clock = mini(recipe.hold_tick, run.def.first_open() - 1)
 
 
@@ -205,6 +218,18 @@ func _step_attack() -> Vector3:
 	if hold > 0:
 		hold -= 1
 		return Vector3.ZERO
+	var forward := Vector3.ZERO
+	for beat in run.beats():
+		var on := run
+		forward += _beat_attack()
+		# 转成蓄力、闪避、接下一段、收招或顿帧以后，这一步剩下的格子不再走。
+		if run != on or hold > 0:
+			break
+	return forward
+
+
+## 动作时钟走一格。
+func _beat_attack() -> Vector3:
 	var recipe := weapon.recipe()
 	if run.kind == &"combo" and _press_alive and not run.committed and recipe.charge != null and run.clock + 1 >= recipe.hold_tick:
 		run = null
@@ -284,9 +309,14 @@ func _turn() -> void:
 		State.ATTACK:
 			# 前摇结束时必须正好对准瞄准方向，向身后出手也不会偏。
 			var left := run.def.first_open() - run.clock
+			var beam := run.beam()
 			if left > 0:
 				want = aim
-				limit = maxf(limit, facing.angle_to(aim) / maxf(left - 1, 1))
+				# 攻击加快后一步可能走两格，按最坏的情况提前转到位。
+				limit = maxf(limit, facing.angle_to(aim) / maxf(ceilf(left / ceilf(run.rate)) - 1.0, 1.0))
+			elif beam != null:
+				want = aim
+				limit = deg_to_rad(beam.beam.turn_deg) * DT
 		State.DODGE:
 			want = dodge_dir
 	var angle := facing.signed_angle_to(want, Vector3.UP)

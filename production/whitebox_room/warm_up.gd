@@ -6,9 +6,13 @@ const Fighter = preload("res://combat/fighter.gd")
 const Foe = preload("res://combat/foe.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
+const BeamDef = preload("res://combat/data/beam_def.gd")
+const Sauces = preload("res://combat/content/sauces/all.gd")
 const WeaponInstance = preload("res://combat/weapon_instance.gd")
 const ActorView = preload("view/actor_view.gd")
 const FoeView = preload("view/foe_view.gd")
+const SauceView = preload("view/sauce_view.gd")
+const BeamView = preload("view/beam_view.gd")
 const Models = preload("view/models.gd")
 const GATE = preload("view/gate_mist.gdshader")
 const DT := 1.0 / 60.0
@@ -25,7 +29,8 @@ func _init(room: Node3D) -> void:
 
 ## sources 是会用到的全部数据：武器、道具、各房间的敌人，随便怎么嵌套。
 func gather(sources: Array) -> Array[Array]:
-	var out := from_data(sources, {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot]})
+	# 酱随时可能换上，每个场景都带着它们一起预热。
+	var out := from_data(sources + [Sauces.ALL], {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot], BeamDef: ["光束", _beam]})
 	for look: ActorView.Look in ActorView.Look.values():
 		for weapon: Resource in _room.WEAPONS:
 			if once([look, weapon]):
@@ -66,6 +71,7 @@ func _shot(shelf: Node3D, at: Vector3, def: ShotDef) -> void:
 func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource) -> void:
 	var fighter := Fighter.new()
 	fighter.setup(0, _room.BODY, WeaponInstance.new(weapon))
+	fighter.weapon.season(Sauces.ALL.slice(0, weapon.slots()))
 	fighter.collision_layer = 0
 	shelf.add_child(fighter)
 	fighter.position = at
@@ -74,6 +80,17 @@ func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource) 
 	view.setup(fighter, look)
 	view.present(DT, _room.camera.global_basis.z)
 	view.show_off()
+	var coat := SauceView.new()
+	view.add_child(coat)
+	coat.setup(fighter, view.weapon)
+
+
+func _beam(shelf: Node3D, at: Vector3, def: BeamDef) -> void:
+	var view := BeamView.new()
+	shelf.add_child(view)
+	var from := shelf.global_position + at + Vector3.UP
+	view.aim(from, from + Vector3.RIGHT * 0.6, def.radius, def.look)
+	view.present(0.0)
 
 
 func _gate(shelf: Node3D, at: Vector3) -> void:

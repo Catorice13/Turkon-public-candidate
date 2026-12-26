@@ -73,6 +73,7 @@ func _act(kind: StringName, fighter: Fighter, deed: Deed) -> void:
 	fact.tags = deed.tags
 	fact.weapon = deed.weapon
 	fact.at = fighter.global_position
+	fact.way = fighter.facing
 	if kind == &"attack":
 		_count(fact, attack_runs)
 
@@ -95,7 +96,11 @@ func _hit(e: Dictionary) -> void:
 			tags = deed.tags
 		else:
 			tags = Tags.of_attack(e.source, &"")
-		_streak(hit_runs, slot, e.weapon).add(hub.tick)
+		var run := _streak(hit_runs, slot, e.weapon)
+		run.add(hub.tick)
+		if deed != null and not deed.landed:
+			deed.landed = true
+			run.landed += 1
 	if e.has("shot"):
 		tags |= Tags.SHOT
 	_tell_hit(&"hit", e, slot, deed, tags)
@@ -135,6 +140,11 @@ func _struck(e: Dictionary) -> void:
 
 
 # --- 连续 ---------------------------------------------------------------
+
+## 某把武器的连续命中记录。
+func hits_of(slot: int, weapon: int) -> Streak:
+	return _streak(hit_runs, slot, weapon)
+
 
 func _streak(runs: Array[Dictionary], slot: int, weapon: int) -> Streak:
 	if not runs[slot].has(weapon):

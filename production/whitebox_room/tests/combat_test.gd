@@ -210,7 +210,7 @@ func _corn() -> void:
 		f.attack_held = t >= 80 and t < 130
 		return [f])
 	var shots := _of(log, &"fire").size()
-	kit.expect(shots == 8, "两次三连、一次扇射、一发爆米花，共 8 次出弹 (%d)" % shots)
+	kit.expect(shots == 9, "两次三连、一次双排、一发爆米花，共 9 次出弹 (%d)" % shots)
 	var hits := _of(log, &"hit")
 	kit.expect(hits.all(func(e: Dictionary) -> bool: return e.source == &"ranged"), "命中来源均标为远程")
 	kit.expect(hits.any(func(e: Dictionary) -> bool: return e.amount > 13.0), "满蓄力直击 %.1f" % hits.map(func(e): return e.amount).max())

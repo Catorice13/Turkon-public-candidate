@@ -4,7 +4,7 @@ extends Control
 const Fighter = preload("res://combat/fighter.gd")
 const Session = preload("res://rooms/floor_session.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
-const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· 1/2 换武器 · C 换角色 · R 重来 · F1 隐藏提示\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
+const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
 var session: Session
 var camera: Camera3D
@@ -15,6 +15,7 @@ var note := ""
 ## 右上角的帧率，空着就不显示。
 var speed := ""
 var _note_left := 0.0
+const SLOT_NAMES := ["头", "中", "尾"]
 ## [玩家, 规则] → 最近一次触发后还亮多久。
 var _lit := {}
 
@@ -65,9 +66,13 @@ func _draw() -> void:
 		draw_rect(Rect2(x, y + 22, 200, 5), Color(0, 0, 0, 0.18))
 		draw_rect(Rect2(x, y + 22, 200 * ready, 5), Color("e0a13c") if ready >= 1.0 else Color("b9a680"))
 		for i in recipe.combo.size():
-			draw_circle(Vector2(x + 6 + i * 16, y + 38), 4.5, tint if i == fighter.weapon.combo_index else Color(0, 0, 0, 0.2))
+			var dot := Vector2(x + 6 + i * 16, y + 38)
+			var sauce := fighter.weapon.step_sauce(i)
+			if sauce != null:
+				draw_circle(dot, 7.0, sauce.color)
+			draw_circle(dot, 4.5, tint if i == fighter.weapon.combo_index else (Color(1, 1, 1, 0.55) if sauce != null else Color(0, 0, 0, 0.2)))
 		_text(Vector2(x + 96, y + 43), "金币 %d" % fighter.gold, 14, Color("a8700f"), 104, false)
-		_items(fighter, Vector2(x, y - 40))
+		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
 		_over_head(fighter, tint)
 	for foe in session.battle.foes:
 		if foe.hp < foe.def.max_hp and foe.state != foe.State.ENTER:
@@ -87,9 +92,59 @@ func _draw() -> void:
 		_text(Vector2(0, size.y * 0.20), note, 26, Color(ink, minf(_note_left * 2.0, 1.0)), size.x, true)
 
 
+## 武器上装的酱，每个槽一格。返回占了多高。
+## 1P 的写明这一段变成什么、附带什么，方便对照；其他人只写名字。
+func _sauces(fighter: Fighter, at: Vector2) -> float:
+	var weapon := fighter.weapon
+	var full := fighter.slot == 0
+	if not full and weapon.cells().is_empty():
+		return 0.0
+	var high := 0.0
+	var wide := 222.0
+	for sauce in weapon.sauces:
+		high += 36.0 if full and sauce != null else 18.0
+		if full and sauce != null:
+			# 底板跟着最长的那句说明走。
+			var cell := sauce.cell_for(weapon.base.id)
+			for line: String in ["伤害 ×1.25　" + cell.action_hint, cell.perk_hint]:
+				wide = maxf(wide, 124.0 + ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	draw_rect(Rect2(at.x - 10, at.y - high, wide, high + 4), Color(1, 1, 1, 0.55))
+	var ink := Color("22343a")
+	var row := at.y - high + 14.0
+	for i in weapon.sauces.size():
+		var sauce := weapon.sauces[i]
+		if sauce == null:
+			_text(Vector2(at.x + 16, row), "%s　空%s" % [SLOT_NAMES[i], "（按 %d 换酱）" % (i + 3) if full else ""], 13, Color(ink, 0.6))
+			row += 18.0
+			continue
+		var cell := sauce.cell_for(weapon.base.id)
+		var fired := 0
+		var glow := 0.0
+		for rule in cell.rules:
+			var held := session.battle.triggers.held(fighter.slot, rule.id, weapon.id)
+			fired += held.fired if held != null else 0
+			glow = maxf(glow, _lit.get([fighter.slot, rule.id], 0.0) / 0.3)
+		draw_circle(Vector2(at.x + 4, row - 5), 5.0 + 3.0 * glow, sauce.color.lerp(Color.WHITE, glow * 0.5))
+		_text(Vector2(at.x + 16, row), "%s　%s" % [SLOT_NAMES[i], sauce.label], 14, ink)
+		if full:
+			_text(Vector2(at.x + 96, row), "伤害 ×%s　%s" % [String.num(weapon.step_power(i)), cell.action_hint], 12, Color(ink, 0.85))
+			_text(Vector2(at.x + 96, row + 17), cell.perk_hint, 12, Color(ink, 0.85))
+			row += 18.0
+			if not cell.rules.is_empty():
+				_text(Vector2(at.x + 16, row), "触发 %d 次" % fired, 12, Color("0f8378"))
+		if cell.stack_max > 0:
+			var layers := mini(session.battle.layers(fighter), cell.stack_max)
+			for k in cell.stack_max:
+				var pip := Vector2(at.x + 20 + k * 11, row - 4) if full else Vector2(at.x + 100 + k * 11, row - 5)
+				draw_circle(pip, 4.0, sauce.color if k < layers else Color(0, 0, 0, 0.16))
+		row += 18.0
+	return high + 6.0
+
+
 ## 持有的测试道具，从下往上排。触发时亮起，右边是累计次数。
 func _items(fighter: Fighter, at: Vector2) -> void:
-	var held := session.battle.triggers.holdings(fighter.slot)
+	# 绑在武器上的是酱的附带效果，已经写在上面那一栏。
+	var held := session.battle.triggers.holdings(fighter.slot).filter(func(h: RefCounted) -> bool: return h.weapon == 0)
 	if held.is_empty():
 		return
 	held.reverse()

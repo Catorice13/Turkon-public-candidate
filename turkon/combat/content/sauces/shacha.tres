@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SeasoningDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+[ext_resource type="Script" path="res://combat/data/seasoning_def.gd" id="sauce"]
+[ext_resource type="Resource" path="res://combat/content/sauces/shacha_baguette.tres" id="baguette"]
+[ext_resource type="Resource" path="res://combat/content/sauces/shacha_corn.tres" id="corn"]
+
+
+[resource]
+script = ExtResource("sauce")
+id = &"shacha"
+label = "沙茶酱"
+color = Color(0.86, 0.33, 0.02, 1)
+speck = Color(0.40, 0.05, 0.02, 1)
+cells = Array[ExtResource("cell")]([ExtResource("baguette"), ExtResource("corn")])

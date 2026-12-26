@@ -21,6 +21,8 @@ var facing := Vector3.FORWARD
 var run: AttackRun
 var target: Node3D
 var push := Vector3.ZERO
+## 被浪带着走的速度，由浪每步写入，用完清零。
+var swept := Vector3.ZERO
 var rest := 0
 ## 油渍等状态，见 triggers/tags.gd。
 var marks := 0
@@ -85,7 +87,8 @@ func step() -> void:
 					poise = def.poise
 					_enter(State.ROAM)
 	var before := global_position
-	battle.travel(self, motion + push * DT)
+	battle.travel(self, motion + (push + swept) * DT)
+	swept = Vector3.ZERO
 	last_motion = global_position - before
 
 

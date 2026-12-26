@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+
+[sub_resource type="Resource" id="pop"]
+script = ExtResource("shot")
+id = &"tomato_pop"
+look = &"tomato_pop"
+speed = 9.0
+radius = 0.15
+life_ticks = 17
+damage = 4.0
+knockback = 0.08
+
+[sub_resource type="Resource" id="sweep"]
+script = ExtResource("strike")
+open_tick = 9
+close_tick = 16
+damage = 14.0
+poise = 2.0
+knockback = 0.45
+hold_ticks = 3
+reach = 1.95
+width = 0.45
+arc_deg = 170.0
+cuts_shots = false
+shot = SubResource("pop")
+shot_count = 7
+spread_deg = 150.0
+
+[sub_resource type="Resource" id="swing"]
+script = ExtResource("action")
+id = &"tomato_corn_swing"
+label = "抡玉米"
+strikes = Array[ExtResource("strike")]([SubResource("sweep")])
+commit_tick = 9
+total_ticks = 34
+chain_tick = 26
+cancel_tick = 18
+lunge = 0.35
+lunge_ticks = 8
+move_windup = 0.7
+move_active = 0.3
+move_recover = 0.6
+
+[sub_resource type="Resource" id="perk"]
+script = ExtResource("rule")
+id = &"tomato_corn"
+label = "裹酱"
+hint = "攻击时三成概率给一发裹上酱，落点炸开"
+on = &"attack"
+chance = 0.3
+effect = &"coat"
+value = 9.0
+radius = 1.1
+knockback = 0.2
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"corn"
+action = SubResource("swing")
+rules = Array[ExtResource("rule")]([SubResource("perk")])
+action_hint = "抡起玉米横扫，沿弧线爆开七颗玉米粒"
+perk_hint = "每次攻击三成概率给一发裹上酱，落点炸开一小片"

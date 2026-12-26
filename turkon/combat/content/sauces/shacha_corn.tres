@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+[ext_resource type="Resource" path="res://combat/content/sauces/shacha_drop.tres" id="drop"]
+
+[sub_resource type="Resource" id="grain"]
+script = ExtResource("shot")
+id = &"shacha_grain"
+look = &"shacha_grain"
+speed = 14.0
+radius = 0.24
+life_ticks = 40
+damage = 18.0
+poise = 2.5
+knockback = 0.3
+back_shot = ExtResource("drop")
+back_count = 6
+back_spread_deg = 90.0
+
+[sub_resource type="Resource" id="release"]
+script = ExtResource("strike")
+shape = 3
+open_tick = 11
+close_tick = 11
+reach = 0.75
+cuts_shots = false
+shot = SubResource("grain")
+
+[sub_resource type="Resource" id="heavy_grain"]
+script = ExtResource("action")
+id = &"shacha_grain_shot"
+label = "大粒"
+gesture = "fire"
+strikes = Array[ExtResource("strike")]([SubResource("release")])
+commit_tick = 11
+total_ticks = 32
+chain_tick = 24
+cancel_tick = 17
+lunge = -0.3
+lunge_from = 11
+move_windup = 0.7
+move_active = 0.5
+
+[sub_resource type="Resource" id="perk"]
+script = ExtResource("rule")
+id = &"shacha_corn"
+label = "背后喷酱"
+hint = "打中时三成半概率从敌人身后喷出两滴"
+on = &"hit"
+need = 4
+once = true
+chance = 0.35
+effect = &"spray"
+shot = ExtResource("drop")
+count = 2
+spread_deg = 26.0
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"corn"
+action = SubResource("heavy_grain")
+rules = Array[ExtResource("rule")]([SubResource("perk")])
+action_hint = "射出一颗大粒，穿过敌人后在背后炸成六粒"
+perk_hint = "每次攻击打中时，三成半概率从敌人身后喷两滴"

@@ -11,6 +11,7 @@ one() {
 one combat combat_test &
 for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &
+one sauces sauce_test &
 for part in gate leash arrive clear; do one "$part" party_test "$part" & done
 wait
 failed=0

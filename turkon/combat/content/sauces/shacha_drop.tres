@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShotDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+
+
+[resource]
+script = ExtResource("shot")
+id = &"shacha_drop"
+look = &"shacha_drop"
+speed = 9.5
+radius = 0.12
+life_ticks = 22
+damage = 4.0
+poise = 0.4
+knockback = 0.06

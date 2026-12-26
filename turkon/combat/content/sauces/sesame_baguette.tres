@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+
+[sub_resource type="Resource" id="wave"]
+script = ExtResource("shot")
+id = &"sesame_wave"
+look = &"sesame_wave"
+speed = 6.5
+radius = 0.25
+life_ticks = 28
+damage = 8.0
+poise = 2.0
+knockback = 0.25
+pierce = -1
+span = 2.4
+carry = 1.0
+
+[sub_resource type="Resource" id="arrow"]
+script = ExtResource("strike")
+shape = 1
+open_tick = 9
+close_tick = 13
+damage = 18.0
+poise = 2.5
+knockback = 0.7
+hold_ticks = 3
+reach = 3.2
+width = 0.4
+head_width = 1.5
+head_length = 1.3
+
+[sub_resource type="Resource" id="thrust"]
+script = ExtResource("action")
+id = &"sesame_arrow_thrust"
+label = "箭头突刺"
+gesture = "thrust"
+strikes = Array[ExtResource("strike")]([SubResource("arrow")])
+commit_tick = 9
+total_ticks = 32
+chain_tick = 24
+cancel_tick = 17
+lunge = 1.0
+lunge_from = 4
+lunge_ticks = 8
+move_windup = 0.6
+move_active = 0.2
+move_recover = 0.6
+
+[sub_resource type="Resource" id="perk"]
+script = ExtResource("rule")
+id = &"sesame_baguette"
+label = "麻酱波浪"
+hint = "攻击时三成概率掀起麻酱波浪"
+on = &"attack"
+chance = 0.3
+effect = &"shots"
+shot = SubResource("wave")
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"baguette"
+action = SubResource("thrust")
+rules = Array[ExtResource("rule")]([SubResource("perk")])
+action_hint = "锐角箭头突刺，打得远，把一排人顶开"
+perk_hint = "每次攻击三成概率掀起麻酱波浪，推着敌人往前走并造成伤害"

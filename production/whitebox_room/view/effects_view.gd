@@ -6,11 +6,21 @@ const Battle = preload("res://combat/battle.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const Models = preload("models.gd")
 const NumbersView = preload("numbers_view.gd")
+const SauceShots = preload("sauce_shots.gd")
+const Sauces = preload("res://combat/content/sauces/all.gd")
+const ShotDef = preload("res://combat/data/shot_def.gd")
+const StrikeDef = preload("res://combat/data/strike_def.gd")
+const WeaponPath = preload("res://combat/weapon_path.gd")
+const Find = preload("res://crossing/warm_up.gd")
+const SPLAT = preload("splat.gdshader")
 ## 道具造成的一切统一用青色，武器用暖白。
 const TRIGGER := Color("23b5a6")
 const WEAPON := Color("fff6e0")
 const MAX_SPARKS := 256
 const MAX_RIBBONS := 4
+const MAX_SPLATS := 96
+## 一边飞一边翻滚的飞行物。别的都朝着前方。
+const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"tomato_pop"]
 
 var battle: Battle
 var numbers := NumbersView.new()
@@ -28,6 +38,18 @@ var _age := PackedFloat32Array()
 var _life := PackedFloat32Array()
 ## 这一步已经亮过火花的位置，同一处不重复叠。
 var _lit := {}
+
+## 规则名、飞行物 → 它是哪种酱。
+var _sauce_of := {}
+## 裹在别的飞行物外面的酱：酱 → 空闲的节点；飞行物编号 → [节点, 酱]。
+var _spare_coats := {}
+var _coats := {}
+
+var _splats := MultiMesh.new()
+var _splat_next := 0
+var _splat_at: Array[Transform3D] = []
+var _splat_tint := PackedColorArray()
+var _splat_left := PackedFloat32Array()
 
 var _ribbons: Array[MeshInstance3D] = []
 var _ribbon_age: Array[float] = []
@@ -52,6 +74,13 @@ func _init() -> void:
 	node.material_override.vertex_color_use_as_albedo = true
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	_lay_splats()
+	for sauce in Sauces.ALL:
+		for cell in sauce.cells:
+			for rule in cell.rules:
+				_sauce_of[rule.id] = sauce
+		for def in Find.find(sauce, ShotDef):
+			_sauce_of[def] = sauce
 	for i in MAX_RIBBONS:
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(0.5, 0.9, 1.0)
@@ -100,7 +129,11 @@ func _take(def: Resource) -> Node3D:
 	if not _templates.has(def):
 		# 加一层空节点，朝向和样板自带的缩放互不影响。
 		var holder := Node3D.new()
-		holder.add_child(_make(def.look, def.radius))
+		var special := SauceShots.make(def)
+		if special == null and _sauce_of.has(def):
+			# 新加的格子还没做专门的外观，先用一滴那种酱。
+			special = SauceShots.drop(def.radius, _sauce_of[def], 0.0)
+		holder.add_child(special if special != null else _make(def.look, def.radius))
 		_templates[def] = holder
 	# 复制出来的节点共用样板的模型和材质。
 	var node: Node3D = _templates[def].duplicate()
@@ -126,6 +159,8 @@ func put_back(def: Resource, nodes: Array[Node3D]) -> void:
 func show_off(at: Vector3) -> void:
 	_burst(at + Vector3.UP, 0.6, WEAPON, 1.0)
 	_show_sparks(0.0)
+	_splat(at, 0.8, Sauces.ALL[0].color)
+	_show_splats(0.0)
 	_ribbon(at, at + Vector3.RIGHT)
 	numbers.show_off(at)
 
@@ -134,6 +169,8 @@ func show_off(at: Vector3) -> void:
 func rest() -> void:
 	_life.fill(0.0)
 	_sparks.visible_instance_count = 0
+	_splat_left.fill(0.0)
+	_splats.visible_instance_count = 0
 	for ribbon in _ribbons:
 		ribbon.visible = false
 	numbers.rest()
@@ -151,13 +188,38 @@ func _show_shots() -> void:
 		seen[shot.id] = true
 		if not _shots.has(shot.id):
 			_shots[shot.id] = [_take(shot.def), shot.def]
-		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look != &"kernel" else 0.0)
+		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look in TUMBLE else 0.0)
 		_shots[shot.id][0].global_transform = Transform3D(Basis.looking_at(shot.flight.normalized()) * Basis(Vector3.RIGHT, spin), shot.at + Vector3.UP * 0.72)
 	for id: int in _shots.keys():
 		if not seen.has(id):
 			_shots[id][0].visible = false
 			_idle[_shots[id][1]].append(_shots[id][0])
 			_shots.erase(id)
+	_show_coats()
+
+
+## 被裹了酱的飞行物，外面套一团更大的酱，跟着它飞。
+func _show_coats() -> void:
+	var seen := {}
+	for shot in battle.shots:
+		if shot.coat == null:
+			continue
+		seen[shot.id] = true
+		if not _coats.has(shot.id):
+			var sauce: Resource = _sauce_of.get(shot.coat.holder.rule.id, Sauces.ALL[0])
+			var idle: Array = _spare_coats.get_or_add(sauce, [])
+			var node: Node3D = idle.pop_back() if not idle.is_empty() else null
+			if node == null:
+				node = Models.part(Models.ball(1.0), SauceShots.body(sauce, 7.0))
+				add_child(node)
+			node.visible = true
+			_coats[shot.id] = [node, sauce]
+		_coats[shot.id][0].transform = _shots[shot.id][0].transform.scaled_local(Vector3(1.5, 1.4, 2.1) * shot.def.radius)
+	for id: int in _coats.keys():
+		if not seen.has(id):
+			_coats[id][0].visible = false
+			_spare_coats[_coats[id][1]].append(_coats[id][0])
+			_coats.erase(id)
 
 
 # --- 事件 ---------------------------------------------------------------
@@ -169,16 +231,29 @@ func present(delta: float) -> void:
 		match e.kind:
 			&"hit":
 				if e.dealt:
-					_burst(e.at + Vector3.UP * 0.7, 0.42 if e.amount < 15.0 else 0.75, WEAPON if e.by == &"" else TRIGGER, 0.16)
+					_burst(e.at + Vector3.UP * 0.7, 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
 					numbers.damage(e)
 			&"cut":
 				_burst(e.at + Vector3.UP * 0.72, 0.38, Color("ffe08a"), 0.18)
 			&"reflect":
 				_burst(e.at + Vector3.UP * 0.72, 1.15, Color("bff5ee"), 0.26)
 			&"shot_end":
-				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22), Color("fff3d6"), 0.24 if e.shot.def.blast_radius > 0.0 else 0.12)
+				var from: Resource = _sauce_of.get(e.shot.def)
+				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22), from.color if from != null else Color("fff3d6"), 0.24 if e.shot.def.blast_radius > 0.0 else 0.12)
+				if from != null:
+					_splat(e.at, maxf(e.shot.def.radius * 3.2, e.shot.def.span * 0.7), from.color)
 			&"blast":
-				_burst(e.at + Vector3.UP * 0.45, e.radius, TRIGGER, 0.26)
+				var from: Resource = _sauce_of.get(e.by)
+				_burst(e.at + Vector3.UP * 0.45, e.radius, from.color if from != null else TRIGGER, 0.26)
+				if from != null:
+					_splat(e.at, e.radius * 1.9, from.color)
+			&"spray":
+				var from: Resource = _sauce_of.get(e.shot)
+				if from != null:
+					_burst(e.at + Vector3.UP * 0.75, 0.55, from.color, 0.16)
+			&"commit":
+				if e.run.owner is Fighter and e.run.sauce != null:
+					_spill(e.run)
 			&"foe_down":
 				_burst(e.at + Vector3.UP * 0.5, 1.1, Color("f7efe2"), 0.34)
 			&"perfect_dodge":
@@ -192,7 +267,12 @@ func present(delta: float) -> void:
 				_ribbon(e.from, e.to)
 			&"revive":
 				_burst(e.fighter.global_position + Vector3.UP * 0.8, 1.4, Color("d9ffe9"), 0.4)
+	for beam in battle.beams:
+		if beam.run.clock % 4 == 0:
+			_burst(beam.to + Vector3.UP * 0.9, beam.strike.beam.radius * (2.6 if beam.blocked else 1.8), Color("ffe9c4"), 0.14)
+			_splat(beam.from.lerp(beam.to, randf_range(0.25, 1.0)), beam.strike.beam.radius * 2.2, Color("5c2110"))
 	_show_sparks(delta)
+	_show_splats(delta)
 	_show_ribbons(delta)
 	numbers.present(delta)
 
@@ -260,6 +340,82 @@ func _show_sparks(delta: float) -> void:
 		_sparks.set_instance_color(shown, Color(_tint[i], (1.0 - t) * 0.55))
 		shown += 1
 	_sparks.visible_instance_count = shown
+
+
+## 武器打出来的用暖白；酱引出来的、或正在出的是酱招，就用那种酱的颜色；其余道具用青色。
+func _hit_tint(e: Dictionary) -> Color:
+	if _sauce_of.has(e.by):
+		return _sauce_of[e.by].color.lightened(0.25)
+	if e.by != &"":
+		return TRIGGER
+	# 敌人死了，他留下的飞行物还会打中人。
+	var from: Variant = e.get("owner")
+	if is_instance_valid(from) and from is Fighter and from.run != null and from.run.id == e.action and from.run.sauce != null:
+		return from.run.sauce.color.lightened(0.25)
+	return WEAPON
+
+
+# --- 地上的酱 -----------------------------------------------------------
+
+func _lay_splats() -> void:
+	_splat_at.resize(MAX_SPLATS)
+	_splat_tint.resize(MAX_SPLATS)
+	_splat_left.resize(MAX_SPLATS)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2.ONE
+	_splats.transform_format = MultiMesh.TRANSFORM_3D
+	_splats.use_colors = true
+	_splats.use_custom_data = true
+	_splats.mesh = sheet
+	_splats.instance_count = MAX_SPLATS
+	_splats.visible_instance_count = 0
+	_splats.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 20, 800))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _splats
+	node.material_override = ShaderMaterial.new()
+	node.material_override.shader = SPLAT
+	# 压在攻击预警下面，不挡提示。
+	node.material_override.render_priority = -2
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## 横扫和甩酱沿途洒在地上的几滩。
+func _spill(run: RefCounted) -> void:
+	var s: StrikeDef = run.def.strikes[0]
+	if s.shape != StrikeDef.Shape.ARC:
+		return
+	var middle: Vector3 = run.owner.global_position
+	for i in 4:
+		var way: Vector3 = Vector3(run.owner.facing).rotated(Vector3.UP, WeaponPath.angle(s, (i + 0.5) / 4.0))
+		_splat(middle + way * (s.reach + randf_range(-0.7, 0.25)), randf_range(0.45, 0.95), run.sauce.color)
+
+
+func _splat(at: Vector3, size: float, color: Color) -> void:
+	var i := _splat_next
+	_splat_next = (_splat_next + 1) % MAX_SPLATS
+	# 错开一点高度，几滩叠在一起时不闪。
+	_splat_at[i] = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(size, 1, size)), _on_floor(at) + Vector3.UP * (0.012 + 0.0002 * i))
+	_splat_tint[i] = SauceShots.ink(color)
+	_splat_left[i] = 1.0
+
+
+## 地面有高低的场地改写它。
+func _on_floor(at: Vector3) -> Vector3:
+	return Vector3(at.x, 0.0, at.z)
+
+
+func _show_splats(delta: float) -> void:
+	var shown := 0
+	for i in MAX_SPLATS:
+		if _splat_left[i] <= 0.0:
+			continue
+		_splat_left[i] -= delta / 1.3
+		_splats.set_instance_transform(shown, _splat_at[i])
+		_splats.set_instance_color(shown, Color(_splat_tint[i], 0.72 * clampf(_splat_left[i] * 1.8, 0.0, 1.0)))
+		_splats.set_instance_custom_data(shown, Color(fposmod(i * 0.377, 1.0), 0, 0, 0))
+		shown += 1
+	_splats.visible_instance_count = shown
 
 
 # --- 光带 ---------------------------------------------------------------

@@ -5,13 +5,15 @@ extends RefCounted
 const GAP := 180
 
 var count := 0
+## 打中敌人的出手次数，一次出手只算一回。可乐这类“越打越快”靠它攒层，用掉就清零。
+var landed := 0
 var began := 0
 var last := 0
 
 
 func add(tick: int) -> void:
 	if tick - last > GAP:
-		count = 0
+		snap()
 	if count == 0:
 		began = tick
 	count += 1
@@ -22,5 +24,10 @@ func live(tick: int) -> int:
 	return count if tick - last <= GAP else 0
 
 
+func layers(tick: int) -> int:
+	return landed if tick - last <= GAP else 0
+
+
 func snap() -> void:
 	count = 0
+	landed = 0

@@ -14,6 +14,8 @@ var target: Node3D
 var target_marks := 0
 var amount := 0.0
 var at := Vector3.ZERO
+## 自己做的动作朝哪边。发生以后人会继续往前走，不能拿位置倒推方向。
+var way := Vector3.ZERO
 ## 事情发生时的连续次数、已持续步数，以及这段连续从哪一步开始。
 var run := 0
 var run_ticks := 0

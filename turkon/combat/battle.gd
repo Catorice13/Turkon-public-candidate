@@ -12,6 +12,7 @@ const PartyFrame = preload("party_frame.gd")
 const StrikeDef = preload("data/strike_def.gd")
 const ShotDef = preload("data/shot_def.gd")
 const FoeDef = preload("data/foe_def.gd")
+const Pantry = preload("pantry.gd")
 const TriggerHub = preload("triggers/trigger_hub.gd")
 const Reporter = preload("triggers/reporter.gd")
 const Effects = preload("triggers/effects.gd")
@@ -35,6 +36,10 @@ var ticks := 0
 var shared_view := true
 ## 道具、调味料、天赋和武器的触发规则都登记在这里。
 var triggers := TriggerHub.new()
+## 换调味料和换武器都经过这里。
+var pantry := Pantry.new(self)
+## 这一步正在喷的光束，供画面读取：{run, strike, from, to, blocked}。
+var beams: Array[Dictionary] = []
 
 var _reporter := Reporter.new(self, triggers)
 var _effects := Effects.new(self, triggers)
@@ -78,6 +83,7 @@ func add_foe(def: FoeDef, at: Vector3) -> Foe:
 func step(frames: Array) -> void:
 	ticks += 1
 	events.clear()
+	beams.clear()
 	triggers.begin(ticks)
 	for fighter in fighters:
 		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
@@ -109,6 +115,7 @@ func clear_foes() -> void:
 		foe.queue_free()
 	foes.clear()
 	shots.clear()
+	beams.clear()
 
 
 ## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
@@ -127,6 +134,15 @@ func enemies_left() -> int:
 
 
 # --- 查询 ---------------------------------------------------------------
+
+## 他手上的武器连续打中了几次出手。
+func layers(fighter: Fighter) -> int:
+	return _reporter.hits_of(fighter.slot, fighter.weapon.id).layers(ticks)
+
+
+func spend_layers(fighter: Fighter) -> void:
+	_reporter.hits_of(fighter.slot, fighter.weapon.id).landed = 0
+
 
 func living() -> Array[Fighter]:
 	return fighters.filter(func(f: Fighter) -> bool: return f.alive())
@@ -260,6 +276,9 @@ func _targets(team: StringName) -> Array:
 ## 结算一次打击窗口的一步，返回顿帧。
 func strike(run: AttackRun, index: int) -> int:
 	var s := run.def.strikes[index]
+	if s.beam != null:
+		_beam(run, s, index)
+		return 0
 	if s.shape == StrikeDef.Shape.SHOT:
 		if run.clock == s.open_tick:
 			_fire(run, s)
@@ -284,9 +303,17 @@ func strike(run: AttackRun, index: int) -> int:
 			hold = s.hold_ticks
 			if target is Foe:
 				target.hold = s.hold_ticks
+			if s.back_shot != null:
+				var way := target.global_position - origin
+				way.y = 0.0
+				way = way.normalized() if way.length() > 0.05 else facing
+				for shot in spray(owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg):
+					_sign(shot, run)
+	if s.shot != null:
+		_fling(run, s, t0, t1)
 	if owner.team == &"crew":
-		# 近战碰到子弹需要格挡能力，没有时子弹照常飞过去。
-		if triggers.granted(owner.slot, "block"):
+		# 近战武器碰到子弹需要格挡能力，没有时子弹照常飞过去。远程武器靠酱抡出来的横扫也挡不了。
+		if run.source == &"melee" and triggers.granted(owner.slot, "block"):
 			hold = maxi(hold, _counter(run, s, origin, facing, t0, t1))
 	elif _dodge_open():
 		_graze(func(at: Vector3, radius: float) -> bool:
@@ -398,12 +425,80 @@ func _fire(run: AttackRun, s: StrikeDef) -> void:
 	var facing: Vector3 = run.owner.facing
 	var fired := fan(run.owner, s.shot, s.reach, s.shot_count, s.spread_deg, facing)
 	for shot in fired:
-		shot.action_id = run.id
-		shot.weapon_id = run.weapon_id
-		shot.source = run.source
-		shot.power = run.power
-		shot.deed = run.deed
+		_sign(shot, run)
+	_wrap(run, fired[fired.size() / 2])
 	note(&"fire", {"owner": run.owner, "at": fired[0].at, "facing": facing, "shot": s.shot})
+
+
+## 记下这枚飞行物是哪次出手打出来的。
+func _sign(shot: Shot, run: AttackRun) -> void:
+	shot.owner = run.owner
+	shot.action_id = run.id
+	shot.weapon_id = run.weapon_id
+	shot.source = run.source
+	shot.power = run.power
+	shot.deed = run.deed
+
+
+## 早先触发的裹酱，裹在第一枚打出来的飞行物上。
+func _wrap(run: AttackRun, shot: Shot) -> void:
+	if run.deed != null and not run.deed.coats.is_empty():
+		shot.coat = run.deed.coats.pop_front()
+
+
+## 横扫时沿途一枚枚甩出去：武器扫到哪里，就从尖端朝哪里飞。
+func _fling(run: AttackRun, s: StrikeDef, t0: float, t1: float) -> void:
+	for i in s.shot_count:
+		var t := (i + 0.5) / s.shot_count
+		if t <= t0 or t > t1:
+			continue
+		var angle := WeaponPath.angle(s, t)
+		var out: Vector3 = run.owner.facing.rotated(Vector3.UP, angle)
+		# 甩出的方向可以比武器扫过的范围收得更拢。
+		var way := out if s.spread_deg <= 0.0 else Vector3(run.owner.facing).rotated(Vector3.UP, deg_to_rad(s.spread_deg) * (t - 0.5) * s.side)
+		var shot := _launch(s.shot, run.owner.team, _muzzle(run.owner.global_position, out, s.reach * 0.75), way)
+		_sign(shot, run)
+		_wrap(run, shot)
+		note(&"fire", {"owner": run.owner, "at": shot.at, "facing": way, "shot": s.shot})
+
+
+## 从目标背后朝外喷一把，方向与 way 相同。目标已经不在时，就从 at 喷出。
+func spray(team: StringName, target: Node3D, at: Vector3, way: Vector3, def: ShotDef, count: int, spread_deg: float) -> Array[Shot]:
+	var fired: Array[Shot] = []
+	var body: float = target.radius() if target != null else 0.4
+	var from := _muzzle(at, way, body + def.radius + 0.05)
+	for i in count:
+		var turn := deg_to_rad(spread_deg) * (float(i) / (count - 1) - 0.5) if count > 1 else 0.0
+		var shot := _launch(def, team, from, way.rotated(Vector3.UP, turn))
+		if target != null:
+			shot.struck.append(target)
+		fired.append(shot)
+	note(&"spray", {"at": from, "way": way, "shot": def})
+	return fired
+
+
+## 光束每步重新量一次长度，碰到墙和障碍物就停在那里。
+func _beam(run: AttackRun, s: StrikeDef, index: int) -> void:
+	var owner := run.owner
+	var def := s.beam
+	var facing: Vector3 = owner.facing
+	var from := owner.global_position
+	var to := from + facing * def.length
+	var wall := _wall_hit(from + CHEST, to + CHEST)
+	if not wall.is_empty():
+		to = Vector3(wall.position.x, 0.0, wall.position.z)
+	beams.append({"run": run, "strike": s, "from": from + facing * minf(s.reach, from.distance_to(to)), "to": to, "blocked": not wall.is_empty()})
+	var beat := (run.clock - s.open_tick) % def.every_ticks == 0
+	var covers := func(at: Vector3, radius: float) -> bool:
+		return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= def.radius + radius and clear_line(from, at)
+	if beat:
+		for target: Node3D in _targets(owner.team).duplicate():
+			if target.alive() and covers.call(target.global_position, target.radius()):
+				deal(target, target.global_position - facing, def.damage * run.power, def.knockback, def.poise, {
+					"action": run.id, "strike": index, "weapon": run.weapon_id,
+					"source": run.source, "owner": owner, "deed": run.deed})
+	if owner.team == &"foes" and _dodge_open():
+		_graze(covers)
 
 
 ## 从一个角色身前发出一排飞行物。spread_deg 为 360 时均匀一圈。
@@ -437,7 +532,7 @@ func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3) ->
 	shot.flight = direction * def.speed
 	shot.cause = triggers.cause
 	shots.append(shot)
-	_shot_span = maxf(_shot_span, def.radius + def.speed * DT)
+	_shot_span = maxf(_shot_span, maxf(def.radius, def.span * 0.5) + def.speed * DT)
 	return shot
 
 
@@ -464,11 +559,16 @@ func _step_shots() -> void:
 		if grazing and not crew:
 			_graze_shot(shot, from, to)
 		var near: Variant = (near_foes if crew else near_crew).get(Vector2i(floori(from.x / CELL), floori(from.z / CELL)))
-		var victim: Node3D = _first_touched(shot, from, to, near) if near != null else null
 		shot.at = to
 		shot.life -= 1
+		if near != null and (shot.def.pierce != 0 or shot.def.span > 0.0):
+			_plough(shot, from, to, near)
+			if shot.over:
+				continue
+			near = null
+		var victim: Node3D = _first_touched(shot, from, to, near) if near != null else null
 		if victim != null:
-			deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), _shot_info(shot))
+			_land(shot, victim, from)
 			_finish(shot, victim)
 		elif not wall.is_empty() or shot.life <= 0:
 			_finish(shot, null)
@@ -479,6 +579,68 @@ func _step_shots() -> void:
 			shots[kept] = shot
 			kept += 1
 	shots.resize(kept)
+
+
+## 能穿透的弹和一道浪：一路上碰到的都打，每个只打一次。
+func _plough(shot: Shot, from: Vector3, to: Vector3, near: Array) -> void:
+	var def := shot.def
+	var heading := shot.flight.normalized()
+	for target: Node3D in near:
+		if not target.alive() or (target is Fighter and target.dodging()) or not _in_way(shot, from, to, target.global_position, target.radius()):
+			continue
+		if def.span > 0.0 and not clear_line(to, target.global_position):
+			continue
+		if def.carry > 0.0 and target is Foe:
+			target.swept = shot.flight * minf(def.carry / target.def.weight, 1.0)
+		if target in shot.struck:
+			continue
+		shot.struck.append(target)
+		_land(shot, target, target.global_position - heading if def.span > 0.0 else from)
+		shot.passed += 1
+		if def.pierce >= 0 and shot.passed > def.pierce:
+			_finish(shot, target)
+			return
+
+
+## 一颗弹在这一步扫过的范围。有宽度的按横着的一道算。
+static func _in_way(shot: Shot, from: Vector3, to: Vector3, at: Vector3, body: float) -> bool:
+	var reach := shot.def.radius + body
+	if shot.def.span <= 0.0:
+		return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= reach
+	var heading := shot.flight.normalized()
+	var away := at - from
+	var along := away.dot(heading)
+	return along >= -reach and along <= from.distance_to(to) + reach and absf(away.dot(heading.cross(Vector3.UP))) <= shot.def.span * 0.5 + body
+
+
+## 直接打中一个目标：结算伤害，再从他背后喷出后续的弹。
+func _land(shot: Shot, victim: Node3D, from: Vector3) -> void:
+	deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), _shot_info(shot))
+	if shot.def.back_shot != null:
+		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, shot.def.back_spread_deg):
+			_inherit(child, shot)
+	if shot.coat != null:
+		_pop_coat(shot, victim.global_position)
+
+
+## 裹着的酱在落点炸开，算在那次触发名下。
+func _pop_coat(shot: Shot, at: Vector3) -> void:
+	var was := triggers.cause
+	triggers.cause = shot.coat
+	shot.coat = null
+	var rule := triggers.cause.holder.rule
+	note(&"blast", {"at": at, "radius": rule.radius, "by": rule.id})
+	blast(shot.team, at, rule.radius, rule.value, rule.knockback, 0.0, {"action": 0, "strike": -1, "weapon": shot.weapon_id, "source": &"food", "owner": shot.owner})
+	triggers.cause = was
+
+
+func _inherit(child: Shot, shot: Shot) -> void:
+	child.owner = shot.owner
+	child.action_id = shot.action_id
+	child.weapon_id = shot.weapon_id
+	child.source = shot.source
+	child.power = shot.power
+	child.deed = shot.deed
 
 
 ## 每个目标登记到它可能被碰到的全部格子里，弹丸只查自己所在的一格，不必逐个比对。
@@ -502,12 +664,11 @@ func _graze_shot(shot: Shot, from: Vector3, to: Vector3) -> void:
 	for fighter in fighters:
 		if not fighter.trail.open:
 			continue
-		var reach := shot.def.radius + fighter.radius()
 		var spots := fighter.trail.left_behind(fighter.global_position, fighter.radius())
 		if fighter.dodging():
 			spots.append(fighter.global_position)
 		for at in spots:
-			if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= reach:
+			if _in_way(shot, from, to, at, fighter.radius()):
 				_perfect(fighter)
 				break
 
@@ -523,6 +684,8 @@ func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node
 	for target: Node3D in near:
 		if target is Fighter and (target.dodging() or not target.alive()):
 			continue
+		if not shot.struck.is_empty() and target in shot.struck:
+			continue
 		var at := target.global_position
 		var point := Geometry3D.get_closest_point_to_segment(at, from, to)
 		if point.distance_to(at) <= shot.def.radius + target.radius():
@@ -536,15 +699,12 @@ func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node
 func _finish(shot: Shot, victim: Node3D) -> void:
 	shot.over = true
 	note(&"shot_end", {"shot": shot, "at": shot.at, "hit": victim != null})
+	if shot.coat != null:
+		_pop_coat(shot, shot.at)
 	if shot.def.blast_radius > 0.0:
 		blast(shot.team, shot.at, shot.def.blast_radius, shot.def.blast_damage * shot.power, shot.def.knockback, shot.def.blast_poise, _shot_info(shot), victim)
 	if shot.def.burst_shot != null:
 		var turn := shot.flight.normalized()
 		for i in shot.def.burst_count:
 			var child := _launch(shot.def.burst_shot, shot.team, shot.at, turn.rotated(Vector3.UP, TAU * (i + 0.5) / shot.def.burst_count))
-			child.owner = shot.owner
-			child.action_id = shot.action_id
-			child.weapon_id = shot.weapon_id
-			child.source = shot.source
-			child.power = shot.power
-			child.deed = shot.deed
+			_inherit(child, shot)

@@ -9,6 +9,13 @@ const RecipeDef = preload("recipe_def.gd")
 ## 只用于道具触发规则区分近战与远程。
 @export_enum("melee", "ranged") var attack_source := "melee"
 @export var recipe: RecipeDef
+## 调味料槽，从第一段连招起一槽管一段，数字是换上的招式乘几倍。
+## 有几个数就有几个槽，要比连招段数少，剩下的是收尾段。
+@export var slot_power: Array[float] = [1.0, 1.25, 1.6]
 @export_group("Look")
 @export var look: StringName
 @export var length := 1.3
+
+
+func slots() -> int:
+	return slot_power.size()

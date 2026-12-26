@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SeasoningDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+[ext_resource type="Script" path="res://combat/data/seasoning_def.gd" id="sauce"]
+[ext_resource type="Resource" path="res://combat/content/sauces/tomato_baguette.tres" id="baguette"]
+[ext_resource type="Resource" path="res://combat/content/sauces/tomato_corn.tres" id="corn"]
+
+
+[resource]
+script = ExtResource("sauce")
+id = &"tomato"
+label = "番茄酱"
+color = Color(0.70, 0.06, 0.035, 1)
+speck = Color(1, 0.55, 0.36, 1)
+cells = Array[ExtResource("cell")]([ExtResource("baguette"), ExtResource("corn")])

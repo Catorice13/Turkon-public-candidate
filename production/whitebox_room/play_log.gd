@@ -110,6 +110,9 @@ func crossing(report: Dictionary, times: Array[Array]) -> void:
 ## 准备完毕，开始计帧。
 func begin() -> void:
 	_measuring = true
+	for fighter: Fighter in room.session.battle.fighters:
+		if not fighter.weapon.cells().is_empty():
+			seasoned(fighter)
 	_last = Time.get_ticks_usec()
 	_compiled = _compile_count()
 
@@ -240,6 +243,7 @@ func step(events: Array, logic_ms: float) -> void:
 				if e.run.owner is Fighter:
 					_first("%dP 出手（%s）" % [e.run.owner.slot + 1, e.run.owner.weapon.def.label])
 					_add(e.run.owner, "swings")
+					_tally(e.run.owner, "moves", e.run.def.label)
 				else:
 					_first("%s出手（预警圈）" % e.run.owner.def.label)
 			&"hit":
@@ -252,6 +256,7 @@ func step(events: Array, logic_ms: float) -> void:
 			&"trigger":
 				_first("道具 " + e.by)
 				_add(room.session.battle.fighters[e.slot], "triggers")
+				_tally(room.session.battle.fighters[e.slot], "fired", e.by)
 			&"cut", &"reflect":
 				_first("挡子弹")
 				if e.owner is Fighter:
@@ -285,8 +290,7 @@ func _hit(e: Dictionary) -> void:
 		var by := "死后留下的飞行物" if e.has("shot") else "其他"
 		if is_instance_valid(from) and from.get("def") != null and "label" in from.def:
 			by = from.def.label
-		var list: Dictionary = _of(e.target).get_or_add("by", {})
-		list[by] = list.get(by, 0) + 1
+		_tally(e.target, "by", by)
 	elif e.get("owner") is Fighter:
 		_add(e.owner, "hits" if e.by == &"" else "item_hits")
 		_add(e.owner, "damage" if e.by == &"" else "item_damage", e.amount)
@@ -307,6 +311,18 @@ func _add(fighter: Fighter, key: String, amount := 1.0) -> void:
 	row[key] = row.get(key, 0.0) + amount
 
 
+## 按名字分开数。
+func _tally(fighter: Fighter, key: String, what: String) -> void:
+	var list: Dictionary = _of(fighter).get_or_add(key, {})
+	list[what] = list.get(what, 0) + 1
+
+
+## 换过酱。之前的统计先写掉，免得两套酱混在一起。
+func seasoned(fighter: Fighter) -> void:
+	_write_sheet("换酱前")
+	line("%dP %s的酱：%s" % [fighter.slot + 1, fighter.weapon.base.label, "，".join(fighter.weapon.sauces.map(func(sauce: Resource) -> String: return sauce.label if sauce != null else "空"))])
+
+
 ## 写下从上一次到现在每名玩家的统计，然后清零。
 func _write_sheet(title: String) -> void:
 	if not _sheet.is_empty():
@@ -320,5 +336,8 @@ func _write_sheet(title: String) -> void:
 		line("  %dP %s：出手 %d，命中 %d（伤害 %d），道具触发 %d、命中 %d（伤害 %d），闪避 %d（完美 %d），挡弹 %d，挨打 %d%s，掉血 %d，倒地 %d" % [
 			slot + 1, row.weapon, n.call("swings"), n.call("hits"), n.call("damage"), n.call("triggers"), n.call("item_hits"), n.call("item_damage"),
 			n.call("dodges"), n.call("perfect"), n.call("blocks"), n.call("hurt"), "（%s）" % "，".join(by) if not by.is_empty() else "", n.call("lost"), n.call("downs")])
+		for pair: Array in [["moves", "各招"], ["fired", "各触发"]]:
+			if row.has(pair[0]):
+				line("    %s：%s" % [pair[1], "，".join(row[pair[0]].keys().map(func(what: String) -> String: return "%s %d" % [what, row[pair[0]][what]]))])
 	_sheet.clear()
 	_room_ticks = 0

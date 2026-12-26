@@ -29,6 +29,8 @@ const ShotDef = preload("../data/shot_def.gd")
 @export_enum("no", "every", "from", "next", "lasting") var streak := "no"
 @export var n := 1
 @export_range(0.0, 1.0, 0.01) var chance := 1.0
+## 概率按一次攻击算：同一次主动行为里只在第一件合条件的事上掷一次，不管打中几颗、几个。
+@export var once := false
 ## 两次触发之间至少隔多少步。
 @export var wait_ticks := 0
 ## 持续状态每满多少算一份：still 按步数，moved_far 按米。

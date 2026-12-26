@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+
+[sub_resource type="Resource" id="arrow"]
+script = ExtResource("shot")
+id = &"sesame_arrow"
+look = &"sesame_arrow"
+speed = 20.0
+radius = 0.2
+life_ticks = 36
+damage = 22.0
+poise = 2.5
+knockback = 0.4
+pierce = -1
+
+[sub_resource type="Resource" id="ripple"]
+script = ExtResource("shot")
+id = &"sesame_ripple"
+look = &"sesame_wave"
+speed = 10.0
+radius = 0.18
+life_ticks = 30
+damage = 4.0
+poise = 1.0
+knockback = 0.15
+pierce = -1
+span = 1.2
+carry = 0.8
+
+[sub_resource type="Resource" id="release"]
+script = ExtResource("strike")
+shape = 3
+open_tick = 11
+close_tick = 11
+reach = 0.75
+cuts_shots = false
+shot = SubResource("arrow")
+
+[sub_resource type="Resource" id="skewer"]
+script = ExtResource("action")
+id = &"sesame_corn_arrow"
+label = "穿成长箭"
+gesture = "fire"
+strikes = Array[ExtResource("strike")]([SubResource("release")])
+commit_tick = 11
+total_ticks = 34
+chain_tick = 25
+cancel_tick = 17
+lunge = -0.25
+lunge_from = 11
+move_windup = 0.6
+move_active = 0.5
+
+[sub_resource type="Resource" id="perk"]
+script = ExtResource("rule")
+id = &"sesame_corn"
+label = "小浪"
+hint = "攻击时三成概率让子弹带一道小浪"
+on = &"attack"
+chance = 0.3
+effect = &"shots"
+shot = SubResource("ripple")
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"corn"
+action = SubResource("skewer")
+rules = Array[ExtResource("rule")]([SubResource("perk")])
+action_hint = "玉米粒串成一支长箭，穿透一整排"
+perk_hint = "每次攻击三成概率带出一道小浪，把人推开"

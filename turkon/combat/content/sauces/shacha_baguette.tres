@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+[ext_resource type="Resource" path="res://combat/content/sauces/shacha_drop.tres" id="drop"]
+
+[sub_resource type="Resource" id="flick"]
+script = ExtResource("strike")
+open_tick = 8
+close_tick = 12
+damage = 13.0
+poise = 3.0
+knockback = 0.35
+hold_ticks = 4
+reach = 2.05
+width = 0.4
+arc_deg = 84.0
+back_shot = ExtResource("drop")
+back_count = 6
+back_spread_deg = 80.0
+
+[sub_resource type="Resource" id="lift"]
+script = ExtResource("action")
+id = &"shacha_lift"
+label = "上挑"
+strikes = Array[ExtResource("strike")]([SubResource("flick")])
+commit_tick = 8
+total_ticks = 30
+chain_tick = 22
+cancel_tick = 15
+lunge = 0.35
+move_windup = 0.7
+move_active = 0.3
+
+[sub_resource type="Resource" id="perk"]
+script = ExtResource("rule")
+id = &"shacha_baguette"
+label = "背后喷酱"
+hint = "打中时三成半概率从敌人身后喷出两滴"
+on = &"hit"
+need = 4
+once = true
+chance = 0.35
+effect = &"spray"
+shot = ExtResource("drop")
+count = 2
+spread_deg = 26.0
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"baguette"
+action = SubResource("lift")
+rules = Array[ExtResource("rule")]([SubResource("perk")])
+action_hint = "上挑，打中的每个敌人身后喷出六滴"
+perk_hint = "每次攻击打中时，三成半概率从敌人身后喷两滴"

@@ -8,6 +8,14 @@ var tags := 0
 var weapon := 0
 ## 武器本身碰到过敌人或子弹。
 var touched := false
+## 武器本身打中过敌人。一次出手不管打中几颗、几个，只算一回。
+var landed := false
+## 收尾段：这把武器上各种酱的附带效果必定触发。
+var peak := false
+## 已经替它掷过一次骰子的规则，见 trigger_rule.gd 的 once。
+var rolled := {}
+## 等着裹在这次出手第一枚飞行物上的酱（Firing）。
+var coats: Array[RefCounted] = []
 
 
 func _init(marks := 0, from_weapon := 0) -> void:

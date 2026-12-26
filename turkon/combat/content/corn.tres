@@ -158,11 +158,49 @@ move_windup = 0.3
 move_active = 0.0
 move_recover = 0.3
 
+[sub_resource type="Resource" id="pair_first"]
+script = ExtResource("2_hgaew")
+shape = 3
+close_tick = 7
+hold_ticks = 0
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+shot_count = 2
+spread_deg = 7.0
+
+[sub_resource type="Resource" id="pair_second"]
+script = ExtResource("2_hgaew")
+shape = 3
+open_tick = 13
+close_tick = 13
+hold_ticks = 0
+reach = 0.75
+cuts_shots = false
+shot = SubResource("Resource_p1ewa")
+shot_count = 2
+spread_deg = 7.0
+
+[sub_resource type="Resource" id="pair"]
+script = ExtResource("1_rmxvf")
+id = &"corn_pair"
+label = "双排粒"
+gesture = "fire"
+strikes = Array[ExtResource("2_hgaew")]([SubResource("pair_first"), SubResource("pair_second")])
+total_ticks = 27
+chain_tick = 20
+cancel_tick = 15
+lunge = -0.08
+lunge_from = 7
+move_windup = 0.9
+move_active = 0.7
+move_recover = 0.85
+
 [sub_resource type="Resource" id="Resource_uf0s4"]
 script = ExtResource("4_5vbkt")
 id = &"corn_plain"
 label = "紫糯玉米"
-combo = Array[ExtResource("1_rmxvf")]([SubResource("Resource_ktk3b"), SubResource("Resource_ktk3b"), SubResource("Resource_538ng")])
+combo = Array[ExtResource("1_rmxvf")]([SubResource("Resource_ktk3b"), SubResource("Resource_ktk3b"), SubResource("pair"), SubResource("Resource_538ng")])
 charge = SubResource("Resource_vbtgl")
 charge_full_ticks = 46
 charge_move = 0.6

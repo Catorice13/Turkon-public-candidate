@@ -3,6 +3,7 @@ extends Resource
 ## 攻击动作里的一次打击窗口（Strike）。判定只由这里的数据决定。
 
 const ShotDef = preload("shot_def.gd")
+const BeamDef = preload("beam_def.gd")
 
 enum Shape { ARC, LINE, RING, SHOT }
 
@@ -18,6 +19,9 @@ enum Shape { ARC, LINE, RING, SHOT }
 @export_group("Reach")
 @export var reach := 1.8
 @export var width := 0.3
+## 只用于 LINE：尖端是一个锐角箭头，底边宽 head_width、长 head_length。0 表示没有箭头。
+@export var head_width := 0.0
+@export var head_length := 0.0
 @export var arc_deg := 112.0
 ## 1 从右向左，-1 从左向右。
 @export_enum("右起:1", "左起:-1") var side := 1
@@ -30,6 +34,15 @@ enum Shape { ARC, LINE, RING, SHOT }
 @export var reflect_window := Vector2i(-1, -1)
 
 @export_group("Shot")
+## SHOT 在窗口打开的那一步射出；ARC 和 RING 填了它，就随武器扫过沿途一枚枚甩出去。
 @export var shot: ShotDef
 @export var shot_count := 1
 @export var spread_deg := 0.0
+## 窗口期间持续喷出的光束，配合 SHOT 使用，此时 shot 留空。
+@export var beam: BeamDef
+
+@export_group("Back")
+## 打中敌人后，从他背后朝外喷出的飞行物。不会再打到他自己。
+@export var back_shot: ShotDef
+@export var back_count := 0
+@export var back_spread_deg := 60.0

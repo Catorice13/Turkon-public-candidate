@@ -1,0 +1,119 @@
+[gd_resource type="Resource" script_class="SeasoningCell" format=3]
+
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/beam_def.gd" id="beam"]
+[ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
+
+[sub_resource type="Resource" id="drop"]
+script = ExtResource("shot")
+id = &"cola_drop"
+look = &"cola_drop"
+speed = 8.5
+radius = 0.12
+life_ticks = 22
+damage = 3.0
+
+[sub_resource type="Resource" id="swing1"]
+script = ExtResource("strike")
+open_tick = 7
+close_tick = 10
+damage = 6.0
+poise = 0.7
+knockback = 0.12
+hold_ticks = 1
+reach = 1.85
+arc_deg = 120.0
+shot = SubResource("drop")
+shot_count = 3
+spread_deg = 60.0
+
+[sub_resource type="Resource" id="swing2"]
+script = ExtResource("strike")
+open_tick = 14
+close_tick = 17
+damage = 6.0
+poise = 0.7
+knockback = 0.12
+hold_ticks = 1
+reach = 1.85
+arc_deg = 120.0
+shot = SubResource("drop")
+shot_count = 3
+spread_deg = 60.0
+side = -1
+
+[sub_resource type="Resource" id="swing3"]
+script = ExtResource("strike")
+open_tick = 21
+close_tick = 25
+damage = 7.0
+poise = 0.7
+knockback = 0.12
+hold_ticks = 2
+reach = 1.85
+arc_deg = 120.0
+shot = SubResource("drop")
+shot_count = 3
+spread_deg = 60.0
+
+[sub_resource type="Resource" id="triple"]
+script = ExtResource("action")
+id = &"cola_triple"
+label = "快挥三下"
+strikes = Array[ExtResource("strike")]([SubResource("swing1"), SubResource("swing2"), SubResource("swing3")])
+commit_tick = 7
+total_ticks = 38
+chain_tick = 30
+cancel_tick = 19
+lunge = 0.4
+lunge_ticks = 18
+move_active = 0.6
+
+[sub_resource type="Resource" id="beam"]
+script = ExtResource("beam")
+id = &"cola_beam"
+look = &"cola"
+length = 6.0
+radius = 0.35
+every_ticks = 6
+damage = 7.0
+poise = 1.0
+knockback = 0.06
+turn_deg = 80.0
+
+[sub_resource type="Resource" id="jet"]
+script = ExtResource("strike")
+shape = 3
+open_tick = 8
+close_tick = 56
+reach = 1.45
+cuts_shots = false
+beam = SubResource("beam")
+
+[sub_resource type="Resource" id="jet_action"]
+script = ExtResource("action")
+id = &"cola_beam_baguette"
+label = "可乐光束"
+gesture = "fire"
+strikes = Array[ExtResource("strike")]([SubResource("jet")])
+commit_tick = 8
+total_ticks = 68
+chain_tick = 61
+cancel_tick = 20
+lunge = 0.0
+move_windup = 0.4
+move_active = 0.4
+move_recover = 0.6
+
+
+[resource]
+script = ExtResource("cell")
+weapon = &"baguette"
+action = SubResource("triple")
+action_hint = "快挥三下，每下甩出 3 滴可乐"
+perk_hint = "连续打中越打越快，每次攻击打中加 7%，最多 6 层。攒满后这一段变成一次可乐光束，然后重新攒"
+stack_max = 6
+stack_speed = 0.07
+full_action = SubResource("jet_action")

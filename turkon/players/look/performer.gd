@@ -60,9 +60,19 @@ func flinch() -> void:
 
 func snap() -> void:
 	_placed = false
+	if skin.has_method(&"snap"):
+		skin.snap()
 
 
 func present(delta: float) -> void:
+	_compose(delta)
+	skin.apply(pose)
+	if skin.has_method(&"flow"):
+		skin.flow(delta)
+
+
+## 算出这一帧的姿势，写进 pose。
+func _compose(delta: float) -> void:
 	clock += delta
 	var at := fighter.global_position
 	var raw := fighter.last_motion / maxf(delta, 0.001)
@@ -83,7 +93,6 @@ func present(delta: float) -> void:
 			_feet[i].t = 1.0
 	_body(at, delta)
 	_arms()
-	skin.apply(pose)
 
 
 ## 角色操控武器的方式。子类改写 pose.wrist 与 pose.elbow。
