@@ -15,3 +15,6 @@ Godot_v4.7.2-stable_win64_console.exe
 /production/action_graybox/videos/
 /production/whitebox_room/logs/
 /production/dungeon_floor/logs/
+/production/enemy_parse.log
+# Regenerable first-pass audio from foley.mjs, not the active production/audio/exports bank.
+/production/room_props/sounds/

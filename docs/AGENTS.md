@@ -18,7 +18,8 @@
 - 系统运行语义与依赖：`02_SYSTEM_ARCHITECTURE.md`。
 - 数据字段、ID、资源引用和校验：`03_DATA_SCHEMA_AND_CONTRACTS.md`。
 - 美术与资产生产：`04_ART_AND_ASSET_PIPELINE.md`。
-- 制作敌人、关联食材射弹和战斗提示时，先读[敌人设计与实现约定](10_ENEMY_DESIGN_AND_IMPLEMENTATION.md)。
+- 制作或修改动作声、场景声、战斗反馈和音乐时，先读[音效与动态配乐 §8](04_ART_AND_ASSET_PIPELINE.md#8-音效与动态配乐)，交接时附实机听样。
+- 制作敌人、关联食材射弹和战斗提示时，先读[敌人设计与实现约定](10_ENEMY_DESIGN_AND_IMPLEMENTATION.md)。所有主题的新敌人、替换模型必验：玩家当前一击可达时白色外轮廓，敌人蓄力和本体危险时红色外轮廓，红优先；提交实机切换和退红证据。
 - 成长、烹煮、死亡结算和存档行为：`05_PROGRESSION_AND_SAVE.md`。
 - 开发顺序和验收：`06_DEVELOPMENT_ROADMAP.md`。
 - Agent 分工和交付规则：`07_AGENT_WORKFLOW.md`。
