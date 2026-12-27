@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## 敌人的规则状态。攻击格式与玩家相同，行为只分近身与远射两类。
+## 敌人共用的移动、时间线和受击处理。特殊行为由定义选取子类。
 
 enum State { ENTER, ROAM, ATTACK, STAGGER }
 
@@ -29,6 +29,7 @@ var marks := 0
 var hold := 0
 var flash := 0
 var last_motion := Vector3.ZERO
+var _glide := Vector3.ZERO
 
 var _attack_index := 0
 var _retarget := 0
@@ -64,6 +65,8 @@ func alive() -> bool:
 
 
 func step() -> void:
+	if not alive():
+		return
 	state_ticks += 1
 	flash = maxi(flash - 1, 0)
 	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
@@ -87,6 +90,12 @@ func step() -> void:
 					poise = def.poise
 					_enter(State.ROAM)
 	var before := global_position
+	var slide: float = battle.floor_speed(before)
+	if state == State.ROAM and slide > 0.0:
+		_glide = _glide.move_toward(motion * slide, (5.0 if motion.is_zero_approx() else 12.0) * DT * DT)
+		motion = _glide
+	else:
+		_glide = motion if state == State.ROAM else Vector3.ZERO
 	battle.travel(self, motion + (push + swept) * DT)
 	swept = Vector3.ZERO
 	last_motion = global_position - before
@@ -113,7 +122,7 @@ func _roam() -> Vector3:
 	var toward := away / maxf(distance, 0.001)
 	_face(toward, 7.0)
 	if rest <= 0 and distance <= def.attack_range and battle.may_attack(self):
-		run = AttackRun.new(def.attacks[_attack_index % def.attacks.size()], self)
+		run = AttackRun.new(choose_attack(distance), self)
 		run.kind = &"foe"
 		run.source = &"melee" if def.role == "brawler" else &"ranged"
 		_attack_index += 1
@@ -131,6 +140,26 @@ func _roam() -> Vector3:
 	return _steer(want) * def.speed * DT
 
 
+func choose_attack(_distance: float) -> AttackRun.ActionDef:
+	return def.attacks[_attack_index % def.attacks.size()]
+
+
+func armored() -> bool:
+	return false
+
+
+func contact_active() -> bool:
+	return false
+
+
+func anchored() -> bool:
+	return def.rooted
+
+
+func on_down() -> void:
+	pass
+
+
 ## 前方有墙就换到旁边能走的方向；单一主意，不做寻路。
 func _steer(want: Vector3) -> Vector3:
 	var direction := want.normalized()
@@ -146,17 +175,28 @@ func _steer(want: Vector3) -> Vector3:
 func _attack() -> Vector3:
 	# 前摇前六成跟随目标，之后锁定，让玩家有明确的躲避时机。
 	if target != null and run.clock < run.def.first_open() * 0.6:
-		var away := target.global_position - global_position
-		away.y = 0.0
-		if away.length() > 0.05:
-			_face(away.normalized(), 6.0)
+		track(6.0)
 	run.advance(battle)
 	var motion := facing * run.lunge_step()
 	if run.finished():
-		run = null
-		rest = battle.rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
-		_enter(State.ROAM)
+		recover()
 	return motion
+
+
+func track(rate: float) -> void:
+	if target == null or not target.alive():
+		target = battle.nearest_fighter(global_position)
+	if target != null:
+		var away := target.global_position - global_position
+		away.y = 0.0
+		if away.length() > 0.05:
+			_face(away.normalized(), rate)
+
+
+func recover() -> void:
+	run = null
+	rest = battle.rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
+	_enter(State.ROAM)
 
 
 func _face(direction: Vector3, rate: float) -> void:
@@ -169,6 +209,8 @@ func hurt(amount: float, away: Vector3, knockback: float, impact: float, _info: 
 		return false
 	hp = maxf(hp - amount, 0.0)
 	flash = 6
+	if armored():
+		return true
 	_quiet = 0
 	poise -= impact
 	push += away * sqrt(2.0 * PUSH_FADE * knockback / def.weight)

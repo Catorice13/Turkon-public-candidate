@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/ice.gd" id="5"]
+
+[sub_resource type="Resource" id="Snow"]
+script = ExtResource("4")
+id = &"snowball"
+look = &"snowball"
+arc_height = 2.75
+radius = 0.225
+life_ticks = 57
+blast_radius = 1.75
+blast_damage = 15.0
+trail_ticks = 480
+slide_speed = 1.3
+
+[sub_resource type="Resource" id="Throw"]
+script = ExtResource("3")
+shape = 3
+open_tick = 48
+close_tick = 48
+reach = 0.2
+shot = SubResource("Snow")
+
+[sub_resource type="Resource" id="Lob"]
+script = ExtResource("2")
+id = &"snow"
+label = "高抛雪球"
+gesture = "lob"
+strikes = Array[ExtResource("3")]([SubResource("Throw")])
+commit_tick = 48
+total_ticks = 82
+lunge = 0.0
+
+[sub_resource type="Resource" id="Contact"]
+script = ExtResource("3")
+shape = 5
+open_tick = 61
+close_tick = 540
+reach = 0.792
+damage = 6.0
+knockback = 0.0
+safe_ticks = 20
+every_ticks = 20
+contact_ticks = 3
+
+[sub_resource type="Resource" id="Spin"]
+script = ExtResource("2")
+id = &"top"
+label = "陀螺"
+gesture = "spin"
+strikes = Array[ExtResource("3")]([SubResource("Contact")])
+commit_tick = 61
+total_ticks = 660
+lunge = -0.72
+lunge_from = 0
+lunge_ticks = 16
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"ice"
+look = &"ice"
+label = "甜筒冰淇淋"
+effect = "远处高抛雪球，近处退步旋转。冰面使敌我加速三成并打滑。"
+role = "shooter"
+max_hp = 94.0
+radius = 0.46
+speed = 1.55
+attacks = Array[ExtResource("2")]([SubResource("Lob"), SubResource("Spin")])
+attack_range = 9.0
+keep_range = Vector2(1.3, 5.5)

@@ -4,7 +4,10 @@ extends RefCounted
 
 const MUYE := "action_graybox/sandbox/graybox_action/muye_r09/muye_r09.glb"
 const BAO := "enemies/jiao_pilot/lab/dough/CR_Bao.glb"
-const JIAO := "enemies/jiao_pilot/lab/jiao/approved_static.glb"
+const JIAO := "enemies/jiao_pilot/lab/jiao/Jiao.glb"
+const MARKET := "enemies/jiao_pilot/lab/"
+const CHOC := "enemies/mall_four/chocolate/"
+const ICE := "enemies/mall_four/ice_cream_r2/"
 const LOAF := "enemies/jiao_pilot/lab/shared/baguette.glb"
 
 static var _cache := {}
@@ -19,7 +22,7 @@ static func read(path: String) -> Node3D:
 	if not _cache.has(path):
 		var document := GLTFDocument.new()
 		var state := GLTFState.new()
-		if document.append_from_file(production() + path, state) != OK:
+		if document.append_from_file((production() + path).simplify_path(), state) != OK:
 			push_warning("找不到模型 %s，改用占位外形。" % path)
 			return null
 		var scene: Node3D = document.generate_scene(state)

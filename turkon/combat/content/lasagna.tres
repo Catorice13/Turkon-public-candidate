@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/lasagna.gd" id="5"]
+
+[sub_resource type="Resource" id="Sheet"]
+script = ExtResource("4")
+id = &"pasta"
+look = &"pasta"
+speed = 5.5
+radius = 0.39
+life_ticks = 160
+damage = 16.0
+big = true
+
+[sub_resource type="Resource" id="Throw"]
+script = ExtResource("3")
+shape = 3
+open_tick = 42
+close_tick = 42
+reach = 0.52
+shot = SubResource("Sheet")
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"peel"
+label = "甩面饼"
+gesture = "fire"
+strikes = Array[ExtResource("3")]([SubResource("Throw")])
+commit_tick = 42
+total_ticks = 72
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"lasagna"
+look = &"lasagna"
+label = "敦煌千层面"
+effect = "每甩一张面饼消耗一成生命，剩一成时不再消耗。五张后倒地，每三秒补射。"
+role = "shooter"
+max_hp = 200.0
+radius = 0.59
+weight = 2.1
+poise = 5.0
+speed = 1.2
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 10.0
+keep_range = Vector2(3, 6)

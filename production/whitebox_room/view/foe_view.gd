@@ -4,26 +4,53 @@ extends Node3D
 const Foe = preload("res://combat/foe.gd")
 const StrikeDef = preload("res://combat/data/strike_def.gd")
 const Models = preload("models.gd")
+const Market = preload("foes/market.gd")
+const Chocolate = preload("foes/chocolate.gd")
+const Ice = preload("foes/ice.gd")
+const Lasagna = preload("foes/lasagna.gd")
+const StandIn = preload("foes/stand_in.gd")
+const Beam = preload("beam_view.gd")
+const Edge = preload("foe_edge.gd")
 const WARNING = preload("warning.gdshader")
 ## 现成模型对应的身体半径。数据里的半径更大时，模型跟着放大。
 const MODEL_RADIUS := {&"bun": 0.5, &"jiao": 0.48}
 
 var foe: Foe
 var body: Node3D
+var edge := Edge.new()
 var _clock := 0.0
 var _hop := 0.0
 var _flash := StandardMaterial3D.new()
 var _meshes: Array[MeshInstance3D] = []
 var _warn: MeshInstance3D
 var _paint := ShaderMaterial.new()
+var _actor: RefCounted
+var _beam: Beam
+var _stride := 0.0
 
 
 func setup(target: Foe) -> void:
 	foe = target
-	if foe.def.look == &"dummy":
+	var key := foe.def.look
+	if Market.FILES.has(key):
+		_actor = Market.new(key)
+	elif key == &"chocolate":
+		_actor = Chocolate.new()
+	elif key == &"ice" and FileAccess.file_exists((Models.production() + Models.ICE + "IceCream.glb").simplify_path()):
+		_actor = Ice.new()
+	elif key == &"lasagna" and Lasagna.available():
+		_actor = Lasagna.new()
+	elif key in [&"tea", &"lasagna", &"ice"]:
+		_actor = StandIn.new(key)
+	if key == &"milk":
+		_beam = Beam.new()
+		add_child(_beam)
+	if _actor != null:
+		body = _actor.build()
+	elif key == &"dummy":
 		body = Models.dummy(foe.def.radius)
-	else:
-		body = Models.read(Models.BAO if foe.def.look == &"bun" else Models.JIAO)
+	elif key == &"bun":
+		body = Models.read(Models.BAO)
 	if body == null:
 		body = Node3D.new()
 		body.add_child(Models.part(Models.ball(foe.def.radius), Models.paint(Color("f1e4cb") if foe.def.look == &"bun" else Color("dfe6cf")), Vector3.UP * foe.def.radius))
@@ -37,9 +64,12 @@ func setup(target: Foe) -> void:
 	_flash.albedo_color = Color(1.35, 1.2, 1.0, 0.42)
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(mesh)
+		if key != &"dummy":
+			edge.register_surface(mesh)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	_paint.shader = WARNING
+	_paint.render_priority = 2
 	_warn = Models.part(plane, _paint)
 	_warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_warn)
@@ -47,6 +77,7 @@ func setup(target: Foe) -> void:
 
 ## 预热用：受击闪白和预警圈同时亮出来。
 func show_off() -> void:
+	edge.set_edge(Edge.WARNING)
 	_warn.visible = true
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
 	for mesh in _meshes:
@@ -57,6 +88,7 @@ func present(delta: float) -> void:
 	_clock += delta
 	global_position = foe.global_position
 	var moving := foe.last_motion.length() > 0.004
+	_stride += foe.last_motion.length() * TAU / 0.84
 	var rooted := foe.def.rooted
 	_hop = fmod(_hop + delta * 2.4, 1.0) if moving else move_toward(_hop, 0.0, delta * 4.0)
 	var up := absf(sin(_hop * PI)) * 0.16
@@ -75,7 +107,21 @@ func present(delta: float) -> void:
 			var t := clampf(float(run.clock) / open, 0.0, 1.0)
 			var after := clampf(float(run.clock - open) / 14.0, 0.0, 1.0)
 			_show_warning(t, run.clock <= open)
-			if run.def.gesture == "slam":
+			if _actor != null:
+				up = 0.0
+				tall = 1.0
+				match foe.def.look:
+					&"jiao":
+						tilt = 0.34 * sin(PI * t) - 0.14 * sin(PI * after)
+						tall = 1.0 + 0.09 * sin(PI * t)
+					&"stick":
+						tall = 1.0 - 0.16 * t + 0.16 * after + 0.22 * sin(PI * after)
+						up = 0.09 * absf(sin(_stride)) * (1.0 - t)
+					&"soy", &"lasagna":
+						if not _actor is Lasagna:
+							tilt = -0.14 * sin(PI * t) + 0.29 * sin(PI * after)
+							up = 0.44 * absf(sin(tilt))
+			elif run.def.gesture == "slam":
 				# 先压扁蓄力，再起跳砸下。
 				up = sin(clampf((t - 0.62) / 0.38, 0.0, 1.0) * PI) * 1.25
 				tall = 1.0 - 0.30 * sin(minf(t / 0.62, 1.0) * PI * 0.5) if t < 0.62 else (1.12 if t < 1.0 else lerpf(0.55, 1.0, after))
@@ -85,11 +131,25 @@ func present(delta: float) -> void:
 		Foe.State.STAGGER:
 			side = sin(foe.state_ticks * 0.9) * 0.22 * (1.0 - foe.state_ticks / float(foe.def.stagger_ticks))
 			tall = 0.86
+	if _actor != null and foe.state == Foe.State.ROAM:
+		up = 0.0
+		tall = 1.0 + 0.012 * sin(_clock * 3.4)
+		if foe.def.look == &"stick":
+			up = 0.17 * absf(sin(_stride)) if moving else 0.0
 	var wide := 1.0 / sqrt(maxf(tall, 0.2))
 	var facing := foe.facing
 	body.transform = Transform3D(
 		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, tilt) * Basis(Vector3.BACK, side) * Basis.from_scale(Vector3(wide, tall, wide)),
 		Vector3.UP * up)
+	if _actor != null:
+		_actor.pose(foe, _clock, sin(_stride) if moving else 0.0)
+	edge.present(foe)
+	if _beam != null:
+		for beam in foe.battle.beams:
+			if beam.run.owner == foe:
+				var height := Vector3.UP * 1.35
+				_beam.aim(beam.from + height, beam.to + height, beam.strike.beam.radius, beam.strike.beam.look)
+		_beam.present(delta)
 	var lit := foe.flash > 0
 	for mesh in _meshes:
 		mesh.material_overlay = _flash if lit else null
@@ -100,6 +160,34 @@ func _show_warning(t: float, on: bool) -> void:
 	var strike := foe.run.def.strikes[0]
 	var facing := foe.facing
 	var turn := Basis(facing.cross(Vector3.UP), Vector3.UP, -facing)
+	_paint.set_shader_parameter("lane", false)
+	_paint.set_shader_parameter("progress", t)
+	_paint.set_shader_parameter("half_angle", 3.2)
+	if strike.shape == StrikeDef.Shape.CONTACT:
+		_warn.visible = foe.run.clock <= strike.close_tick
+		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.reach * 2.0), Vector3.UP * 0.035)
+		return
+	if strike.shot != null and strike.shot.arc_height > 0:
+		_warn.visible = foe.run.clock < strike.open_tick
+		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.shot.blast_radius * 2.0), foe.landing - global_position + Vector3.UP * 0.03)
+		return
+	if strike.shape == StrikeDef.Shape.BOX or strike.beam != null or (strike.shot != null and (strike.shot.span > 0 or strike.every_ticks > 0 or strike.shot.look == &"pasta")):
+		var length := strike.reach
+		var width := strike.width
+		if strike.beam != null:
+			length = strike.beam.length
+			width = strike.beam.radius * 2.0
+			_warn.visible = foe.run.clock < strike.open_tick - foe.LOCK
+		elif strike.shot != null:
+			length += strike.shot.speed * strike.shot.life_ticks / 60.0
+			width = maxf(strike.shot.span, strike.shot.radius * 2.0)
+			if strike.every_ticks > 0:
+				_warn.visible = foe.run.clock < strike.close_tick
+				_paint.set_shader_parameter("progress", float(posmod(foe.run.clock - strike.open_tick, strike.every_ticks)) / strike.every_ticks if t >= 1 else t)
+		length = maxf(0.001, foe.battle.reach_to_wall(global_position, facing, length))
+		_warn.transform = Transform3D(turn.scaled_local(Vector3(width,1,length)), facing * length * 0.5 + Vector3.UP * 0.035)
+		_paint.set_shader_parameter("lane", true)
+		return
 	if strike.shape == StrikeDef.Shape.SHOT:
 		var reach := 2.4
 		_warn.transform = Transform3D(turn * Basis.from_scale(Vector3(reach, 1, reach) * 2.0), Vector3.UP * 0.03)

@@ -12,7 +12,7 @@ const StrikeDef = preload("strike_def.gd")
 
 @export_group("Timeline")
 @export_range(0, 240) var commit_tick := 7
-@export_range(1, 300) var total_ticks := 24
+@export_range(1, 1200) var total_ticks := 24
 ## 从这一步起，可接下一段。
 @export_range(0, 300) var chain_tick := 17
 ## 提交之后，从这一步起可用闪避取消。

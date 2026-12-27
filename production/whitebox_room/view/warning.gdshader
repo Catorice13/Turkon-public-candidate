@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color = vec3(0.86, 0.20, 0.12);
 uniform float progress = 0.0;
 uniform float half_angle = 3.2;
+uniform bool lane = false;
 
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
@@ -13,4 +14,8 @@ void fragment() {
 	float rim = max(smoothstep(0.93, 0.955, r), smoothstep(half_angle - 0.05, half_angle - 0.02, a) * step(half_angle, 3.1));
 	ALBEDO = tint;
 	ALPHA = inside * (rim * 0.9 + step(r, progress) * 0.28 + 0.07);
+	if (lane) {
+		float edge = smoothstep(.88, .96, max(abs(c.x), abs(c.y)));
+		ALPHA = edge * .7 + .12 + .2 * step(1.0 - UV.y, progress);
+	}
 }

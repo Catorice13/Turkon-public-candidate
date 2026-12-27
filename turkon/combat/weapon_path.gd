@@ -48,6 +48,11 @@ static func blade(origin: Vector3, facing: Vector3, strike: StrikeDef, t: float)
 static func touches(origin: Vector3, facing: Vector3, strike: StrikeDef, t0: float, t1: float, point: Vector3, radius: float) -> bool:
 	var away := point - origin - facing * strike.forward_offset
 	away.y = 0.0
+	if strike.shape == StrikeDef.Shape.BOX:
+		var nearest := facing * clampf(away.dot(facing), 0.0, strike.reach)
+		var cross := facing.cross(Vector3.UP)
+		nearest += cross * clampf(away.dot(cross), -strike.width * 0.5, strike.width * 0.5)
+		return nearest.distance_squared_to(away) <= radius * radius
 	var distance := away.length()
 	if distance > extent(strike, t1) + radius:
 		return false

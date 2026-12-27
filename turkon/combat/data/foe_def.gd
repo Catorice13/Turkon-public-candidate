@@ -3,9 +3,16 @@ extends Resource
 ## 敌人静态定义。攻击与玩家共用 ActionDef。
 
 const ActionDef = preload("action_def.gd")
+const ShotDef = preload("shot_def.gd")
 
 @export var id: StringName
 @export var label := ""
+@export_multiline var description := ""
+@export_multiline var effect := ""
+enum Rank { NORMAL, ELITE, BOSS }
+@export var rank := Rank.NORMAL
+@export var behavior: Script
+@export var death_shot: ShotDef
 @export_enum("brawler", "shooter") var role := "brawler"
 @export var max_hp := 60.0
 @export var speed := 2.0

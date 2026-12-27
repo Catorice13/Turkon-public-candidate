@@ -3,7 +3,8 @@ extends MeshInstance3D
 
 const SHADER = preload("beam.gdshader")
 ## 光束外观 → [主色, 泡沫或高光的颜色]
-const LOOKS := {&"cola": [Color(0.19, 0.075, 0.035), Color(1.0, 0.86, 0.66)]}
+const LOOKS := {&"cola": [Color(0.19, 0.075, 0.035), Color(1.0, 0.86, 0.66)],
+	&"milk": [Color("d8e7d5"), Color("fff6d8")]}
 const CLOSE := 0.10
 
 static var _tube: CylinderMesh

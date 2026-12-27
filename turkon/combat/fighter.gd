@@ -344,7 +344,9 @@ func _travel(extra: Vector3) -> void:
 	var ramp := 1.0 - pow(1.0 - clampf(float(move_ticks) / def.walk_ramp_ticks, 0.0, 1.0), 3.0)
 	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix)
 	var want := input.move * speed * factor if moving else Vector3.ZERO
-	steer = steer.move_toward(want, (STEER if moving else def.brake) * DT)
+	var slide: float = battle.floor_speed(global_position)
+	var grip := (STEER if moving else def.brake) if slide == 0.0 else (12.0 if moving else 5.0)
+	steer = steer.move_toward(want * maxf(slide, 1.0), grip * DT)
 	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
 	var before := global_position
 	battle.travel(self, (steer + push) * DT + extra)
@@ -363,7 +365,8 @@ func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: D
 	var lost := minf(maxf(amount - shield, 0.0), hp)
 	shield = maxf(shield - amount, 0.0)
 	info["lost"] = lost
-	safe = def.hurt_safe_ticks
+	var protection: int = info.get("safe_ticks", -1)
+	safe = def.hurt_safe_ticks if protection < 0 else protection
 	if lost <= 0.0:
 		return true
 	hp -= lost

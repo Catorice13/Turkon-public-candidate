@@ -5,6 +5,14 @@ extends Node3D
 const Battle = preload("res://combat/battle.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const Models = preload("models.gd")
+const Ice = preload("foes/ice.gd")
+const Lasagna = preload("foes/lasagna.gd")
+const Chocolate = preload("foes/chocolate.gd")
+const WARNING = preload("warning.gdshader")
+const SLIDE = preload("slide.gdshader")
+const PATCH_BATCH := 128 # 与 slide.gdshader 的 spots 容量一致。
+const MELT = preload("foes/ice_melt.gdshader")
+const MELT_SECONDS := 0.78
 const NumbersView = preload("numbers_view.gd")
 const SauceShots = preload("sauce_shots.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
@@ -25,9 +33,14 @@ const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"
 var battle: Battle
 var numbers := NumbersView.new()
 var _shots := {}
+var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
 var _templates := {}
 var _idle := {}
+var _marks: Array[MeshInstance3D] = []
+var _marked := 0
+## 落点和已播放秒数。奶油只画在冰面上，不添加新的滑行判定。
+var _melts: Array[Vector4] = []
 
 var _sparks := MultiMesh.new()
 var _next := 0
@@ -101,6 +114,29 @@ func setup(target: Battle) -> void:
 
 func _make(look: StringName, radius: float) -> Node3D:
 	match look:
+		&"snowball":
+			var ball := Ice.part("IceCreamBall.glb")
+			if ball == null:
+				ball = Models.part(Models.ball(radius), Models.paint(Color("ffb7bd")))
+			ball.scale = Vector3.ONE * Ice.BALL_SCALE
+			return ball
+		&"phantom":
+			return Chocolate.ghosts()
+		&"pearl":
+			var pearl := Models.part(Models.ball(radius), Models.paint(Color("281a15"), 0.12))
+			pearl.add_child(Models.part(Models.ball(radius * 0.44), Models.paint(Color("fcd49b"),0.2,0.8), Vector3.BACK * radius))
+			return pearl
+		&"pasta", &"bean_skin":
+			if look == &"pasta" and Lasagna.available():
+				if _pasta.is_empty():
+					var stack := Models.read(Lasagna.FILE)
+					for i in 5:
+						_pasta.append(stack.find_child("Sheet%d" % (i+1), true, false).mesh)
+					stack.free()
+				return Models.part(_pasta[0], null)
+			var sheet := BoxMesh.new()
+			sheet.size = Vector3(1.2, 0.06, 0.88) if look == &"pasta" else Vector3(0.8, 0.045, 0.24)
+			return Models.part(sheet, Models.paint(Color("feb44a" if look == &"pasta" else "eedf9f"), 0.3))
 		&"kernel":
 			var grain := Models.part(Models.ball(radius * 0.8), Models.paint(Color("7a3f92"), 0.25, 0.35))
 			grain.scale = Vector3(0.8, 0.8, 1.7)
@@ -167,6 +203,9 @@ func show_off(at: Vector3) -> void:
 
 ## 收起所有还亮着的特效。
 func rest() -> void:
+	_melts.clear()
+	for mark in _marks:
+		mark.hide()
 	_life.fill(0.0)
 	_sparks.visible_instance_count = 0
 	_splat_left.fill(0.0)
@@ -182,14 +221,96 @@ func _exit_tree() -> void:
 	_templates.clear()
 
 
+func _mark(at: Vector3, basis: Basis, shader: Shader) -> ShaderMaterial:
+	if _marked == _marks.size():
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE
+		var mesh := Models.part(plane, ShaderMaterial.new())
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mesh)
+		_marks.append(mesh)
+	var mark := _marks[_marked]
+	_marked += 1
+	mark.visible = true
+	mark.global_transform = Transform3D(basis, _on_floor(at) + Vector3.UP * (0.022 if shader == SLIDE else 0.034))
+	var material := mark.material_override as ShaderMaterial
+	if material.shader != shader:
+		material.shader = shader
+		material.render_priority = 2 if shader == WARNING else (1 if shader == MELT else 0)
+	return material
+
+
+## 同类湿迹一次求并集，只在最外缘画亮边，交叠处不重复混色。
+func _wet_floor(ice: bool) -> void:
+	var spots := PackedVector4Array()
+	var bounds := Rect2()
+	for patch in battle.patches:
+		if (patch.speed > 1.0) != ice:
+			continue
+		var at := Vector2(patch.at.x, patch.at.z)
+		var box := Rect2(at, Vector2.ZERO).grow(patch.radius)
+		bounds = box if spots.is_empty() else bounds.merge(box)
+		var fade := clampf((patch.expires - battle.ticks + 1) / 22.0, 0.12, 1.0)
+		spots.append(Vector4(at.x, at.y, patch.radius, fade))
+		if spots.size() == PATCH_BATCH:
+			_pool(bounds, spots, ice)
+			# 材质仍引用上一批，不能原地清空或覆写它。
+			spots = PackedVector4Array()
+	if not spots.is_empty():
+		_pool(bounds, spots, ice)
+
+
+func _pool(bounds: Rect2, spots: PackedVector4Array, ice: bool) -> void:
+	var at := bounds.get_center()
+	var wet := _mark(Vector3(at.x, 0, at.y), Basis.from_scale(Vector3(bounds.size.x, 1, bounds.size.y)), SLIDE)
+	wet.set_shader_parameter("ice", ice)
+	wet.set_shader_parameter("count", spots.size())
+	spots.resize(PATCH_BATCH)
+	wet.set_shader_parameter("spots", spots)
+
+
 func _show_shots() -> void:
+	_marked = 0
+	if not battle.patches.is_empty():
+		_wet_floor(false)
+		_wet_floor(true)
 	var seen := {}
 	for shot in battle.shots:
 		seen[shot.id] = true
 		if not _shots.has(shot.id):
 			_shots[shot.id] = [_take(shot.def), shot.def]
+			if shot.def.look == &"pasta" and not _pasta.is_empty():
+				# 出手时已扣一张。反弹换主人后仍保留原来的饼。
+				var layer := clampi(shot.owner.sheets, 0, 4) if "sheets" in shot.owner else 0
+				_shots[shot.id].append(layer)
+				_shots[shot.id][0].get_child(0).mesh = _pasta[layer]
+		if shot.def.look == &"pasta" and not _pasta.is_empty():
+			var node: Node3D = _shots[shot.id][0]
+			node.global_transform = Lasagna.flight(shot, _shots[shot.id][2])
+			node.get_child(0).set_blend_shape_value(0, Lasagna.curl(shot.def.life_ticks - shot.life))
+			continue
 		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look in TUMBLE else 0.0)
-		_shots[shot.id][0].global_transform = Transform3D(Basis.looking_at(shot.flight.normalized()) * Basis(Vector3.RIGHT, spin), shot.at + Vector3.UP * 0.72)
+		var aim := Basis.looking_at(shot.flight.normalized())
+		var height := shot.height()
+		if shot.def.arc_height > 0:
+			var mark := _mark(shot.landing, Basis.from_scale(Vector3.ONE * 2 * shot.def.blast_radius), WARNING)
+			mark.set_shader_parameter("lane", false)
+			mark.set_shader_parameter("progress", 1.0 - float(shot.life) / shot.def.life_ticks)
+			spin = -shot.life * 0.12
+		elif shot.def.charge_ticks > 0:
+			height = 0.12
+			var ghosts: Node3D = _shots[shot.id][0].get_child(0)
+			for i in ghosts.get_child_count():
+				var copy: Node3D = ghosts.get_child(i)
+				copy.visible = i == 0 or shot.life < shot.def.life_ticks - i
+				copy.rotation.x = 0.0 if shot.warning > 0 else deg_to_rad(22)
+			if shot.warning > 0:
+				var way := shot.flight.normalized()
+				var length := maxf(0.01, battle.reach_to_wall(shot.at, way, shot.flight.length() * shot.life / 60.0))
+				var mark := _mark(shot.at + way * length * 0.5, aim.scaled_local(Vector3(shot.def.radius * 2, 1, length)), WARNING)
+				mark.set_shader_parameter("lane", true)
+				mark.set_shader_parameter("progress", 1.0 - float(shot.warning) / shot.def.charge_ticks)
+		_shots[shot.id][0].global_transform = Transform3D(aim * Basis(Vector3.RIGHT, spin), shot.at + Vector3.UP * height)
 	for id: int in _shots.keys():
 		if not seen.has(id):
 			_shots[id][0].visible = false
@@ -238,6 +359,10 @@ func present(delta: float) -> void:
 			&"reflect":
 				_burst(e.at + Vector3.UP * 0.72, 1.15, Color("bff5ee"), 0.26)
 			&"shot_end":
+				if e.shot.def.look == &"snowball":
+					_melts.append(Vector4(e.at.x, e.at.y, e.at.z, 0.0))
+					_burst(e.at + Vector3.UP * 0.28, e.shot.def.blast_radius * 0.68, Color("ffe5db"), 0.16)
+					continue
 				var from: Resource = _sauce_of.get(e.shot.def)
 				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22), from.color if from != null else Color("fff3d6"), 0.24 if e.shot.def.blast_radius > 0.0 else 0.12)
 				if from != null:
@@ -270,11 +395,29 @@ func present(delta: float) -> void:
 	for beam in battle.beams:
 		if beam.run.clock % 4 == 0:
 			_burst(beam.to + Vector3.UP * 0.9, beam.strike.beam.radius * (2.6 if beam.blocked else 1.8), Color("ffe9c4"), 0.14)
-			_splat(beam.from.lerp(beam.to, randf_range(0.25, 1.0)), beam.strike.beam.radius * 2.2, Color("5c2110"))
+			_splat(beam.from.lerp(beam.to, randf_range(0.25, 1.0)), beam.strike.beam.radius * 2.2, Color("ffeac5" if beam.strike.beam.look == &"milk" else "5c2110"))
+	_show_melts(delta)
+	for i in range(_marked, _marks.size()):
+		_marks[i].hide()
 	_show_sparks(delta)
 	_show_splats(delta)
 	_show_ribbons(delta)
 	numbers.present(delta)
+
+
+func _show_melts(delta: float) -> void:
+	if battle.patches.is_empty():
+		_melts.clear()
+	for i in range(_melts.size() - 1, -1, -1):
+		var spot := _melts[i]
+		spot.w += delta
+		if spot.w >= MELT_SECONDS:
+			_melts.remove_at(i)
+			continue
+		_melts[i] = spot
+		var at := Vector3(spot.x, spot.y, spot.z)
+		var sheet := Basis(Vector3.UP, at.x + at.z).scaled(Vector3(2.4, 1, 2.4))
+		_mark(at, sheet, MELT).set_shader_parameter("age", spot.w / MELT_SECONDS)
 
 
 func _glow(color: Color) -> StandardMaterial3D:

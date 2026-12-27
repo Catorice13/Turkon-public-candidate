@@ -6,6 +6,16 @@ const Session = preload("res://rooms/floor_session.gd")
 const BattleRoom = preload("res://rooms/battle_room.gd")
 const BUN = preload("res://combat/content/bun.tres")
 const JIAO = preload("res://combat/content/jiao.tres")
+const DUELS := {
+	"bun": BUN, "jiao": JIAO,
+	"milk": preload("res://combat/content/milk.tres"),
+	"soy": preload("res://combat/content/soy.tres"),
+	"stick": preload("res://combat/content/stick.tres"),
+	"lasagna": preload("res://combat/content/lasagna.tres"),
+	"ice": preload("res://combat/content/ice.tres"),
+	"chocolate": preload("res://combat/content/chocolate.tres"),
+	"tea": preload("res://combat/content/tea.tres"),
+}
 const THICK := 0.4
 const TALL := 3.0
 const DOOR := 3.2
@@ -26,12 +36,17 @@ const STALLS := [
 var walls: Array[Array] = []
 
 
-func build(session: Session) -> void:
+func build(session: Session, duel := "") -> void:
 	session.start_points = [Vector3(-13, 0, 0.6), Vector3(-14, 0, -0.8), Vector3(-15.2, 0, 0.8), Vector3(-16, 0, -0.6)] as Array[Vector3]
 	var north := _room(session, &"north", NORTH, NORTH_DOOR, Vector3.FORWARD)
 	north.waves = [[BUN, BUN, JIAO], [BUN, BUN, JIAO, JIAO]] as Array[Array]
 	var south := _room(session, &"south", SOUTH, SOUTH_DOOR, Vector3.BACK)
 	south.waves = [[JIAO, JIAO], [BUN, BUN, BUN, JIAO]] as Array[Array]
+	if DUELS.has(duel):
+		for room in [north, south]:
+			room.waves = [[DUELS[duel]]] as Array[Array]
+		for i in session.start_points.size():
+			session.start_points[i] += Vector3(10, 0, -1)
 	_ring(session, NORTH, [NORTH_DOOR], true)
 	_ring(session, SOUTH, [SOUTH_DOOR], false)
 	_ring(session, HALL, [NORTH_DOOR, SOUTH_DOOR], false)

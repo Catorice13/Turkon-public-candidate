@@ -50,7 +50,7 @@ func finish() -> void:
 
 
 func _foe(shelf: Node3D, at: Vector3, def: FoeDef) -> void:
-	var foe := Foe.new()
+	var foe: Foe = def.behavior.new() if def.behavior != null else Foe.new()
 	foe.setup(def, RandomNumberGenerator.new())
 	foe.collision_layer = 0
 	shelf.add_child(foe)
@@ -62,7 +62,11 @@ func _foe(shelf: Node3D, at: Vector3, def: FoeDef) -> void:
 
 
 func _shot(shelf: Node3D, at: Vector3, def: ShotDef) -> void:
-	var nodes: Array[Node3D] = _room.effects.stock(def, SHOTS)
+	var nodes: Array[Node3D] = _room.effects.stock(def, 2 if def.charge_ticks > 0 else SHOTS)
+	if def.trail_ticks > 0:
+		var material := ShaderMaterial.new()
+		material.shader = preload("view/slide.gdshader")
+		shelf.add_child(Models.part(PlaneMesh.new(), material, at))
 	for i in nodes.size():
 		nodes[i].global_position = shelf.global_position + at + Vector3(0.05 * i, 0.72, 0)
 	_stock.append([def, nodes])

@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+
+[sub_resource type="Resource" id="Skin"]
+script = ExtResource("4")
+id = &"bean_skin"
+look = &"bean_skin"
+radius = 0.12
+span = 0.8
+speed = 6.8
+life_ticks = 31
+damage = 13.0
+pierce = -1
+trail_radius = 0.37
+trail_ticks = 180
+
+[sub_resource type="Resource" id="Cast"]
+script = ExtResource("3")
+shape = 3
+open_tick = 41
+close_tick = 41
+reach = 0.57
+shot = SubResource("Skin")
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"pour"
+label = "泼豆皮"
+gesture = "fire"
+strikes = Array[ExtResource("3")]([SubResource("Cast")])
+commit_tick = 41
+total_ticks = 74
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+id = &"soy"
+look = &"soy"
+label = "无糖普通豆浆"
+effect = "向前甩出豆皮，沿途留下易打滑的豆浆。"
+role = "shooter"
+radius = 0.49
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 3.25
+keep_range = Vector2(1.5, 2.8)
+rest_ticks = Vector2i(90, 123)

@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/chocolate.gd" id="5"]
+
+[sub_resource type="Resource" id="Ghost"]
+script = ExtResource("4")
+id = &"phantom"
+look = &"phantom"
+charge_ticks = 30
+speed = 9.5
+radius = 0.38
+life_ticks = 80
+damage = 11.0
+knockback = 0.3
+
+[sub_resource type="Resource" id="Fall"]
+script = ExtResource("3")
+shape = 4
+open_tick = 40
+close_tick = 40
+reach = 1.7
+width = 1.15
+damage = 19.0
+knockback = 0.55
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"slab"
+label = "门板拍"
+gesture = "slam"
+strikes = Array[ExtResource("3")]([SubResource("Fall")])
+commit_tick = 40
+total_ticks = 87
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"chocolate"
+look = &"chocolate"
+label = "板砖巧克力"
+effect = "后仰拍倒，死亡后留下两块冲锋幻影。"
+death_shot = SubResource("Ghost")
+max_hp = 84.0
+radius = 0.53
+weight = 1.8
+poise = 4.0
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 1.95
+keep_range = Vector2(0.7, 1.2)

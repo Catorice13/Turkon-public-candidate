@@ -29,6 +29,16 @@ var life := 0
 var power := 1.0
 var returned := false
 var over := false
+var warning := 0
+var landing := Vector3.ZERO
+var start := Vector3.ZERO
+
+
+func height() -> float:
+	if def.arc_height <= 0.0:
+		return 0.72
+	var t := 1.0 - float(life) / def.life_ticks
+	return lerpf(1.35, def.radius, t) + 4.0 * t * (1.0 - t) * def.arc_height
 
 
 func _init(definition: ShotDef) -> void:
@@ -36,3 +46,4 @@ func _init(definition: ShotDef) -> void:
 	_next_id += 1
 	def = definition
 	life = def.life_ticks
+	warning = def.charge_ticks

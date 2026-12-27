@@ -1,0 +1,55 @@
+{
+  "tris": 38796,
+  "variants": {
+    "Sheet1": {
+      "rim_mm": 65.4,
+      "dimensions": [
+        1.2512924671173096,
+        0.9157455861568451,
+        0.13446077704429626
+      ],
+      "tris": 1636
+    },
+    "Sheet2": {
+      "rim_mm": 55.5,
+      "dimensions": [
+        1.2238073348999023,
+        0.9619836509227753,
+        0.13372505456209183
+      ],
+      "tris": 1636
+    },
+    "Sheet3": {
+      "rim_mm": 62.1,
+      "dimensions": [
+        1.254291594028473,
+        0.9077261388301849,
+        0.12720733508467674
+      ],
+      "tris": 1636
+    },
+    "Sheet4": {
+      "rim_mm": 57.6,
+      "dimensions": [
+        1.2106854319572449,
+        0.9427023231983185,
+        0.12669910117983818
+      ],
+      "tris": 1636
+    },
+    "Sheet5": {
+      "rim_mm": 63.3,
+      "dimensions": [
+        1.174344539642334,
+        0.9011437594890594,
+        0.12707407772541046
+      ],
+      "tris": 1636
+    }
+  },
+  "engine": "Godot +Z",
+  "units": "metres",
+  "textures": "embedded sRGB base color",
+  "inferred": "sheet curls, covered faces, cheese contacts",
+  "animation": "Godot: combat peel release tick 42, refill every 180 ticks, no baked root motion"
+}

@@ -124,7 +124,11 @@ func _crew(options: PackedStringArray) -> int:
 
 func _build_place() -> void:
 	var stage := Stage.new()
-	stage.build(session)
+	var duel := ""
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("foe="):
+			duel = option.trim_prefix("foe=")
+	stage.build(session, duel)
 	room_view = RoomView.new()
 	add_child(room_view)
 	room_view.setup(session, stage)

@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/tea.gd" id="5"]
+
+[sub_resource type="Resource" id="Pearl"]
+script = ExtResource("4")
+id = &"pearl"
+look = &"pearl"
+speed = 7.6
+radius = 0.06
+life_ticks = 114
+damage = 7.0
+safe_ticks = 18
+
+[sub_resource type="Resource" id="Burst"]
+script = ExtResource("3")
+shape = 3
+open_tick = 44
+close_tick = 188
+every_ticks = 36
+reach = 0.94
+shot = SubResource("Pearl")
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"bow"
+label = "鞠躬连射"
+gesture = "fire"
+strikes = Array[ExtResource("3")]([SubResource("Burst")])
+commit_tick = 44
+total_ticks = 224
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"tea"
+look = &"tea"
+label = "猪猪奶茶"
+effect = "鞠躬瞄准，每隔 0.6 秒打一颗珍珠，连打五颗。"
+role = "shooter"
+radius = 0.45
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 10.0
+keep_range = Vector2(4, 7)

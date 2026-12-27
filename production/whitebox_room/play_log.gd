@@ -237,6 +237,8 @@ func step(events: Array, logic_ms: float) -> void:
 		match e.kind:
 			&"foe_enter":
 				_first("敌人 " + e.foe.def.label)
+			&"shed":
+				line("%s 甩面后 %.1f 血，余 %d 张" % [e.foe.def.label, e.hp, e.sheets])
 			&"fire":
 				_first("飞行物 " + e.shot.id)
 			&"commit":

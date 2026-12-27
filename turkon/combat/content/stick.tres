@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/foes/stick.gd" id="4"]
+
+[sub_resource type="Resource" id="Burst"]
+script = ExtResource("3")
+shape = 2
+open_tick = 54
+close_tick = 54
+reach = 1.5
+damage = 14.0
+knockback = 0.45
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"oil"
+label = "爆开"
+gesture = "slam"
+strikes = Array[ExtResource("3")]([SubResource("Burst")])
+commit_tick = 54
+total_ticks = 81
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("4")
+id = &"stick"
+look = &"stick"
+label = "爆炸油条"
+effect = "边追边蓄势，在脚下爆开。"
+radius = 0.42
+speed = 2.35
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 2.25
+rest_ticks = Vector2i(95, 135)

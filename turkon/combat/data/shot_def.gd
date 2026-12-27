@@ -12,6 +12,13 @@ extends Resource
 @export var knockback := 0.05
 ## 大弹不会被轻击切碎，只能在反击时机里拍回。
 @export var big := false
+@export var safe_ticks := -1
+## 高抛弹只在落点结算；冲锋在原地预警后出发，不属于可格挡弹幕。
+@export var arc_height := 0.0
+@export var charge_ticks := 0
+@export var trail_radius := 0.0
+@export var trail_ticks := 0
+@export var slide_speed := 1.0
 ## 还能穿过几个目标，-1 不限。每个目标只打一次。
 @export_range(-1, 50) var pierce := 0
 ## 横着的宽度，像一道浪那样推过去。0 就是普通的一颗。

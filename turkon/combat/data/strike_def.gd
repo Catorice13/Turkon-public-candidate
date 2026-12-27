@@ -5,11 +5,15 @@ extends Resource
 const ShotDef = preload("shot_def.gd")
 const BeamDef = preload("beam_def.gd")
 
-enum Shape { ARC, LINE, RING, SHOT }
+enum Shape { ARC, LINE, RING, SHOT, BOX, CONTACT }
 
 @export var shape := Shape.ARC
 @export_range(0, 240) var open_tick := 7
-@export_range(0, 240) var close_tick := 11
+@export_range(0, 1200) var close_tick := 11
+## -1 沿用受击者默认保护时间。
+@export var safe_ticks := -1
+@export var every_ticks := 0
+@export var contact_ticks := 1
 @export var damage := 10.0
 @export var poise := 1.0
 @export var knockback := 0.2

@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/beam_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/milk.gd" id="5"]
+
+[sub_resource type="Resource" id="Milk"]
+script = ExtResource("4")
+id = &"milk_jet"
+look = &"milk"
+length = 9.0
+radius = 0.15
+every_ticks = 15
+damage = 3.0
+turn_deg = 26.0
+
+[sub_resource type="Resource" id="Jet"]
+script = ExtResource("3")
+shape = 3
+open_tick = 69
+close_tick = 159
+reach = 0.42
+safe_ticks = 15
+beam = SubResource("Milk")
+
+[sub_resource type="Resource" id="Action"]
+script = ExtResource("2")
+id = &"stream"
+label = "鲜奶射线"
+gesture = "fire"
+strikes = Array[ExtResource("3")]([SubResource("Jet")])
+commit_tick = 69
+total_ticks = 189
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"milk"
+look = &"milk"
+label = "Tur 式鲜奶"
+effect = "蓄势跟瞄，锁向后喷出缓慢追踪的奶柱。"
+role = "shooter"
+radius = 0.43
+attacks = Array[ExtResource("2")]([SubResource("Action")])
+attack_range = 7.0
+keep_range = Vector2(3, 5)
+rest_ticks = Vector2i(105, 150)

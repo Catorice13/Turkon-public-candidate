@@ -41,6 +41,14 @@ var pantry := Pantry.new(self)
 ## 这一步正在喷的光束，供画面读取：{run, strike, from, to, blocked}。
 var beams: Array[Dictionary] = []
 
+class Patch:
+	var at: Vector3
+	var radius: float
+	var speed: float
+	var expires: int
+
+var patches: Array[Patch] = []
+
 var _reporter := Reporter.new(self, triggers)
 var _effects := Effects.new(self, triggers)
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -66,7 +74,7 @@ func add_fighter(fighter: Fighter, at: Vector3) -> void:
 
 
 func add_foe(def: FoeDef, at: Vector3) -> Foe:
-	var foe := Foe.new()
+	var foe: Foe = def.behavior.new() if def.behavior != null else Foe.new()
 	foe.setup(def, rng)
 	foe.battle = self
 	foes.append(foe)
@@ -84,10 +92,14 @@ func step(frames: Array) -> void:
 	ticks += 1
 	events.clear()
 	beams.clear()
+	for i in range(patches.size() - 1, -1, -1):
+		if ticks > patches[i].expires:
+			patches.remove_at(i)
 	triggers.begin(ticks)
 	for fighter in fighters:
 		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
 		fighter.step(frame if frame != null else InputFrame.new())
+	_reached.clear()
 	for foe in foes:
 		foe.step()
 	_separate()
@@ -99,6 +111,7 @@ func step(frames: Array) -> void:
 	for foe: Foe in foes.duplicate():
 		if not foe.alive():
 			foes.erase(foe)
+			foe.on_down()
 			note(&"foe_down", {"foe": foe, "at": foe.global_position})
 			foe.queue_free()
 
@@ -116,6 +129,7 @@ func clear_foes() -> void:
 	foes.clear()
 	shots.clear()
 	beams.clear()
+	patches.clear()
 
 
 ## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
@@ -130,7 +144,37 @@ func enemies_left() -> int:
 	var count := 0
 	for foe in foes:
 		count += 0 if foe.def.practice else 1
+	for shot in shots:
+		if shot.def.charge_ticks > 0 and shot.team == &"foes":
+			count += 1
 	return count
+
+
+func stain(at: Vector3, radius: float, duration: int, speed: float) -> void:
+	for patch in patches:
+		if patch.radius == radius and patch.speed == speed and patch.at.distance_to(at) < radius * 0.45:
+			patch.expires = maxi(patch.expires, ticks + duration)
+			return
+	var patch := Patch.new()
+	patch.at = at
+	patch.radius = radius
+	patch.speed = speed
+	patch.expires = ticks + duration
+	patches.append(patch)
+
+
+## 0 为干地；不同痕迹重叠时只取最高倍率。
+func floor_speed(at: Vector3) -> float:
+	var speed := 0.0
+	for patch in patches:
+		if patch.speed > speed and patch.at.distance_squared_to(at) <= patch.radius * patch.radius and clear_line(patch.at, at):
+			speed = patch.speed
+	return speed
+
+
+func reach_to_wall(at: Vector3, way: Vector3, length: float) -> float:
+	var wall := _wall_hit(at + CHEST, at + CHEST + way * length)
+	return length if wall.is_empty() else at.distance_to(wall.position - CHEST)
 
 
 # --- 查询 ---------------------------------------------------------------
@@ -221,7 +265,7 @@ func _others(body: Node3D) -> Array[Vector3]:
 
 ## 所有角色位移的唯一出口：先受出屏限制，再受墙体限制。
 func travel(body: CharacterBody3D, motion: Vector3) -> void:
-	if body is Foe and body.def.rooted:
+	if body is Foe and body.anchored():
 		return
 	var from := body.global_position
 	var bound := shared_view and body is Fighter
@@ -256,6 +300,9 @@ func _separate() -> void:
 			var b := bodies[j]
 			if a is Fighter and b is Fighter:
 				continue
+			# 玩家先入列。持续接触招式若仍自动推开双方，永远贴不满三步。
+			if a is Fighter and b is Foe and b.contact_active():
+				continue
 			var away := b.global_position - a.global_position
 			away.y = 0.0
 			var overlap: float = a.radius() + b.radius() - away.length()
@@ -276,11 +323,14 @@ func _targets(team: StringName) -> Array:
 ## 结算一次打击窗口的一步，返回顿帧。
 func strike(run: AttackRun, index: int) -> int:
 	var s := run.def.strikes[index]
+	if s.shape == StrikeDef.Shape.CONTACT:
+		# 接触在移动到新位置之后算。
+		return 0
 	if s.beam != null:
 		_beam(run, s, index)
 		return 0
 	if s.shape == StrikeDef.Shape.SHOT:
-		if run.clock == s.open_tick:
+		if run.clock == s.open_tick or (s.every_ticks > 0 and (run.clock - s.open_tick) % s.every_ticks == 0):
 			_fire(run, s)
 		return 0
 	var owner := run.owner
@@ -299,9 +349,9 @@ func strike(run: AttackRun, index: int) -> int:
 		run.struck[index][target] = true
 		if deal(target, origin, s.damage * run.power, s.knockback, s.poise, {
 			"action": run.id, "strike": index, "weapon": run.weapon_id,
-			"source": run.source, "owner": owner, "deed": run.deed}):
+			"source": run.source, "owner": owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
 			hold = s.hold_ticks
-			if target is Foe:
+			if target is Foe and not target.armored():
 				target.hold = s.hold_ticks
 			if s.back_shot != null:
 				var way := target.global_position - origin
@@ -319,6 +369,24 @@ func strike(run: AttackRun, index: int) -> int:
 		_graze(func(at: Vector3, radius: float) -> bool:
 			return WeaponPath.touches(origin, facing, s, t0, t1, at, radius) and clear_line(origin, at))
 	return hold
+
+
+func contact(run: AttackRun, index: int) -> void:
+	var s := run.def.strikes[index]
+	var origin := run.owner.global_position
+	for fighter in fighters:
+		# 脱离/闪避清空连续时长，不清空这次攻击对该目标的下次可伤时间。
+		var record: Vector2i = run.struck[index].get(fighter, Vector2i.ZERO)
+		if not fighter.alive() or fighter.dodging() or origin.distance_to(fighter.global_position) > s.reach + fighter.radius() or not clear_line(origin, fighter.global_position):
+			record.x = 0
+		else:
+			record.x += 1
+			if record.x >= s.contact_ticks and ticks >= record.y:
+				if deal(fighter, origin, s.damage, s.knockback, s.poise, {
+					"action": run.id, "strike": index, "weapon": 0, "source": run.source,
+					"owner": run.owner, "safe_ticks": s.safe_ticks}):
+					record.y = ticks + s.every_ticks
+		run.struck[index][fighter] = record
 
 
 ## 一切伤害的唯一出口。返回是否打中。
@@ -364,7 +432,7 @@ func _within(team: StringName, at: Vector3, radius: float) -> Array:
 func _counter(run: AttackRun, s: StrikeDef, origin: Vector3, facing: Vector3, t0: float, t1: float) -> int:
 	var hold := 0
 	for shot in shots:
-		if shot.team == &"crew" or shot.over:
+		if shot.team == &"crew" or shot.over or shot.def.charge_ticks > 0 or shot.def.arc_height > 0.0:
 			continue
 		if shot.def.big:
 			if run.clock < s.reflect_window.x or run.clock > s.reflect_window.y or s.reflect_window.x < 0:
@@ -426,6 +494,9 @@ func _fire(run: AttackRun, s: StrikeDef) -> void:
 	var fired := fan(run.owner, s.shot, s.reach, s.shot_count, s.spread_deg, facing)
 	for shot in fired:
 		_sign(shot, run)
+		if s.shot.arc_height > 0.0:
+			shot.start = shot.at
+			shot.landing = run.owner.landing
 	_wrap(run, fired[fired.size() / 2])
 	note(&"fire", {"owner": run.owner, "at": fired[0].at, "facing": facing, "shot": s.shot})
 
@@ -496,7 +567,7 @@ func _beam(run: AttackRun, s: StrikeDef, index: int) -> void:
 			if target.alive() and covers.call(target.global_position, target.radius()):
 				deal(target, target.global_position - facing, def.damage * run.power, def.knockback, def.poise, {
 					"action": run.id, "strike": index, "weapon": run.weapon_id,
-					"source": run.source, "owner": owner, "deed": run.deed})
+					"source": run.source, "owner": owner, "deed": run.deed, "safe_ticks": s.safe_ticks})
 	if owner.team == &"foes" and _dodge_open():
 		_graze(covers)
 
@@ -548,7 +619,17 @@ func _step_shots() -> void:
 		var shot := shots[i]
 		if shot.over:
 			continue
+		if shot.warning > 0:
+			shot.warning -= 1
+			continue
 		triggers.cause = shot.cause
+		if shot.def.arc_height > 0.0:
+			shot.life -= 1
+			shot.at = shot.start.lerp(shot.landing, 1.0 - float(shot.life) / shot.def.life_ticks)
+			if shot.life == 0:
+				stain(shot.at, shot.def.blast_radius, shot.def.trail_ticks, shot.def.slide_speed)
+				_finish(shot, null)
+			continue
 		var from := shot.at
 		var heading := shot.flight.normalized()
 		var to := from + shot.flight * DT
@@ -561,6 +642,8 @@ func _step_shots() -> void:
 		var near: Variant = (near_foes if crew else near_crew).get(Vector2i(floori(from.x / CELL), floori(from.z / CELL)))
 		shot.at = to
 		shot.life -= 1
+		if shot.def.trail_radius > 0.0:
+			stain(to, shot.def.trail_radius, shot.def.trail_ticks, shot.def.slide_speed)
 		if near != null and (shot.def.pierce != 0 or shot.def.span > 0.0):
 			_plough(shot, from, to, near)
 			if shot.over:
@@ -675,7 +758,7 @@ func _graze_shot(shot: Shot, from: Vector3, to: Vector3) -> void:
 
 func _shot_info(shot: Shot) -> Dictionary:
 	return {"action": shot.action_id, "strike": -1, "shot": shot.id, "weapon": shot.weapon_id,
-		"source": shot.source, "owner": shot.owner, "deed": shot.deed}
+		"source": shot.source, "owner": shot.owner, "deed": shot.deed, "safe_ticks": shot.def.safe_ticks}
 
 
 func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node3D:
