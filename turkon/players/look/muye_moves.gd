@@ -87,6 +87,8 @@ var _turn_carry: Array[Carry] = [Carry.new(), Carry.new(), Carry.new()]
 var _yaw_carry := Carry.new()
 var _was := Vector3.ZERO
 var _state := Fighter.State.FREE
+## 上一帧算完时旧程序的两只脚在哪，用来发现有人搬过它们。
+var _left: Array[Vector3] = []
 var _ready_moves := false
 
 
@@ -96,6 +98,7 @@ func snap() -> void:
 
 
 func _compose(delta: float) -> void:
+	_ride()
 	super(delta)
 	var at := fighter.global_position
 	var old := _read_old(at)
@@ -122,6 +125,22 @@ func _compose(delta: float) -> void:
 		_old_before = old
 	_assemble(at, old, _choose_sources(), delta)
 	_old_before = old
+	_left = [_feet[0].at, _feet[1].at]
+
+
+## 站在扶梯上时，房间会直接搬动旧程序的两只脚。这里照样搬新的脚，也不把被带走的路算成自己在跑。
+func _ride() -> void:
+	if not _ready_moves or _left.is_empty():
+		return
+	var push: Vector3 = _feet[0].at - _left[0]
+	if push == Vector3.ZERO or not push.is_equal_approx(_feet[1].at - _left[1]):
+		return
+	_was += push
+	for sole in _soles:
+		sole.lock += push
+		sole.ankle += push
+		sole.before += push
+		sole.from += push
 
 
 func _restart(at: Vector3, old: Body) -> void:

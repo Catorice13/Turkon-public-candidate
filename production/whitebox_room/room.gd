@@ -92,6 +92,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.session = session
 	hud.camera = camera
+	hud.help = hud.help.replace("C 换角色", "C 换角色 · V 换新旧木叶")
 	add_child(devices)
 	devices.pointer = func() -> Vector3: return camera.ground_point(get_viewport().get_mouse_position())
 	devices.joined.connect(_join)
@@ -411,6 +412,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_C:
 			for slot in actors.size():
 				_dress(slot, 1 - actors[slot].look as ActorView.Look)
+		KEY_V:
+			_say(ActorView.Wear.flip())
+			for slot in actors.size():
+				_dress(slot, actors[slot].look)
 		KEY_T:
 			_toggle_items()
 		KEY_G:

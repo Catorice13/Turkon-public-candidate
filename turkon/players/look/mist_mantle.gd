@@ -35,7 +35,6 @@ func setup(skeleton: Skeleton3D, style := {}) -> void:
 	for bone: String in ["chest", "clavicle.L", "clavicle.R", "pelvis", "thigh.L", "thigh.R", "shin.L", "shin.R"]:
 		_bones[bone] = skeleton.find_bone(bone)
 	mesh = SHEET
-	top_level = true
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-2.2, -1.8, -2.2), Vector3(4.4, 2.8, 4.4))
 	_paint.shader = PAINT

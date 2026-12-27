@@ -110,6 +110,7 @@ func crossing(report: Dictionary, times: Array[Array]) -> void:
 ## 准备完毕，开始计帧。
 func begin() -> void:
 	_measuring = true
+	line("现在是%s" % Models.Wear.label())
 	for fighter: Fighter in room.session.battle.fighters:
 		if not fighter.weapon.cells().is_empty():
 			seasoned(fighter)
@@ -217,7 +218,7 @@ static func _compile_count() -> int:
 
 func _scene() -> String:
 	var battle: Node3D = room.session.battle
-	return "玩家 %d，敌人 %d，飞行物 %d%s" % [battle.fighters.size(), battle.enemies_left(), battle.shots.size(), "，战斗中" if room.session.fighting() else ""]
+	return "%s，玩家 %d，敌人 %d，飞行物 %d%s" % [Models.Wear.label(), battle.fighters.size(), battle.enemies_left(), battle.shots.size(), "，战斗中" if room.session.fighting() else ""]
 
 
 func _write_errors() -> void:

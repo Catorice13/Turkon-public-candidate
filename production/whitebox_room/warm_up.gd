@@ -33,8 +33,10 @@ func gather(sources: Array) -> Array[Array]:
 	var out := from_data(sources + [Sauces.ALL], {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot], BeamDef: ["光束", _beam]})
 	for look: ActorView.Look in ActorView.Look.values():
 		for weapon: Resource in _room.WEAPONS:
-			if once([look, weapon]):
-				out.append(["角色 %d 用%s" % [look + 1, weapon.label], _actor.bind(look, weapon)])
+			# 新旧两版都备好，按 V 切换时也不卡。
+			for fresh: bool in [true, false]:
+				if once([look, weapon, fresh]):
+					out.append(["角色 %d 用%s%s" % [look + 1, weapon.label, "" if fresh else "（旧版）"], _actor.bind(look, weapon, fresh)])
 	if once(&"effects"):
 		out.append(["命中火花、光带和数字", func(shelf: Node3D, at: Vector3) -> void: _room.effects.show_off(shelf.global_position + at)])
 		out.append(["门上的雾", _gate])
@@ -72,7 +74,9 @@ func _shot(shelf: Node3D, at: Vector3, def: ShotDef) -> void:
 	_stock.append([def, nodes])
 
 
-func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource) -> void:
+func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource, fresh: bool) -> void:
+	var worn := ActorView.Wear.fresh
+	ActorView.Wear.fresh = fresh
 	var fighter := Fighter.new()
 	fighter.setup(0, _room.BODY, WeaponInstance.new(weapon))
 	fighter.weapon.season(Sauces.ALL.slice(0, weapon.slots()))
@@ -87,6 +91,7 @@ func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource) 
 	var coat := SauceView.new()
 	view.add_child(coat)
 	coat.setup(fighter, view.weapon)
+	ActorView.Wear.fresh = worn
 
 
 func _beam(shelf: Node3D, at: Vector3, def: BeamDef) -> void:

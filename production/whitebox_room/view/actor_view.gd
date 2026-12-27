@@ -10,6 +10,7 @@ const Muye = preload("res://players/look/muye.gd")
 const Weaver = preload("res://players/look/weaver.gd")
 const SkeletalSkin = preload("res://players/look/skeletal_skin.gd")
 const Models = preload("models.gd")
+const Wear = preload("../../characters/muye/wear.gd")
 const Mannequin = preload("mannequin_skin.gd")
 const LinkView = preload("link_view.gd")
 const TrailView = preload("trail_view.gd")
@@ -31,10 +32,13 @@ func setup(target: Fighter, wear: Look) -> void:
 	weapon = WeaponView.new()
 	add_child(weapon)
 	weapon.setup(fighter, Models.baguette() if fighter.weapon.def.look == &"baguette" else Models.corn())
-	performer = Weaver.new() if look == Look.WEAVER else Muye.new()
+	var fresh := look == Look.MUYE and Wear.ready()
+	performer = Weaver.new() if look == Look.WEAVER else (Wear.performer() if fresh else Muye.new())
 	add_child(performer)
-	var model := Models.read(Models.MUYE) if look == Look.MUYE else null
-	if model != null:
+	var model := Models.read(Models.MUYE) if look == Look.MUYE and not fresh else null
+	if fresh:
+		Wear.dress(performer, fighter, weapon)
+	elif model != null:
 		var skin := SkeletalSkin.new()
 		performer.setup(fighter, weapon, skin)
 		skin.setup(model)

@@ -10,6 +10,8 @@ const CHOC := "enemies/mall_four/chocolate/"
 const ICE := "enemies/mall_four/ice_cream_r2/"
 const LOAF := "enemies/jiao_pilot/lab/shared/baguette.glb"
 
+const Wear = preload("../../characters/muye/wear.gd")
+
 static var _cache := {}
 
 
@@ -40,6 +42,7 @@ static func forget() -> void:
 	for scene: Node3D in _cache.values():
 		scene.free()
 	_cache.clear()
+	Wear.forget()
 
 
 static func paint(color: Color, roughness := 0.6, glow := 0.0) -> StandardMaterial3D:
@@ -71,7 +74,9 @@ static func ball(radius: float) -> SphereMesh:
 
 
 static func baguette() -> Node3D:
-	var model := read(LOAF)
+	var model := Wear.baguette()
+	if model == null:
+		model = read(LOAF)
 	if model != null:
 		return model
 	var root := Node3D.new()

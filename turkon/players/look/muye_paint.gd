@@ -10,9 +10,6 @@ const BACK_CLOAK := "Muye_BackCloak"
 ## 外衣两侧半透明的下摆，单独一件。
 const COAT_HEM := "Muye_Hem"
 
-static var _maps := {}
-
-
 static func dress(model: Node3D, style := {}) -> void:
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var source := mesh.mesh.surface_get_material(0) as BaseMaterial3D
@@ -21,9 +18,13 @@ static func dress(model: Node3D, style := {}) -> void:
 		var paint := ShaderMaterial.new()
 		var thin: bool = mesh.name == COAT_HEM
 		paint.shader = HEM if thin else PAINT
-		paint.set_shader_parameter("albedo_map", _map(source.albedo_texture, false))
-		paint.set_shader_parameter("normal_map", _map(source.normal_texture, true))
-		paint.set_shader_parameter("mask_map", _map(source.roughness_texture, false))
+		# 补好的贴图放回原材质，原来那份就能释放，显存里不留两份。
+		source.albedo_texture = _map(source.albedo_texture, false)
+		source.normal_texture = _map(source.normal_texture, true)
+		source.roughness_texture = _map(source.roughness_texture, false)
+		paint.set_shader_parameter("albedo_map", source.albedo_texture)
+		paint.set_shader_parameter("normal_map", source.normal_texture)
+		paint.set_shader_parameter("mask_map", source.roughness_texture)
 		var ink := ShaderMaterial.new()
 		ink.shader = INK
 		ink.set_shader_parameter("albedo_map", paint.get_shader_parameter("albedo_map"))
@@ -39,19 +40,12 @@ static func back_cloak(model: Node3D) -> MeshInstance3D:
 	return model.find_child(BACK_CLOAK, true, false) as MeshInstance3D
 
 
-## 运行时读进来的贴图没有逐级缩小的版本，缩到游戏大小会闪，这里补上。同一张只做一次。
+## 运行时读进来的贴图没有逐级缩小的版本，缩到游戏大小会闪，这里补上。
 static func _map(texture: Texture2D, bumps: bool) -> Texture2D:
 	if texture == null:
 		return null
 	var image := texture.get_image()
 	if image.has_mipmaps():
 		return texture
-	var key := texture.get_instance_id()
-	if not _maps.has(key):
-		image.generate_mipmaps(bumps)
-		_maps[key] = ImageTexture.create_from_image(image)
-	return _maps[key]
-
-
-static func forget() -> void:
-	_maps.clear()
+	image.generate_mipmaps(bumps)
+	return ImageTexture.create_from_image(image)
