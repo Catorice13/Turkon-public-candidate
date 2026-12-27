@@ -4,11 +4,52 @@ extends "quay.gd"
 
 const SampleWorld = preload("../sample_world.gd")
 const SamplePlan = preload("../sample_plan.gd")
+const Breakfast = preload("breakfast.gd")
+const Fragile = preload("../../room_props/fragile.gd")
+const BreakView = preload("../../room_props/break_view.gd")
+
+var _breaks := BreakView.new()
+
+
+func jobs(from: World) -> Array[Array]:
+	_breaks.setup(from,self,true)
+	return super.jobs(from)
+
+
+func present(session: Session, delta: float) -> void:
+	super.present(session, delta)
+	_breaks.present(session.battle, delta)
+
+
+func _dress_boat(boat: Node3D, kind: StringName, room: int, wall: Walls.Wall, berth: int) -> void:
+	if room != SamplePlan.FIGHT or wall.outward.y > -0.95:
+		super._dress_boat(boat, kind, room, wall, berth)
+		return
+	var s := Shape.new()
+	var shop := berth % 3
+	Breakfast.new().barge(s, shop)
+	_put(boat, s, _solid, true, false).name = ["Mill", "Steamers", "Dairy"][shop]
+	_puff(boat, [Vector3(0.78, 1.26, 0), Vector3(-0.27, 1.7, 0.08), Vector3(-0.4, 1.56, 0)][shop], [1.25, 1.8, 0.72][shop])
 
 
 func _raise(i: int) -> void:
 	if i < 2 or i >= world.plan.rooms.size():
 		super._raise(i)
+		if i == SamplePlan.FIGHT:
+			var stones := Shape.new()
+			for wall: Walls.Wall in world.sheet.walls[i]:
+				if wall.outward.dot(Vector2.ONE) < 0.95:
+					continue
+				var span := wall.from.distance_to(wall.to)
+				var count := maxi(1, ceili(span / 1.46))
+				for k in count:
+					var center := wall.from.lerp(wall.to, (k + 0.5) / count)
+					for step in 2:
+						var width := 0.46 + 0.09 * sin(k * 4.3 + step)
+						var at := World.solid(center + wall.outward * (0.24 + step * 0.23))
+						at.y = -Weather.DROP - 0.17
+						stones.dressed(Transform3D(_facing(wall.from, wall.to), at), Vector3(span/count-0.014, 0.42-step*0.19+0.08*cos(k*2.25), width), 0.092, Shape.of("788a7c", Shape.STONE))
+			_put(get_node("Piece%d" % i), stones, _solid, false, true)
 		return
 	var room := world.plan.rooms[i]
 	var root := Node3D.new()
@@ -101,6 +142,43 @@ func _tile_hall(top: Shape, base: Shape, room: Plan.Room) -> void:
 ## 目的地自己的摆设。
 func _prop(root: Node3D, prop: Blueprint.Prop) -> void:
 	match prop.def.look:
+		&"freight":
+			var at := Transform3D(Basis(Vector3.UP,prop.turn),World.solid(prop.at))
+			for part in prop.count:
+				var s := Shape.new()
+				var cuts: Array = []
+				Breakfast.new().freight(s,part,cuts)
+				var model := _put(root,s,_solid,true,false)
+				model.transform = at.translated_local(Vector3((part-0.5)*0.97,0,0))
+				_breaks.attach(model,world.parts[prop][part],Mirror.REAL,"wood",cuts)
+		&"jars":
+			if not prop is Fragile:
+				super._prop(root, prop)
+				return
+			for part in prop.count:
+				var pot := Shape.new()
+				var cuts: Array = []
+				Breakfast.new().jars(pot,part,cuts)
+				var model := _put(root,pot,_solid,true,false)
+				model.transform = Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at))
+				_breaks.attach(model,world.parts[prop][part],Mirror.REAL,"ceramic",cuts)
+		&"crates":
+			if not world.sheet.fittings[SamplePlan.FIGHT].props.has(prop):
+				super._prop(root, prop)
+				return
+			var s := Shape.new()
+			Breakfast.new().provisions(s)
+			_put(root, s, _solid, true, false).transform = Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at))
+		&"stall":
+			if not world.sheet.fittings[SamplePlan.FIGHT].props.has(prop):
+				super._prop(root, prop)
+				return
+			var s := Shape.new()
+			var steamed := is_zero_approx(prop.turn)
+			Breakfast.new().bench(s, steamed)
+			var at := Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at))
+			_put(root, s, _solid, true, false).transform = at
+			_puff(root, at * Vector3(-1.05, 0.96, 0), 0.86 if steamed else 0.55)
 		&"pillar":
 			pass
 		&"bench":

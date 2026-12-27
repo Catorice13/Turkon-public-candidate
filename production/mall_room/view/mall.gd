@@ -13,6 +13,10 @@ const RiserView = preload("riser_view.gd")
 const Forge = preload("forge.gd")
 const Coat = preload("coat.gd")
 const Shops = preload("shops.gd")
+const Court = preload("food_court.gd")
+const Dining = preload("dining.gd")
+const Fragile = preload("../../room_props/fragile.gd")
+const BreakView = preload("../../room_props/break_view.gd")
 const Posters = preload("posters.gd")
 const Light = preload("light.gd")
 const Marks = preload("../../dungeon_floor/view/marks.gd")
@@ -39,6 +43,49 @@ const DOOR_TALL := 2.7
 const BARRIER := 0.95
 
 var ground: Ground
+var dining_room := -1
+var _displays := {}
+var _shop_lights: Array[ShopLight] = []
+var _breaks := BreakView.new()
+
+
+## 每家店的灯箱、虚化层和两盏投光共用同一条缓动曲线，邻店错峰。
+class ShopLight:
+	var paint: ShaderMaterial
+	var lettering: ShaderMaterial
+	var outside: OmniLight3D
+	var inside: OmniLight3D
+	var energy: Vector2
+	var offset: float
+	var half_cycle: float
+
+	func _init(material: ShaderMaterial, front: OmniLight3D, back: OmniLight3D, index: int) -> void:
+		paint = material
+		outside = front
+		inside = back
+		energy = Vector2(front.light_energy, back.light_energy)
+		offset = index * 0.7639
+		half_cycle = 3.8 + fmod(index * 0.57, 1.6)
+
+	func follow(clock: float) -> void:
+		var phase := clock / half_cycle + offset
+		var beat := floori(phase)
+		var a := _peak(beat)
+		var b := _peak(beat + 1)
+		var pulse := lerpf(a, b, smoothstep(0, 1, phase - beat))
+		var gain := 1.0 + 0.18 * pulse
+		paint.set_shader_parameter("glow_power", gain)
+		paint.next_pass.set_shader_parameter("glow_power", gain)
+		if lettering != null:
+			var glow := 1.55 + 1.44 * pulse
+			lettering.set_shader_parameter("glow_power", glow)
+			lettering.next_pass.set_shader_parameter("glow_power", glow)
+		outside.light_energy = energy.x * (1.0 + 0.16 * pulse)
+		inside.light_energy = energy.y * (1.0 + 0.16 * pulse)
+
+	func _peak(beat: int) -> float:
+		var scale := 0.70 + 0.30 * float(hash([beat, offset]) % 997) / 996.0
+		return scale if beat % 2 == 0 else -scale
 var see := SeeThrough.new()
 
 var _solid := see.paint()
@@ -66,6 +113,7 @@ var _probes: Array[ReflectionProbe] = []
 
 
 func _init() -> void:
+	see.adopt(_breaks.rim)
 	_tile.shader = TILE
 	var veil := ShaderMaterial.new()
 	veil.shader = TILE_FADED
@@ -87,6 +135,8 @@ func _exit_tree() -> void:
 
 func jobs(from: World) -> Array[Array]:
 	var out := super.jobs(from)
+	if dining_room >= 0:
+		_breaks.setup(from,self,false)
 	if ground == null:
 		ground = Ground.new(world.plan)
 	out.append(["灯光和中庭", _surround])
@@ -139,8 +189,38 @@ func _raise(i: int) -> void:
 		_plate(tiles, room.outline, Color.WHITE.lerp(Marks.STONES[room.kind], 0.22))
 		_emblem(solid, world.sheet.fittings[i].center, room.kind, 2.1)
 		box = AABB(World.solid(Vector2(room.bounds.position)), World.solid(Vector2(room.bounds.size)))
+		var seating := 0
 		for prop in world.sheet.fittings[i].props:
-			_prop(solid, prop)
+			if i == dining_room and prop.def.look == &"promotion":
+				var at := Transform3D(Basis(Vector3.UP,prop.turn),World.solid(prop.at))
+				for part in prop.count:
+					var display := Forge.new()
+					var cuts: Array = []
+					Dining.promotion(display,part,cuts)
+					var model := _hang(root,display.mesh(),_solid,at.translated_local(Vector3((part-0.5)*0.94,0,0)))
+					model.layers = 1
+					_breaks.attach(model,world.parts[prop][part],1,"wood",cuts)
+			elif i == dining_room and prop.def.look == &"tables":
+				var at := Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at))
+				if prop is Fragile:
+					for part in prop.count:
+						var table := Forge.new()
+						var cuts: Array = []
+						Dining.group(table, at, 1, plan.seed_used, part*2-1,cuts)
+						var model := _hang(root,table.mesh(),_solid,Transform3D.IDENTITY)
+						model.layers = 1
+						model.sorting_offset = -PartyFrame.ahead().dot(model.mesh.get_aabb().get_center())
+						var top := at * Vector3((part*2-1)*0.63,0.79,0) + Vector3.UP * root.position.y
+						_breaks.attach(model,world.parts[prop][part],1,"furniture",cuts,top)
+				else:
+					Dining.group(solid, at, seating % 3, plan.seed_used)
+				seating += 1
+			elif i == dining_room and prop.def.look == &"island":
+				Dining.buffet(solid, Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at)))
+			elif i == dining_room and prop.def.look == &"planter":
+				Dining.planter(solid, Transform3D(Basis(Vector3.UP, prop.turn), World.solid(prop.at)))
+			else:
+				_prop(solid, prop)
 		_doors(root, room)
 		_mirror(root, box)
 	elif riser == null:
@@ -184,7 +264,7 @@ func _hang(root: Node3D, mesh: Mesh, paint: Material, at: Transform3D, shadow :=
 	return node
 
 
-func _glow(root: Node3D, at: Vector3, color: Color, energy: float, reach: float) -> void:
+func _glow(root: Node3D, at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = color
@@ -195,6 +275,7 @@ func _glow(root: Node3D, at: Vector3, color: Color, energy: float, reach: float)
 	# 灯牌的倒影已经有了，点光源自己的高光在镜面地砖上只会变成刺眼的星点。
 	lamp.light_specular = 0.0
 	root.add_child(lamp)
+	return lamp
 
 
 ## 地面：白砖，靠边一圈深色石材镶边。up 是相对这处地面的高度。
@@ -400,6 +481,9 @@ func _panel(root: Node3D, solid: Forge, from: Vector2, to: Vector2, outward: Vec
 func _parade(root: Node3D, solid: Forge, from: Vector2, to: Vector2, outward: Vector2) -> void:
 	var long := from.distance_to(to)
 	var count := floori((long - PIER) / (Shops.WIDE + PIER))
+	var featured := pieces.size() == dining_room and outward.y < -0.95
+	if featured:
+		count = mini(count, Court.NAMES.size())
 	while count > 0 and not _vacant(from, to, outward):
 		count = 0
 	var along := from.direction_to(to)
@@ -430,11 +514,37 @@ func _parade(root: Node3D, solid: Forge, from: Vector2, to: Vector2, outward: Ve
 		solid.box(at * Transform3D(Basis.IDENTITY, Vector3(0, 0.45, 0.31)), Vector3(0.05, TALLEST - 0.8, 0.03), Coat.cool)
 	for i in count:
 		var middle := from + along * (spare + PIER + Shops.WIDE * 0.5 + i * (Shops.WIDE + PIER))
-		var brand := _brand(middle)
 		var at := _frame(middle, outward)
-		_hang(root, Shops.mesh(brand), _solid, at)
-		_glow(root, at * Vector3(0, 2.1, 1.5), Shops.light_of(brand), 1.7, 5.5)
-		_glow(root, at * Vector3(0, 1.9, -1.3), Shops.light_of(brand).lerp(Color.WHITE, 0.4), 1.3, 3.0)
+		var paint := see.paint() if dining_room >= 0 else _solid
+		var front: OmniLight3D
+		var back: OmniLight3D
+		var lettering: ShaderMaterial
+		if featured:
+			var booth := Court.new()
+			booth.build(i, posmod(world.plan.seed_used+i, 3))
+			_hang(root, booth.f.mesh(), paint, at).name = Court.NAMES[i]
+			if not booth.letters.empty():
+				lettering = see.paint()
+				_hang(root, booth.letters.mesh(), lettering, at, false)
+			if not booth.motion.empty():
+				var anchor := at.translated_local(booth.pivot)
+				var moving := _hang(root, booth.motion.mesh(), _solid, anchor, false)
+				_displays[i] = [moving, anchor]
+			if not booth.glass.empty():
+				_hang(root, booth.glass.mesh(), _glass, at, false)
+			var power: float = Court.POWER[i]
+			var tint: Color = Court.LIGHT[i]
+			front = _glow(root, at * Vector3(0,1.95,1.17), tint, power, 5.5)
+			back = _glow(root, at * Vector3(-0.42,1.68,-0.92), tint.lerp(Color.WHITE,0.26), power*0.9, 3.25)
+		else:
+			var brand := _brand(middle)
+			_hang(root, Shops.mesh(brand), paint, at)
+			front = _glow(root, at * Vector3(0, 2.1, 1.5), Shops.light_of(brand), 1.7, 5.5)
+			back = _glow(root, at * Vector3(0, 1.9, -1.3), Shops.light_of(brand).lerp(Color.WHITE, 0.4), 1.3, 3.0)
+		if dining_room >= 0:
+			var lights := ShopLight.new(paint, front, back, _shop_lights.size())
+			lights.lettering = lettering
+			_shop_lights.append(lights)
 
 
 ## 店堂要占的地方没有压到别的房间和走廊。
@@ -514,7 +624,7 @@ func _lintel(solid: Forge, at: Transform3D, wide: float, kind: Plan.Kind) -> voi
 		if side == sides[1]:
 			solid.box(over, Vector3(wide + 0.84, 0.86, 0.66), Coat.stone, 0.04)
 		var face := over * Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(0, 0.43, side * 0.34))
-		solid.words(name, 0.52, face, Coat.lamp(Color("fff1d8"), 3.4), Coat.steel, 0.07)
+		solid.words(name, 0.52, face, Coat.lamp(Color("fff1d8"), 1.35), Coat.steel, 0.07)
 		solid.box(face * Transform3D(Basis.IDENTITY, Vector3(0, -0.39, 0)), Vector3(wide + 0.6, 0.045, 0.04), Coat.lamp(tint.lerp(Color.WHITE, 0.25), 2.4))
 
 
@@ -887,6 +997,21 @@ func _build_exit() -> void:
 # --- 每步 ---------------------------------------------------------------
 
 func present(session: Session, delta: float) -> void:
+	_breaks.present(session.battle, delta)
+	# 只用样板房已有的表现时钟，和自动扶梯一起暂停。
+	var t := ground.clock
+	for shop_light in _shop_lights:
+		shop_light.follow(t)
+	for shop: int in _displays:
+		var node: MeshInstance3D = _displays[shop][0]
+		var anchor: Transform3D = _displays[shop][1]
+		match shop:
+			Court.TEA:
+				node.transform = anchor.rotated_local(Vector3.UP, t*0.87).translated_local(Vector3.UP*0.04*sin(2.2*t))
+			Court.SODA:
+				node.transform = anchor.translated_local(Vector3.UP*(0.038*sin(4.0*t)+0.014*sin(7.3*t)))
+			Court.OVEN:
+				node.transform = anchor.scaled_local(Vector3(1, 0.97+0.13*sin(11.0*t)+0.09*sin(18.4*t), 1))
 	for view in _risers:
 		view.move(ground.clock)
 	for item in _shutters:

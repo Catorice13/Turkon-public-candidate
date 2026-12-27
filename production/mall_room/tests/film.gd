@@ -3,6 +3,7 @@ extends SceneTree
 ##   shots=名字,名字   要哪些画面，见 _set_up()；后面加 +N 表示放好以后走 N 步再拍，默认 40
 ##   ride=从-到        坐扶梯的录像，单位秒；每秒存 30 张图，再用 ride.sh 拼成视频。同样的参数每次走得一样，可以分几段拍
 ##   out=前缀          截图路径前缀
+##   hold=N            拍照后原地录 N 秒，配 --write-movie 和 --fixed-fps 30
 ##   order             每张截图再存一张 名字_order：人前面会虚化的东西全部只淡 1%。叠放顺序没错时它和正常画面一样，
 ##                     凭空多出来的形状就是画的先后错了，真正虚化时会成为硬边
 ## 其余参数（crew=N、duo、seed=N）原样交给 room.gd。加 cold 跳过预热，拍得快。
@@ -53,6 +54,10 @@ func _initialize() -> void:
 	if options.has("shots"):
 		for word: String in options.shots.split(","):
 			await _shoot(word)
+			for frame in int(options.get("hold", "0")) * 30:
+				place.advance()
+				place.advance()
+				await RenderingServer.frame_post_draw
 	if options.has("ride"):
 		await _ride(options.ride.split("-"))
 	quit()
@@ -132,6 +137,12 @@ func _set_up(what: String) -> void:
 	var lane := riser.lane()
 	var middle := (lane.x + lane.y) * 0.5
 	match what:
+		"west", "east", "seats", "court", "kiln", "tea", "family", "cart":
+			var shots := {"west": Vector2(21.3,-2.65), "east": Vector2(30.4,-2.65), "seats": Vector2(28.2,-3.2), "court": Vector2(25.8,-1.1),
+				"kiln": Vector2(19.7,-9.2), "tea": Vector2(29.3,-9.25), "family": Vector2(30.0,6.7), "cart": Vector2(18.0,5.4)}
+			var at: Vector2 = shots[what]
+			_stand([at,at+Vector2.RIGHT,at+Vector2.DOWN,at+Vector2.ONE])
+			_empty()
 		"start":
 			_stand([Vector2(-17.0, 0.4), Vector2(-17.9, 1.3), Vector2(-18.8, 0.6), Vector2(-19.4, 1.6)])
 		"lane":

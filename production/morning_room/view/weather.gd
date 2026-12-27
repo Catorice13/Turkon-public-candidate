@@ -204,7 +204,7 @@ func _fog() -> void:
 
 
 ## 石埠的脚印：雾和水边的浪线据此避开陆地。
-static func footprint(plan: Plan) -> Array:
+static func footprint(plan: Plan, waterways: Array[Rect2] = []) -> Array:
 	var rects: Array[Rect2] = []
 	for room in plan.rooms:
 		for rect in Plan.rects_of(room.bounds, room.cuts):
@@ -233,6 +233,8 @@ static func footprint(plan: Plan) -> Array:
 				var y := low.y + float(k) / MASK_SCALE if i < 2 else high.y - float(k + 1) / MASK_SCALE
 				var x := low.x if i == 0 or i == 3 else high.x - wide
 				image.fill_rect(Rect2i((Vector2(x, y) - box.position) * MASK_SCALE, Vector2i(ceili(wide * MASK_SCALE), 1)), Color.BLACK)
+	for channel in waterways:
+		image.fill_rect(Rect2i(((channel.position - box.position) * MASK_SCALE).round(), (channel.size * MASK_SCALE).round()), Color.BLACK)
 	var full := image.get_size()
 	image.resize(maxi(full.x / 3, 1), maxi(full.y / 3, 1), Image.INTERPOLATE_BILINEAR)
 	image.resize(full.x, full.y, Image.INTERPOLATE_CUBIC)
@@ -290,5 +292,6 @@ func follow(camera: Camera3D, mix: float) -> void:
 	# 战斗时俯角大，视线穿过的雾更短，石埠上再收薄一点，招式和预警要看得清。
 	fog_paint.set_shader_parameter("over_stone", lerpf(0.050, 0.022, mix))
 	fog_paint.set_shader_parameter("over_water", lerpf(0.15, 0.30, mix) * (1.0 - 0.65 * still))
+	fog_paint.set_shader_parameter("shoreline", 0.085 * (1.0 - mix) * (1.0 - still))
 	var line := Far.horizon(mix) * tall / back.y
 	fog_paint.set_shader_parameter("bank_from", Vector2(line - lerpf(6.0, 5.0, mix), line))

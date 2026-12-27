@@ -42,12 +42,12 @@ static func _build(f: Forge, brand: int, size: Vector2, upright: bool) -> void:
 		f.face([Vector3(-w * 0.5, low, z), Vector3(w * 0.5, low, z), Vector3(w * 0.5, low + h * 0.42, z), Vector3(-w * 0.5, low + h * 0.24, z)], Vector3.BACK, Coat.lamp(deep, 0.9))
 		f.face([Vector3(-w * 0.5, low + h * 0.24, z), Vector3(w * 0.5, low + h * 0.42, z), Vector3(w * 0.5, low + h * 0.455, z), Vector3(-w * 0.5, low + h * 0.275, z)], Vector3.BACK, Coat.lamp(Color.WHITE, 1.8))
 		_dish(f, brand, Vector3(0.0, low + h * 0.33, 0.13), h * 0.46)
-		f.words(LINES[brand], 0.23, flat.call(0, low + h * 0.115, z + 0.01), Coat.lamp(Color.WHITE, 2.0), Coat.white, 0.02)
+		f.words(LINES[brand], 0.23, flat.call(0, low + h * 0.115, z + 0.01), Coat.lamp(Color.WHITE, 1.1), Coat.white, 0.02)
 		f.words(Shops.BRANDS[brand][0], 0.34, flat.call(0, low + h * 0.90, z + 0.01), Coat.lamp(deep, 0.35), Coat.white, 0.02)
 	else:
 		f.face([Vector3(-w * 0.5, low, z), Vector3(w * 0.02, low, z), Vector3(w * 0.14, low + h, z), Vector3(-w * 0.5, low + h, z)], Vector3.BACK, Coat.lamp(deep, 0.9))
-		f.words(LINES[brand], 0.27, flat.call(-w * 0.22, low + h * 0.62, z + 0.01), Coat.lamp(Color.WHITE, 2.0), Coat.white, 0.02)
-		f.words(Shops.BRANDS[brand][0], 0.24, flat.call(-w * 0.22, low + h * 0.27, z + 0.01), Coat.lamp(neon.lerp(Color.WHITE, 0.4), 2.0), Coat.white, 0.02)
+		f.words(LINES[brand], 0.27, flat.call(-w * 0.22, low + h * 0.62, z + 0.01), Coat.lamp(Color.WHITE, 1.1), Coat.white, 0.02)
+		f.words(Shops.BRANDS[brand][0], 0.24, flat.call(-w * 0.22, low + h * 0.27, z + 0.01), Coat.lamp(neon.lerp(Color.WHITE, 0.4), 1.1), Coat.white, 0.02)
 		_dish(f, brand, Vector3(w * 0.31, low + h * 0.12, 0.13), h * 0.76)
 
 

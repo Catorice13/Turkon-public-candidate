@@ -1,4 +1,4 @@
-extends "res://floors/floor_world.gd"
+extends "../room_props/prop_world.gd"
 ## 样板房的实体。没有暗门；单向门不是走廊里的一条线，而是石埠尽头的一汪积水。
 
 const SamplePlan = preload("sample_plan.gd")

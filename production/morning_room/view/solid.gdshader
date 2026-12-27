@@ -40,11 +40,25 @@ void fragment() {
 		} else {
 			base = mix(base, moss * (0.7 + 0.6 * fine), smoothstep(0.55, 0.75, broad) * (0.25 + 0.45 * up));
 			ROUGHNESS = mix(0.78, 0.42, up * broad);
+			float foot = 1.0 - smoothstep(0.04, 0.21, here.y + 0.14 * (broad - 0.5));
+			base = mix(base, base * vec3(0.51, 0.64, 0.57), foot);
+			ROUGHNESS = mix(ROUGHNESS, 0.31, max(foot, smoothstep(0.68, 0.96, here.y) * up));
 		}
 	} else if (kind > 0.7) {
 		float grain = mist(vec2(q.x * 0.35, q.y * 3.1));
 		base *= 0.62 + 0.72 * grain;
 		ROUGHNESS = 0.62 - 0.2 * up;
+	} else if (kind > 0.50 && kind < 0.575) {
+		// 只给棚布和案帘用。大块吸水色留在布上，经纬纹随像素缩小而退去。
+		vec2 warp = vec2(here.x, mix(here.y, here.z, smoothstep(0.35, 0.8, w.y)));
+		float wet_fold = smoothstep(0.44, 0.69, mist(warp * vec2(0.93, 0.18) + 0.23));
+		vec2 thread = warp * vec2(142.0, 174.0);
+		vec2 visible_thread = 1.0 - smoothstep(vec2(1.0), vec2(3.1), fwidth(thread));
+		base *= 0.91 + 0.16 * fine + 0.045 * dot(sin(thread), visible_thread);
+		base *= mix(vec3(1.0), vec3(0.55, 0.67, 0.72), wet_fold);
+		ROUGHNESS = mix(0.91, 0.51, wet_fold);
+		SPECULAR = 0.26;
+		BACKLIGHT = base * 0.33;
 	} else if (kind > 0.5) {
 		base *= 0.84 + 0.3 * fine;
 		ROUGHNESS = 0.95;
@@ -53,6 +67,12 @@ void fragment() {
 	} else if (kind > 0.3) {
 		base *= 0.70 + 0.55 * mist(vec2(q.x * 0.6, q.y * 5.0));
 		ROUGHNESS = 0.55;
+	} else if (kind > 0.10 && kind < 0.16) {
+		// 凝露只接天光，底部透亮，上缘映着深色的布。
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+		base = mix(base * (0.66 - 0.40 * face.y), vec3(0.93, 0.97, 1.0), rim);
+		ROUGHNESS = 0.065;
+		SPECULAR = 0.88;
 	} else if (kind > 0.1) {
 		base *= 0.9 + 0.2 * fine;
 		ROUGHNESS = 0.16;

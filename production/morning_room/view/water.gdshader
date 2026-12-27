@@ -17,6 +17,8 @@ uniform float dip = 0.22;
 uniform float horizon = 0.7;
 // 翻转到一半时水面侧成一条线，先化进雾里再换成另一边的水。
 uniform float thin = 0.0;
+// Optional interior channel: center and half extents. The harbour is unchanged.
+uniform vec4 channel = vec4(0.0);
 uniform vec3 deep : source_color = vec3(0.07, 0.19, 0.22);
 uniform vec3 haze : source_color = vec3(0.87, 0.90, 0.89);
 varying vec2 flat_at;
@@ -65,6 +67,23 @@ void fragment() {
 	float up = 1.0 - SCREEN_UV.y;
 	float melt = smoothstep(horizon - 0.17, horizon, up);
 	color = mix(color, haze * 1.45, melt * 0.6);
+	float flow = 0.0;
+	if (channel.z > 0.0) {
+		vec2 offset = flat_at - channel.xy;
+		vec2 p = channel.z < channel.w ? offset : offset.yx;
+		float reach = max(channel.z, channel.w);
+		float width = min(channel.z, channel.w);
+		flow = (1.0 - smoothstep(reach - 2.8, reach + 1.6, abs(p.y)))
+			* (1.0 - smoothstep(width, width + 0.08, abs(p.x)));
+		// A sheltered jade channel catches the sky in broken bands, not a second puddle.
+		float runs = mist(vec2(p.x * 0.34, (p.y - TIME * 0.38) * 0.067) + wave * 0.08);
+		float broken = mist(vec2(p.x * 0.53, p.y * 1.48 - TIME * 0.32) + wave * 0.29);
+		float glimmer = smoothstep(0.69, 0.83, broken) * smoothstep(0.45, 0.73, runs);
+		vec3 current = vec3(0.017, 0.125, 0.125) * (0.52 + runs)
+			+ color * vec3(0.14, 0.31, 0.32) + glimmer * vec3(0.24, 0.29, 0.24);
+		current *= 0.68 + 0.32 * smoothstep(1.95, 3.45, abs(p.y));
+		color = mix(color, current, flow);
+	}
 	ALBEDO = color;
-	ALPHA = (1.0 - smoothstep(horizon - 0.07, horizon + 0.015, up)) * (1.0 - thin);
+	ALPHA = max(flow, 1.0 - smoothstep(horizon - 0.07, horizon + 0.015, up)) * (1.0 - thin);
 }

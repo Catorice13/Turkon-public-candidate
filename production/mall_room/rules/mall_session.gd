@@ -13,6 +13,7 @@ func step(frames: Array) -> void:
 	super.step(frames)
 	if world == null or left or wiped_ticks >= 0:
 		return
+	world.resolve_props(battle)
 	var ground: Ground = world.ground
 	ground.clock = battle.ticks / 60.0
 	for fighter in battle.fighters:

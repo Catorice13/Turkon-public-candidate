@@ -3,9 +3,11 @@ extends SceneTree
 ##   shots=a,b,c   见 _set_up()；后面加 +N 表示放好以后走 N 步再拍，默认 40；加 @N 表示走完后每隔 N 步连拍 8 张
 ##   reel          自动玩家从石埠走进积水，逐帧存图，供拼成录像，要配 --fixed-fps 30；frames=N 张
 ##   out=前缀      存图路径前缀
+##   dew           最后一张取景后，另拍一张磨坊布边的检视特写
 ## 其余参数（to=2、duo、crew=4、floor、seed=N）原样交给 room.gd。加 cold 跳过预热，拍得快。
 
 const ROOM = preload("../room.tscn")
+const Shape = preload("../view/shape.gd")
 const Plan = preload("res://floors/floor_plan.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const InputFrame = preload("res://combat/input_frame.gd")
@@ -56,9 +58,31 @@ func _initialize() -> void:
 	if options.has("shots"):
 		for word: String in options.shots.split(","):
 			await _shoot(word)
+	if options.has("dew"):
+		await _hem()
 	if options.has("reel"):
 		await _reel(int(options.get("frames", "240")))
 	quit()
+
+
+func _hem() -> void:
+	for item in place.scenery._boats:
+		var mill := (item[0] as Node3D).get_node_or_null("Mill") as MeshInstance3D
+		if mill == null or not mill.is_visible_in_tree():
+			continue
+		var arrays := mill.mesh.surface_get_arrays(0)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i in colors.size():
+			if absf(colors[i].a - Shape.DEW) > 0.005:
+				continue
+			var target := mill.to_global(arrays[Mesh.ARRAY_VERTEX][i]) + Vector3.UP * 0.092
+			var cam: Camera3D = place.camera
+			cam.size = 0.45
+			cam.global_position = target + cam.global_basis.z * 0.92
+			place.hud.hide()
+			await _draw("dew", DRAWN)
+			return
+	push_error("找不到磨坊布边，请先拍 shots=mill")
 
 
 func _shoot(word: String) -> void:
@@ -103,6 +127,11 @@ func _draw(title: String, frames: int) -> void:
 func _set_up(what: String) -> void:
 	var plan: Plan = s.world.plan
 	match what:
+		"street", "milk", "mill", "jars", "fryer":
+			_clear()
+			var spots := {"street": Vector2(1.9,-33.0), "milk": Vector2(7.9,-33.0), "mill": Vector2(-5.4,-33.0),
+				"jars": Vector2(-8.1,-19.5), "fryer": Vector2(6.8,-21.5)}
+			_stand(spots[what], Vector2.ZERO)
 		"start":
 			_stand(Vector2(s.start_points[0].x, s.start_points[0].z), Vector2.ZERO)
 		"bridge":

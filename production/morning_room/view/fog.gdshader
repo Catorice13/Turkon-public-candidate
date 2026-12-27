@@ -9,6 +9,8 @@ uniform float drop = 0.55;
 uniform float over_water = 0.20;
 uniform float over_stone = 0.05;
 uniform float far_bank = 0.075;
+uniform float shoreline = 0.0;
+uniform vec4 channel = vec4(0.0);
 // 雾墙从镜头焦点前方多远开始、到多远最厚。最厚的地方就是水天线，再往后水上的雾收掉，天才是干净的。
 uniform vec2 bank_from = vec2(3.0, 12.0);
 // 翻转时云水翻涌。
@@ -31,6 +33,9 @@ void fog() {
 	// 水面以下没有雾，否则视线穿到底会全白。
 	float above = smoothstep(-0.05, 0.10, y);
 	float sea = over_water * exp(-max(y - 0.85 * puff, 0.0) * 2.1) * (0.05 + 1.9 * puff);
+	// 低机位下，水道上有一层被风推过船头的潮气，向岸内消退。
+	sea += shoreline * (0.28 + 0.92 * smoothstep(0.29, 0.69, b))
+		* exp(-abs(y - 0.62 - 0.50 * a) * 1.52);
 	float quay = over_stone * exp(-max(p.y, 0.0) * 2.6) * (0.08 + 1.6 * puff);
 	float d = dot(p.xz - focus, ahead);
 	float wall = far_bank * smoothstep(bank_from.x, bank_from.y, d) * exp(-max(y - 0.4 - 1.3 * puff, 0.0) * 1.1) * (0.45 + 0.9 * puff);
@@ -39,5 +44,9 @@ void fog() {
 	whirl += aloft.w * smoothstep(aloft.z + 0.4, aloft.z + 2.0, p.y) * (0.05 + 1.3 * puff) * (1.0 - smoothstep(6.0, 10.5, distance(p.xz, aloft.xy)));
 	vec2 rim = smoothstep(vec2(0.0), vec2(0.06), UVW.xz) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - UVW.xz);
 	DENSITY = (mix((sea + wall) * clear, quay + wall * 0.35, land) + whirl) * above * rim.x * rim.y;
+	if (channel.z > 0.0) {
+		vec2 edge = abs(p.xz - channel.xy) - channel.zw;
+		DENSITY *= mix(0.24, 1.0, smoothstep(-0.5, 1.5, max(edge.x, edge.y)));
+	}
 	ALBEDO = tint;
 }

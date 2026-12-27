@@ -4,6 +4,8 @@ extends "../../dungeon_floor/view/sculpt.gd"
 const STONE := 1.0
 const WOOD := 0.8
 const CLOTH := 0.6
+const CANVAS := 0.54
+const DEW := 0.13
 const BAMBOO := 0.4
 const GLAZE := 0.2
 const GLOW := 0.0
@@ -33,23 +35,62 @@ func block(at: Transform3D, size: Vector3, bevel: float, color: Color, edge := C
 	quad(top[0], top[1], top[2], top[3], color)
 
 
+## 柱、压顶和案板共用的圆角截面。上下两条弧带接住掠射光。
+func dressed(at: Transform3D, size: Vector3, radius: float, color: Color) -> void:
+	var h := size * 0.5
+	var r := minf(radius, minf(h.x, h.z) * 0.95)
+	var b := minf(h.y * 0.8, r * 0.6)
+	var centers := [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, -1)]
+	var rows := [Vector2(r, 0), Vector2(r, size.y - b), Vector2(r - b * 0.29, size.y - b * 0.29), Vector2(r - b, size.y)]
+	var ring: Array[Vector3] = []
+	for i in 16:
+		var angle := (i / 4 + (i % 4) / 3.0) * PI * 0.5
+		var axis := Vector3(cos(angle), 0, sin(angle))
+		var center: Vector3 = centers[i / 4] * (h - Vector3.ONE * r)
+		for row: Vector2 in rows:
+			ring.append(at * (center + axis * row.x + Vector3.UP * row.y))
+	for i in 16:
+		var a := i * 4
+		var b0 := ((i + 1) % 16) * 4
+		for j in 3:
+			quad(ring[a+j], ring[b0+j], ring[b0+j+1], ring[a+j+1], color)
+		for point: Vector3 in [at * (Vector3.UP * size.y), ring[a+3], ring[b0+3]]:
+			_corner(point, at.basis.y.normalized(), color)
+
+
 ## 绕竖轴车出来的形状。profile 从下到上，x 是半径，y 是高度。
-func lathe(at: Transform3D, profile: PackedVector2Array, color: Color, sides := 12) -> void:
+func lathe(at: Transform3D, profile: PackedVector2Array, color: Color, sides := 12, smooth := false) -> void:
 	for k in profile.size() - 1:
 		var p := profile[k]
 		var q := profile[k + 1]
 		var tilt := Vector2(q.y - p.y, p.x - q.x).normalized()
+		var lo := tilt
+		var hi := tilt
+		if smooth and k > 0:
+			var prev := p - profile[k-1]
+			lo = (tilt + Vector2(prev.y, -prev.x).normalized()).normalized()
+		if smooth and k + 2 < profile.size():
+			var next := profile[k+2] - q
+			hi = (tilt + Vector2(next.y, -next.x).normalized()).normalized()
 		for i in sides:
 			var a := Vector3(cos(TAU * i / sides), 0, sin(TAU * i / sides))
 			var b := Vector3(cos(TAU * (i + 1) / sides), 0, sin(TAU * (i + 1) / sides))
-			var na := (at.basis * (a * tilt.x + Vector3.UP * tilt.y)).normalized()
-			var nb := (at.basis * (b * tilt.x + Vector3.UP * tilt.y)).normalized()
+			var na := (at.basis * (a * lo.x + Vector3.UP * lo.y)).normalized()
+			var nb := (at.basis * (b * lo.x + Vector3.UP * lo.y)).normalized()
+			var ha := (at.basis * (a * hi.x + Vector3.UP * hi.y)).normalized()
+			var hb := (at.basis * (b * hi.x + Vector3.UP * hi.y)).normalized()
 			var low_a := at * (a * p.x + Vector3.UP * p.y)
 			var low_b := at * (b * p.x + Vector3.UP * p.y)
 			var high_a := at * (a * q.x + Vector3.UP * q.y)
 			var high_b := at * (b * q.x + Vector3.UP * q.y)
-			for item: Array in [[low_a, na], [low_b, nb], [high_b, nb], [low_a, na], [high_b, nb], [high_a, na]]:
-				_corner(item[0], item[1], color)
+			if p.x > 0.00001:
+				_corner(low_a, na, color)
+				_corner(low_b, nb, color)
+				_corner(high_b, hb, color)
+			if q.x > 0.00001:
+				_corner(low_a, na, color)
+				_corner(high_b, hb, color)
+				_corner(high_a, ha, color)
 
 
 func ball(at: Vector3, radius: float, color: Color, sides := 10, rings := 6) -> void:

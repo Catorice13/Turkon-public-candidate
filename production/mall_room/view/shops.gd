@@ -46,7 +46,7 @@ static func _build(f: Forge, brand: int) -> void:
 	var deep: Color = BRANDS[brand][2]
 	var inside := Coat.new(deep, 0.55)
 	var glossy := Coat.new(neon.darkened(0.12), 0.18)
-	var sign := Coat.lamp(neon, 3.6)
+	var sign := Coat.lamp(neon, 1.28)
 	var pale := Coat.lamp(neon.lerp(Color.WHITE, 0.62), 1.5)
 	var half := WIDE * 0.5
 	# 店堂：地、后墙、两侧墙。
@@ -79,25 +79,33 @@ static func _build(f: Forge, brand: int) -> void:
 	f.box(_at(-1.42, 1.02, -0.66), Vector3(0.34, 0.04, 0.28), Coat.black)
 	f.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(-1.42, 1.08, -0.62)), Vector3(0.36, 0.28, 0.04), Coat.black, 0.01)
 	f.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(-1.42, 1.11, -0.605)), Vector3(0.30, 0.21, 0.04), Coat.lamp(Color("bfe4ff"), 1.3))
-	for i in 5:
-		_sample(f, brand, _at(-0.72 + i * 0.50, 1.02, -0.58), 0.21)
+	for p: Vector3 in [Vector3(-0.72,0.22,-0.53),Vector3(-0.41,0.25,-0.78),Vector3(0.82,0.21,-0.42),Vector3(1.12,0.23,-0.58)]:
+		_sample(f, brand, _at(p.x, 1.02, p.z, p.x), p.y)
 	# 吊灯。
 	for i in 3:
 		var x := (i - 1) * 1.25
 		f.box(_at(x, 2.24, -0.95), Vector3(0.02, 0.5, 0.02), Coat.black)
 		f.lathe(_at(x, 2.02, -0.95), PackedVector2Array([Vector2(0.20, 0), Vector2(0.17, 0.10), Vector2(0.05, 0.24), Vector2(0.0, 0.25)]), Coat.black, 14)
 		f.ball(_at(x, 2.02, -0.95), Vector3(0.10, 0.07, 0.10), Coat.warm, 10)
-	# 招牌：深色底箱、霓虹边框、立体字、一件大模型。
+	# 连廊小店：甜筒用篷檐，汉堡用图章，其余做搪瓷字灯箱。
 	f.box(_at(0, MOUTH, -DEEP * 0.5 + 0.1), Vector3(WIDE, TALL - MOUTH, DEEP + 0.2), Coat.black, 0.04)
 	f.box(_at(0, MOUTH + 0.10, 0.22), Vector3(WIDE - 0.10, TALL - MOUTH - 0.25, 0.12), Coat.black, 0.03)
 	var low := MOUTH + 0.17
 	var high := TALL - 0.23
-	for y: float in [low, high]:
-		f.box(_at(0, y, 0.29), Vector3(WIDE - 0.26, 0.045, 0.05), sign)
-	for s: float in [-1.0, 1.0]:
-		f.box(_at(s * (half - 0.13), low, 0.29), Vector3(0.045, high - low + 0.04, 0.05), sign)
-	f.words(name, 0.86, Transform3D(Basis.IDENTITY, Vector3(0.52, (low + high) * 0.5 + 0.02, 0.36)), Coat.lamp(neon.lerp(Color.WHITE, 0.30), 4.2), glossy, 0.12)
-	_sample(f, brand, _at(-1.32, low + 0.10, 0.52), 0.86)
+	var lettering := Coat.lamp(neon.lerp(Color.WHITE, 0.62), 0.82)
+	if brand == 0:
+		_sample(f, brand, _at(0, low + 0.04, 0.50), 1.15)
+		for side: float in [-1, 1]:
+			for i in 3:
+				f.box(_at(side*1.32,3.12+i*0.16,0.30),Vector3(0.90-0.12*i,0.065,0.06),sign,0.018)
+	elif brand == 2:
+		f.words(name,0.66,_at(0,3.51,0.34),lettering,inside)
+		for i in 13:
+			f.box(Transform3D(Basis(Vector3.RIGHT,0.36),Vector3((i-6)*0.306,2.79,0.49)),Vector3(0.305,0.12,0.61),glossy if i%2 else Coat.white,0.024)
+	else:
+		f.box(_at(0,low,0.31),Vector3(3.95,high-low,0.08),inside,0.03)
+		f.words(name,0.70,_at(0,3.32,0.42),lettering,glossy)
+		f.box(_at(0,low,0.38),Vector3(3.86,0.035,0.045),sign)
 	# 洞口上沿往下打的一条白光。
 	f.box(_at(0, MOUTH - 0.05, 0.12), Vector3(WIDE - 0.3, 0.05, 0.08), Coat.warm)
 

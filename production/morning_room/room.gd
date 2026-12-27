@@ -57,11 +57,19 @@ func _draft(seed_value: int) -> Callable:
 
 
 func _make_world() -> World:
-	return super._make_world() if whole else SampleWorld.new()
+	if whole:
+		return super._make_world()
+	var made := SampleWorld.new()
+	made.melee_contact.connect(SampleQuay.BreakView.contact.bind(effects,camera))
+	return made
 
 
 func _make_scenery() -> Scenery:
-	return super._make_scenery() if whole else SampleQuay.new()
+	if whole:
+		return super._make_scenery()
+	var made := SampleQuay.new()
+	made._breaks._foley.actors = actors
+	return made
 
 
 func _fit_jobs() -> Array[Array]:

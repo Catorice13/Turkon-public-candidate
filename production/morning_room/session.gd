@@ -26,6 +26,8 @@ func step(frames: Array) -> void:
 		battle.events.clear()
 		return
 	super.step(frames)
+	if world != null and not left and wiped_ticks < 0:
+		world.resolve_props(battle)
 	# 落地发生在画面阶段，当时就记的话，下一步开头会被清掉，日志和界面都听不到。
 	if _landed:
 		_landed = false

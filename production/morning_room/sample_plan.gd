@@ -8,6 +8,7 @@ const Walls = preload("res://floors/floor_walls.gd")
 const PropDef = preload("res://floors/data/prop_def.gd")
 const PartyFrame = preload("res://combat/party_frame.gd")
 const FloorTheme = preload("res://floors/data/floor_theme.gd")
+const Fragile = preload("../room_props/fragile.gd")
 const REST := 0
 const FIGHT := 1
 ## 两块可以互换的目的地，见 view/sample_quay.gd。
@@ -46,6 +47,7 @@ static func draft(theme: FloorTheme, to: int, seed_value: int) -> Blueprint:
 	var fight: Blueprint.Fitting = sheet.fittings[FIGHT]
 	fight.encounter = theme.encounters[0]
 	_props(sheet, FIGHT, theme, [[&"stall", Vector2(-3.5, -4.6), 0.0], [&"crates", Vector2(7.6, -4.4), 0.25], [&"jars", Vector2(-6.8, 5.6), PI * 0.5], [&"stall", Vector2(7.4, 3.6), PI * 0.5]])
+	fight.props.append(Fragile.pair(&"freight",Vector2(8.57,-26.6),1.46,Vector3(1.94,0.71,0.81)))
 	_props(sheet, 2, theme, [[&"stall", Vector2(3.6, -2.6), 0.0], [&"crates", Vector2(-4.2, 2.8), 0.3], [&"jars", Vector2(-1.2, 4.8), 0.0], [&"pillar", GATE + _across(-1.7), 0.0], [&"pillar", GATE + _across(1.7), 0.0]])
 	_props(sheet, 3, theme, [[&"bench", Vector2(-3.4, 3.8), 0.0], [&"bench", Vector2(3.8, -3.6), 0.0], [&"pillar", GATE + _across(-2.0), 0.0], [&"pillar", GATE, 0.0], [&"pillar", GATE + _across(2.0), 0.0]])
 	return sheet
@@ -59,7 +61,7 @@ static func _across(x: float) -> Vector2:
 ## 位置从房间中心量起。
 static func _props(sheet: Blueprint, room: int, theme: FloorTheme, items: Array) -> void:
 	for item: Array in items:
-		var prop := Blueprint.Prop.new()
+		var prop := Fragile.new(3) if room == FIGHT and item[0] == &"jars" else Blueprint.Prop.new()
 		prop.at = sheet.plan.rooms[room].center() + item[1]
 		prop.turn = item[2]
 		for def in theme.props:

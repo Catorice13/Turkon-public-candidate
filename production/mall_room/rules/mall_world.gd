@@ -1,4 +1,4 @@
-extends "res://floors/floor_world.gd"
+extends "../../room_props/prop_world.gd"
 ## 带扶梯的一层实体：在整层的碰撞上加扶手和中间隔板。
 ## 样板房没有单向门和暗门，整层地图有时照常搭。
 

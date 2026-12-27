@@ -8,6 +8,7 @@ const Blueprint = preload("res://floors/floor_blueprint.gd")
 const FloorTheme = preload("res://floors/data/floor_theme.gd")
 const Ground = preload("ground.gd")
 const Riser = preload("riser.gd")
+const Fragile = preload("../../room_props/fragile.gd")
 ## 一层楼高。
 const STOREY := 3.6
 const LOBBY := 0
@@ -19,7 +20,7 @@ const RISER_FROM := 11.0
 const RISER_LONG := 10.0
 ## 战斗房的摆设：样子、位置、转角。都不高过腰，四周留够走位的宽度。
 const PROPS := [
-	[&"tables", Vector2(18.6, -5.6), 0.0], [&"tables", Vector2(29.4, -5.2), 0.0],
+	[&"tables", Vector2(18.6, -5.6), 0.0], [&"tables", Vector2(29.4, -5.2), 0.0, 2],
 	[&"island", Vector2(24.2, -1.2), PI * 0.5], [&"planter", Vector2(17.8, 3.2), 0.0], [&"tables", Vector2(30.0, 3.8), PI * 0.5]]
 
 
@@ -52,11 +53,12 @@ static func draft(theme: FloorTheme, seed_value: int) -> Blueprint:
 	for row: Array in PROPS:
 		for def in theme.props:
 			if def.look == row[0]:
-				var prop := Blueprint.Prop.new()
+				var prop := Fragile.new(row[3]) if row.size() > 3 else Blueprint.Prop.new()
 				prop.def = def
 				prop.at = row[1]
 				prop.turn = row[2]
 				arena.props.append(prop)
+	arena.props.append(Fragile.pair(&"promotion",Vector2(34.15,-0.86),-0.92,Vector3(1.88,0.81,0.73)))
 	sheet.fittings = [lobby, arena] as Array[Blueprint.Fitting]
 	return sheet
 

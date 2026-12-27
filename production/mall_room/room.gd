@@ -8,6 +8,7 @@ extends "../dungeon_floor/floor.gd"
 
 const MallSession = preload("rules/mall_session.gd")
 const MallWorld = preload("rules/mall_world.gd")
+const BreakView = preload("../room_props/break_view.gd")
 const Sample = preload("rules/sample.gd")
 const Ground = preload("rules/ground.gd")
 const PartyFrame = preload("res://combat/party_frame.gd")
@@ -86,12 +87,15 @@ func _build(sheet: Blueprint) -> Array[Array]:
 func _make_world() -> World:
 	var made := MallWorld.new()
 	made.ground = ground
+	made.melee_contact.connect(BreakView.contact.bind(effects,camera))
 	return made
 
 
 func _make_scenery() -> Scenery:
 	var made := super._make_scenery()
 	made.ground = ground
+	made.dining_room = Sample.ARENA
+	made._breaks._foley.actors = actors
 	return made
 
 

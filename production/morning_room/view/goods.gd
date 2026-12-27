@@ -33,27 +33,32 @@ static func _at(x: float, y: float, z: float, turn := 0.0) -> Transform3D:
 
 ## 高的栏杆只用在后面没有人站的地方。
 func post_tall(s: Shape) -> void:
-	var stone := _c("a9aea8", S)
-	s.block(_at(0, 0, 0), Vector3(0.30, 0.62, 0.30), 0.035, stone)
-	s.block(_at(0, 0.62, 0), Vector3(0.36, 0.08, 0.36), 0.025, _c("b9bdb5", S))
-	s.lathe(_at(0, 0.70, 0), PackedVector2Array([Vector2(0.07, 0), Vector2(0.055, 0.04), Vector2(0.115, 0.10), Vector2(0.13, 0.17), Vector2(0.10, 0.25), Vector2(0.03, 0.29), Vector2(0, 0.30)]), _c("b6b9b0", S), 12)
+	_plinth(s, 0.62)
+	s.dressed(_at(0, 0.62, 0), Vector3(0.37, 0.09, 0.37), 0.062, _c("bdc2ba", S))
+	s.lathe(_at(0, 0.71, 0), PackedVector2Array([Vector2(0.11, 0), Vector2(0.105, 0.026), Vector2(0.062, 0.047), Vector2(0.07, 0.074), Vector2(0.114, 0.11), Vector2(0.125, 0.16), Vector2(0.114, 0.20), Vector2(0.08, 0.24), Vector2(0.028, 0.27), Vector2(0, 0.29)]), _c("b6b9b0", S), 20, true)
+
+
+func _plinth(s: Shape, height: float) -> void:
+	s.dressed(_at(0, 0, 0), Vector3(0.39, 0.13, 0.39), 0.064, _c("788780", S))
+	s.dressed(_at(0, 0.13, 0), Vector3(0.30, height - 0.13, 0.30), 0.05, _c("a9aea8", S))
+	s.dressed(_at(0, height - 0.065, 0), Vector3(0.324, 0.045, 0.324), 0.045, _c("949f9b", S))
 
 
 func post_low(s: Shape) -> void:
-	s.block(_at(0, 0, 0), Vector3(0.32, 0.30, 0.32), 0.035, _c("a9aea8", S))
-	s.lathe(_at(0, 0.30, 0), PackedVector2Array([Vector2(0.14, 0), Vector2(0.14, 0.05), Vector2(0.09, 0.10), Vector2(0, 0.125)]), _c("b6b9b0", S), 10)
+	_plinth(s, 0.294)
+	s.lathe(_at(0, 0.294, 0), PackedVector2Array([Vector2(0.15, 0), Vector2(0.16, 0.035), Vector2(0.14, 0.07), Vector2(0.09, 0.105), Vector2(0, 0.126)]), _c("b6b9b0", S), 18, true)
 
 
 ## 一米长，用时沿 X 拉伸。
 func rail_tall(s: Shape) -> void:
 	s.block(_at(0, 0, 0), Vector3(1.0, 0.10, 0.36), 0.02, _c("979d98", S))
 	s.block(_at(0, 0.10, 0), Vector3(1.0, 0.27, 0.10), 0.02, _c("9ca29d", S))
-	s.block(_at(0, 0.52, 0), Vector3(1.0, 0.12, 0.19), 0.035, _c("b3b7af", S))
+	s.dressed(_at(0, 0.52, 0), Vector3(1.0, 0.12, 0.19), 0.058, _c("b3b7af", S))
 
 
 func rail_low(s: Shape) -> void:
 	s.block(_at(0, 0, 0), Vector3(1.0, 0.09, 0.36), 0.02, _c("979d98", S))
-	s.block(_at(0, 0.09, 0), Vector3(1.0, 0.19, 0.20), 0.04, _c("aeb3ac", S))
+	s.dressed(_at(0, 0.09, 0), Vector3(1.0, 0.19, 0.20), 0.065, _c("aeb3ac", S))
 
 
 ## 两根立柱之间的云头撑，挂在高栏杆的扶手下。
@@ -93,8 +98,21 @@ func _steamer(s: Shape, at: Transform3D, radius: float, tiers: int, lid: bool) -
 		s.lathe(top, PackedVector2Array([Vector2(radius * 1.02, 0), Vector2(radius * 0.96, 0.05), Vector2(radius * 0.55, 0.12), Vector2(radius * 0.12, 0.145), Vector2(radius * 0.12, 0.18), Vector2(0, 0.19)]), _c("d9bb80", B), 16)
 	else:
 		for i in 5:
-			var way := Vector3(cos(TAU * i / 5.0), 0, sin(TAU * i / 5.0)) * radius * (0.52 if i > 0 else 0.0)
-			s.lathe(top.translated_local(way + Vector3.DOWN * 0.05), PackedVector2Array([Vector2(radius * 0.28, 0), Vector2(radius * 0.29, 0.05), Vector2(radius * 0.18, 0.11), Vector2(radius * 0.05, 0.13), Vector2(0, 0.12)]), _c("f4ecdd", C), 9)
+			var a := TAU * i / 5.0 + 0.34
+			var way := Vector3(cos(a), 0, sin(a)) * radius * 0.513
+			_bun(s, top.translated_local(way + Vector3.DOWN * 0.045), radius * 0.284, a)
+
+
+## 裙边向上捏成收口。折痕随高度扭转，底部仍是一整圈柔软的面皮。
+func _bun(s: Shape, at: Transform3D, radius: float, turn: float) -> void:
+	s.sheet(func(u: float, v: float) -> Vector3:
+		var a := TAU*u + turn + v*v*0.72
+		var pinch := smoothstep(0.34,0.94,v)
+		var fold := pow(0.5+0.5*cos(6.0*TAU*u),2.0)
+		var r := radius * sin(1.02+v*2.11) * (1.0-0.32*fold*pinch)
+		return at * Vector3(cos(a)*r, radius*(1.35*v-0.092*pinch*fold), sin(a)*r),
+		func(u: float, v: float) -> Color:
+			return _c("dfc59c" if v>0.6 and cos(u*TAU*6.0)>0.0 else "fff0d4",C), 18,5,false)
 
 
 static func _lantern(s: Shape, at: Transform3D, size: float, hex := "f0512c") -> void:
@@ -156,9 +174,15 @@ func _counter(s: Shape, size: Vector3, one: String, two: String) -> void:
 		s.block(_at(0, size.y - 0.07, (k - 2) * size.z / 5.0), Vector3(size.x + 0.10, 0.07, size.z / 5.0 - 0.012), 0.012, _c(["95734f", "8b6a48", "9c7a55"][k % 3], W))
 	s.box(_at(0, 0.20, 0), Vector3(size.x - 0.2, 0.05, size.z - 0.2), _c("7a5c40", W))
 	for z: float in [-1.0, 1.0]:
-		s.sheet(func(u: float, v: float) -> Vector3:
-			return Vector3((u - 0.5) * size.x, size.y - 0.05 - v * (0.44 + 0.03 * sin(u * 31.0)), z * (size.z * 0.5 + 0.02 + 0.035 * sin(u * 40.0) * v)),
-			func(u: float, v: float) -> Color: return _c(two if v > 0.84 else (one if int(u * 11.0) % 2 == 0 else two), C), 44, 5)
+		var drape := func(u: float, v: float) -> Vector3:
+			var fold := 0.024*sin(u*37.0+0.9*v)+0.011*sin(u*67.0-1.7*v)
+			var drop := 0.33+0.059*absf(sin(u*PI*3.0))+0.018*sin(u*18.0)
+			return Vector3(z*(u-0.5)*size.x,size.y-v*drop,z*(size.z*0.5+0.021+fold*v))
+		s.sheet(drape,func(u: float, v: float) -> Color:
+			var dye := _c(two if int(11*u)%2 else one,Shape.CANVAS)
+			return dye.darkened(0.21) if v>0.81 else dye,44,5,false)
+		for j in 22:
+			s.stick(drape.call(j/22.0,1.0),drape.call((j+1)/22.0,1.0),0.007,_c(two,Shape.CANVAS),4)
 
 
 func stall(s: Shape) -> void:
@@ -201,17 +225,39 @@ func crates(s: Shape) -> void:
 			s.ball(at * Vector3((i % 4 - 1.5) * 0.158, 0.35 + 0.035 * ((i * 5) % 3), (i / 4 - 1.5) * 0.150), 0.088, Color(Color(item[4]).darkened(0.07 * ((i * 3) % 4)), G), 7, 5)
 
 
-func jars(s: Shape) -> void:
-	var tints := ["4f6f62", "8a5a3c", "3d5f78"]
+func jars(s: Shape, only := -1, cuts: Array = []) -> void:
 	for i in 3:
-		var at := _at((i - 1) * 0.74, 0, 0.05 * (i % 2))
-		var tall: float = 0.80 * [0.86, 1.0, 0.92][i]
-		s.lathe(at, PackedVector2Array([Vector2(0.20, 0), Vector2(0.31, tall * 0.22), Vector2(0.355, tall * 0.50), Vector2(0.32, tall * 0.76), Vector2(0.22, tall * 0.90), Vector2(0.21, tall * 0.96), Vector2(0.25, tall)]), _c(tints[i], G), 18)
+		if only >= 0 and i != only:
+			continue
+		var at: Transform3D = [_at(-0.72, 0, 0.09), _at(-0.02, 0, -0.06), _at(0.71, 0, 0.04, 0.32)][i]
+		at.basis = at.basis.scaled(Vector3.ONE * [0.79, 1.0, 0.91][i])
+		var glaze := _c(["427a71", "975d40", "385671"][i], G)
+		s.tube(at, 0.18, 0.205, 0.052, _c("967957", S), 24)
+		# 足、鼓腹、收颈、卷唇、内壁。亮釉沿肩线收窄，罐口不是一块黑饼。
+		s.lathe(at, PackedVector2Array([Vector2(0.201, 0.05), Vector2(0.254, 0.095), Vector2(0.31, 0.19),
+			Vector2(0.356, 0.35), Vector2(0.367, 0.46), Vector2(0.351, 0.56), Vector2(0.305, 0.63),
+			Vector2(0.217, 0.685), Vector2(0.204, 0.717), Vector2(0.21, 0.742), Vector2(0.243, 0.755),
+			Vector2(0.245, 0.777), Vector2(0.23, 0.791), Vector2(0.2, 0.79), Vector2(0.184, 0.768),
+			Vector2(0.185, 0.72), Vector2(0.209, 0.655)]), glaze, 28, true)
+		s.lathe(at, PackedVector2Array([Vector2(0.309, 0.63), Vector2(0.285, 0.648)]), _c("d3b682", G), 28)
+		# 单罐的两道分界：陶胎到此为止，封盖到下一道为止，液面不随罐身碎裂。
+		if only >= 0:
+			cuts.append(s._points.size()/3)
+		if i == 2:
+			s.tube(at.translated_local(Vector3.UP * 0.79), 0.254, 0.244, 0.036, _c("aa875f", W), 24)
+			s.dressed(at.translated_local(Vector3.UP * 0.826), Vector3(0.32, 0.044, 0.064), 0.019, _c("775339", W))
+		elif i == 0:
+			s.sheet(func(u: float, v: float) -> Vector3:
+				var a := u * TAU
+				var r := 0.224 + (1.0-v) * (0.045 + 0.021 * sin(9*a))
+				return at * Vector3(r*cos(a), 0.63 + v*0.092 + (1.0-v)*0.038*sin(4*a+0.25), r*sin(a)),
+				func(_u: float, _v: float) -> Color: return _c("c68657", C), 36, 2, only < 0)
+			s.lathe(at, PackedVector2Array([Vector2(0.224, 0.722), Vector2(0.255, 0.772), Vector2(0.23, 0.808), Vector2(0, 0.828)]), _c("d39b65", C), 24, true)
+			s.tube(at.translated_local(Vector3.UP * 0.717), 0.239, 0.238, 0.021, _c("ead3a1", B), 24)
+		if only >= 0:
+			cuts.append(s._points.size()/3)
 		if i == 1:
-			s.lathe(at.translated_local(Vector3.UP * tall * 0.93), PackedVector2Array([Vector2(0.24, 0), Vector2(0, 0.01)]), _c("20302f", G), 16)
-		else:
-			s.lathe(at.translated_local(Vector3.UP * (tall - 0.06)), PackedVector2Array([Vector2(0.275, 0), Vector2(0.265, 0.07), Vector2(0.16, 0.13), Vector2(0, 0.14)]), _c("b5442f" if i == 0 else "d8c7a0", C), 14)
-			s.lathe(at.translated_local(Vector3.UP * (tall - 0.03)), PackedVector2Array([Vector2(0.27, 0), Vector2(0.285, 0.015), Vector2(0.27, 0.03)]), _c("cdb683", C), 14)
+			s.tube(at.translated_local(Vector3.UP * 0.61), 0.24, 0.23, 0.05, _c("20302f", G), 24)
 
 
 # --- 栏外的摊船 ---------------------------------------------------------

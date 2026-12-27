@@ -87,6 +87,14 @@ void fragment() {
 	}
 	vec2 rough = vec2(mist(p * 1.7) - 0.5, mist(p * 1.7 + 0.43) - 0.5);
 	vec2 tilt = mix(rough * mix(0.55, 0.22, damp), push * 1.4, pool);
+	// 只在露出水面的石边做约一厘米的磨圆起伏。水面的法线和反射采样不变。
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
+	float relief = smoothstep(0.008, 0.075, cell.x) * (0.008 + dice * 0.009);
+	vec2 grad = vec2(dFdx(relief), dFdy(relief));
+	float det = dx.x * dy.y - dx.y * dy.x;
+	tilt -= vec2(dy.y * grad.x - dx.y * grad.y, dx.x * grad.y - dy.x * grad.x)
+		* (1.0 - pool) * (1.0 - wood) * 1.4 / (sign(det) * max(abs(det), 0.000001) + 0.00000001);
 	float dip = dot(NORMAL, VIEW);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz * 0.6);
 	ROUGHNESS = mix(mix(0.74, 0.36, damp), 0.05, pool);

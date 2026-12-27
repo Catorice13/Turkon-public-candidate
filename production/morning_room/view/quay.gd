@@ -30,6 +30,7 @@ const FACE := Color("8d948f")
 const MIST_TINT := Color("f2f6f4")
 
 var weather := Weather.new()
+var waterways: Array[Rect2] = []
 
 var _stone := ShaderMaterial.new()
 var _solid := ShaderMaterial.new()
@@ -63,7 +64,7 @@ func jobs(from: World) -> Array[Array]:
 	if not Weather.noise_ready():
 		out.append(Crossing.in_background("云纹", Weather.make_noise, func(image: Image) -> void: Weather.keep_noise(image)))
 	out.append(["天光、雾和水", _surround])
-	out.append(Crossing.in_background("石埠脚印", Weather.footprint.bind(world.plan), func(made: Array) -> void: weather.set_ground(made)))
+	out.append(Crossing.in_background("石埠脚印", Weather.footprint.bind(world.plan, waterways), func(made: Array) -> void: weather.set_ground(made)))
 	for key in EARLY_GOODS:
 		out.append(["器物 %s" % key, func() -> void: Goods.mesh(key)])
 	for i in world.sheet.walls.size():
@@ -321,12 +322,7 @@ func _moor(root: Node3D, i: int) -> void:
 			boat.transform = place
 			next += 1
 			var kind := kinds[next % 3]
-			_good(boat, kind, Transform3D.IDENTITY)
-			if kind == &"boat_buns":
-				_puff(boat, Vector3(-0.75, 1.75, 0.30), 1.5)
-				_puff(boat, Vector3(0.80, 1.85, 0.30), 1.3)
-			elif kind == &"boat_tea":
-				_puff(boat, Vector3(1.30, 1.25, 0.10), 0.9)
+			_dress_boat(boat, kind, i, wall, k)
 			_glow(boat, Vector3(0.0, 1.5, 1.0), 0.9)
 			_boats.append([boat, place, rng.randf() * TAU])
 		var pieces_long := wall.behind.size()
@@ -338,6 +334,15 @@ func _moor(root: Node3D, i: int) -> void:
 			_good(root, &"lamp", Transform3D(turn, World.solid(at)))
 			_glow(root, World.solid(at - wall.outward * 0.46) + Vector3.UP * 2.3, 1.25)
 			lit += 1
+
+
+func _dress_boat(boat: Node3D, kind: StringName, _room: int, _wall: Walls.Wall, _berth: int) -> void:
+	_good(boat, kind, Transform3D.IDENTITY)
+	if kind == &"boat_buns":
+		_puff(boat, Vector3(-0.75, 1.75, 0.30), 1.5)
+		_puff(boat, Vector3(0.80, 1.85, 0.30), 1.3)
+	elif kind == &"boat_tea":
+		_puff(boat, Vector3(1.30, 1.25, 0.10), 0.9)
 
 
 func _afloat(at: Vector2, along: Vector2, size: Vector2) -> bool:
@@ -405,10 +410,11 @@ func _doors(root: Node3D, solid: Shape, room: Plan.Room) -> void:
 			var tint: Color = Marks.COLORS[room.kind]
 			for s: float in [-1.0, 1.0]:
 				var post := Transform3D(turn, at + turn.x * s * (world.plan.door_width * 0.5 + 0.20))
-				solid.block(post, Vector3(0.42, 0.92, 0.46), 0.04, Shape.of("a5aba5", Shape.STONE))
-				solid.block(post.translated_local(Vector3.UP * 0.50), Vector3(0.46, 0.20, 0.50), 0.015, Color(tint, Shape.CLOTH))
-				solid.block(post.translated_local(Vector3.UP * 0.92), Vector3(0.52, 0.08, 0.56), 0.025, Shape.of("b9bdb5", Shape.STONE))
-				solid.block(post.translated_local(Vector3.UP * 1.0), Vector3(0.24, 0.20, 0.24), 0.05, Color(tint.lightened(0.25), Shape.GLOW))
+				solid.dressed(post, Vector3(0.42, 0.92, 0.46), 0.065, Shape.of("a5aba5", Shape.STONE))
+				solid.dressed(post, Vector3(0.50, 0.16, 0.54), 0.072, Shape.of("788780", Shape.STONE))
+				solid.dressed(post.translated_local(Vector3.UP * 0.50), Vector3(0.46, 0.20, 0.50), 0.07, Color(tint, Shape.CLOTH))
+				solid.dressed(post.translated_local(Vector3.UP * 0.92), Vector3(0.52, 0.08, 0.56), 0.065, Shape.of("b9bdb5", Shape.STONE))
+				solid.lathe(post.translated_local(Vector3.UP), PackedVector2Array([Vector2(0.13, 0), Vector2(0.15, 0.08), Vector2(0.12, 0.16), Vector2(0.06, 0.20), Vector2(0, 0.24)]), Color(tint.lightened(0.25), Shape.GLOW), 20, true)
 		if arena == null:
 			continue
 		var sheet := QuadMesh.new()
