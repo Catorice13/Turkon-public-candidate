@@ -51,11 +51,18 @@ func pose(foe, time: float, gait: float) -> void:
 	tip.position.y -= low
 
 
-static func ghosts() -> Node3D:
+static func ghosts(friendly := false) -> Node3D:
 	var root := Node3D.new()
 	for i in 4:
 		var model := Models.read(Models.CHOC + "ChocolatePhantom.glb")
 		Look.phantom(model, Models.production() + Models.CHOC, pow(0.5, i))
+		if friendly:
+			for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+				mesh.material_override.set_shader_parameter("stain", Color("40bda9"))
+				var paint: ShaderMaterial = mesh.material_override.next_pass
+				paint.set_shader_parameter("body", Color("086761"))
+				paint.set_shader_parameter("wrap", Color("77e7c1"))
+				paint.set_shader_parameter("glow", Color("ceffef"))
 		model.position.z = i * 0.26
 		model.rotation.y = PI
 		root.add_child(model)

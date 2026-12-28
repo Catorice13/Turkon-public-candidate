@@ -122,7 +122,7 @@ func pose(foe, time: float, gait: float) -> void:
 		if growth > .92:
 			_bridge(i, sheet.global_transform, lift, -1.)
 	# 受击、碰墙或反弹后不再牵线。与出手前的形变使用同一张网格。
-	if foe.refill_at > 0 and tick - (foe.refill_at - foe.REFILL) < 14:
+	if foe.frozen == 0 and foe.refill_at > 0 and tick - (foe.refill_at - foe.REFILL) < 14:
 		for shot: Shot in foe.battle.shots:
 			if shot.owner == foe and shot.def.look == &"pasta" and not shot.returned:
 				var age := float(shot.def.life_ticks - shot.life)

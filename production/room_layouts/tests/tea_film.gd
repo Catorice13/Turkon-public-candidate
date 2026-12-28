@@ -18,7 +18,7 @@ func _initialize() -> void:
 	scene.set_physics_process(false)
 	while scene.crossing.busy or not scene.curtain.opened():
 		await process_frame
-	var index := scene.find_room(3)
+	var index := scene.find_room(scene.dungeon.bridge.variant) if scene.dungeon.bridge else -1
 	if index < 0:
 		quit(1)
 		return
@@ -26,7 +26,7 @@ func _initialize() -> void:
 	var session := scene.dungeon
 	var arena: Kit.Session.BattleRoom = scene.world.battle_rooms[index]
 	var fit: Tea = scene.world.sheet.fittings[index]
-	var frame := Transform3D(Basis(Vector3.UP,fit.axis),World.solid(fit.center))
+	var frame := Transform3D(Basis(Vector3.UP,fit.axis),World.solid(fit.point(0,0)))
 	var hero := session.battle.fighters[0]
 	var driver := Driver.new()
 	for combat: bool in [false,true]:
@@ -35,6 +35,9 @@ func _initialize() -> void:
 		scene.pilots.assign([driver])
 		if not combat:
 			arena.phase = arena.Phase.CLEARED
+		if fit is Preview.Terrace:
+			await waterfront(scene,driver,fit,frame,combat)
+			continue
 		var start := Vector3(-Tea.LANDING,0,0 if combat else 3.1)
 		hero.relocate(frame*start,0)
 		scene.actors[0].snap()
@@ -78,3 +81,39 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	kit.finish("tea film")
+
+
+func waterfront(scene: Preview,driver: Driver,fit: Preview.Terrace,frame: Transform3D,combat: bool) -> void:
+	var hero := scene.dungeon.battle.fighters[0]
+	var bend := fit.variant==Preview.Terrace.BEND
+	var bank := fit.half_width()+1.25
+	var lane := Preview.Terrace.LANE
+	var far := Preview.Terrace.FAR_LANE
+	var start := Vector3(-bank,0,-lane)
+	var route := [Vector3(0,0,-lane),Vector3(0,0,lane),Vector3(bank,0,lane)] if bend else [
+		Vector3(bank,0,-lane),Vector3(bank,0,far),Vector3(1.78,0,far),Vector3(1.78,0,2.87),
+		Vector3(-bank,0,2.87),start]
+	if combat:
+		start = Vector3.ZERO if bend else Vector3(0,0,-lane)
+	hero.relocate(frame*start,0)
+	scene.actors[0].snap()
+	scene.camera.fighting = false
+	scene.camera.mix = 0
+	scene.camera.snap()
+	var hit := false
+	var duration := 420 if bend or combat else 780
+	for t in range(-20,duration):
+		await physics_frame
+		if t==0:
+			print("TAKE ",int(combat)," ",Engine.get_frames_drawn()," frames=",duration)
+		var where := frame.affine_inverse()*hero.global_position
+		if not route.is_empty() and where.distance_to(route[0])<.23:
+			route.pop_front()
+		driver.command = kit.frame()
+		if combat and t==0:
+			scene.pilots.assign([Pilot.new()])
+		elif not combat and t>=5 and not route.is_empty():
+			driver.command = kit.frame(frame.basis*(route[0]-where)*6)
+		scene.advance()
+		hit = hit or scene.dungeon.battle.events.any(func(e): return e.kind==&"hit")
+	kit.expect(hit if combat else route.is_empty(),"combat contact" if combat else "finished route, remaining="+str(route))

@@ -16,6 +16,8 @@ var key: StringName
 ## 效果属于带得走的好处。
 var gain := false
 var fired := 0
+## 供试玩统计，事前改写不算触发次数。
+var changed := 0
 var blown := 0
 ## 持续状态攒到的零头。
 var meter := 0.0
@@ -47,11 +49,20 @@ static func name_of(id: StringName, only_weapon: int) -> StringName:
 func restart() -> void:
 	_rng.seed = _seed
 	fired = 0
+	changed = 0
 	blown = 0
 	meter = 0.0
 	_count.clear()
 	_ready.clear()
 	_shares.clear()
+
+
+func roll() -> bool:
+	return rule.chance >= 1.0 or _rng.randf() < rule.chance
+
+
+func pick(size: int) -> int:
+	return _rng.randi_range(0, size - 1)
 
 
 ## fact 是否让这条规则触发。只有全部条件都满足时才消耗间隔。
@@ -87,7 +98,7 @@ func accepts(fact: Fact, tick: int, reward: bool) -> bool:
 			return false
 	# 收尾段把这把武器上的酱都强化到最大，带概率的必定触发。
 	var sure := weapon != 0 and fact.deed.peak
-	if r.chance < 1.0 and not sure and _rng.randf() >= r.chance:
+	if not sure and not roll():
 		return false
 	if r.wait_ticks > 0:
 		_ready[lane] = tick + r.wait_ticks

@@ -210,6 +210,7 @@ skill = SubResource("Resource_l5y1h")
 script = ExtResource("5_kq6qk")
 id = &"corn"
 label = "紫糯玉米"
+base_damage = 15.0
 attack_source = "ranged"
 recipe = SubResource("Resource_uf0s4")
 look = &"corn"

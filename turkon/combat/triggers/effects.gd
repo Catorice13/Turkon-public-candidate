@@ -7,12 +7,19 @@ const Rule = preload("trigger_rule.gd")
 const Fact = preload("fact.gd")
 const Tags = preload("tags.gd")
 const Fighter = preload("../fighter.gd")
+const Foe = preload("../foe.gd")
+const ShotDef = preload("../data/shot_def.gd")
+const Holder = preload("holder.gd")
 
 var battle: Node
+var _pearls := {}
 
 
 func _init(world: Node, hub: Hub) -> void:
 	battle = world
+	hub.add_rewrite(&"lose_hp", &"transfer", _transfer)
+	hub.add_rewrite(&"launch", &"pearl", _pearl)
+	hub.add_effect(&"snow", false, _snow)
 	hub.add_effect(&"strike", false, _strike)
 	hub.add_effect(&"blast", false, _blast)
 	hub.add_effect(&"shots", false, _shots)
@@ -21,6 +28,98 @@ func _init(world: Node, hub: Hub) -> void:
 	hub.add_effect(&"oil", false, _oil)
 	hub.add_effect(&"gold", true, _gold)
 	hub.add_effect(&"heal", true, _heal)
+
+
+## 走廊的木桩只在没有真敌人时供试招。
+func _targets() -> Array[Foe]:
+	var enemies: Array[Foe] = []
+	var dummies: Array[Foe] = []
+	for foe: Foe in battle.foes:
+		if foe.vulnerable():
+			(dummies if foe.def.practice else enemies).append(foe)
+	return enemies if not enemies.is_empty() else dummies
+
+
+func _transfer(holder: Holder, loss: float) -> float:
+	if loss <= 0.0:
+		return loss
+	var targets := _targets()
+	if targets.is_empty():
+		return loss
+	var target := targets[holder.pick(targets.size())]
+	var owner: Fighter = battle.fighters[holder.slot]
+	var info := {"action": 0, "strike": -1, "weapon": owner.weapon.id, "source": &"food",
+		"owner": owner, "transferred": true, "by": holder.rule.id}
+	if not battle.deal(target, owner.global_position, loss, 0.0, 0.0, info):
+		return loss
+	battle.note(&"afterimage", {"fighter": owner, "at": owner.global_position, "to": target.global_position})
+	return 0.0
+
+
+## 按原弹定义复用副本，既不改共享资源，也不把倍率传给分裂出的下一颗。
+func _pearl(holder: Holder, original: ShotDef) -> ShotDef:
+	var factor := holder.rule.value
+	var variants: Dictionary = _pearls.get_or_add(original, {})
+	if not variants.has(factor):
+		var copy: ShotDef = original.duplicate()
+		copy.look = &"pearl"
+		copy.radius *= factor
+		copy.damage *= factor
+		copy.blast_damage *= factor
+		variants[factor] = copy
+	return variants[factor]
+
+
+func _snow(rule: Rule, fact: Fact, slot: int) -> void:
+	var target: Foe
+	for foe in _targets():
+		if target == null or foe.hp > target.hp:
+			target = foe
+	if target == null:
+		return
+	var owner: Fighter = battle.fighters[slot]
+	var shot = battle._launch(rule.shot, owner.team, fact.at, fact.at.direction_to(target.global_position), owner)
+	shot.start = fact.at
+	shot.landing = target.global_position
+	shot.locked = target
+	shot.source = &"food"
+	shot.weapon_id = fact.weapon
+	shot.power = fact.base_damage * rule.value
+
+
+func convert(owner: Fighter, at: Vector3) -> bool:
+	var trail := owner.trail
+	var hub: Hub = battle.triggers
+	var holder := hub.provider(owner.slot, "convert")
+	if holder == null:
+		return false
+	if not trail.tried:
+		trail.tried = true
+		trail.volley = hub.intercept(holder, trail.deed, owner.weapon.id, owner.weapon.def.base_damage, at)
+	if trail.volley == null or trail.volley.holder != holder:
+		return false
+	# 先选还没瞄过的最近目标，全瞄过一轮再重来。
+	var targets := _targets()
+	if targets.all(func(foe: Foe) -> bool: return trail.aimed.has(foe)):
+		trail.aimed.clear()
+	var way := owner.dodge_dir
+	var best: Foe
+	for foe in targets:
+		if not trail.aimed.has(foe) and (best == null or at.distance_squared_to(foe.global_position) < at.distance_squared_to(best.global_position)):
+			best = foe
+	if best != null:
+		trail.aimed[best] = true
+		if not at.is_equal_approx(best.global_position):
+			way = at.direction_to(best.global_position)
+	var previous := hub.cause
+	hub.cause = trail.volley
+	var ghost = battle._launch(holder.rule.shot, owner.team, at, way, owner)
+	hub.cause = previous
+	ghost.source = &"food"
+	ghost.weapon_id = trail.volley.fact.weapon
+	ghost.power = trail.volley.fact.base_damage * holder.rule.value
+	battle.note(&"converted", {"at": at, "fighter": owner})
+	return true
 
 
 func _info(fact: Fact, owner: Fighter) -> Dictionary:
@@ -69,8 +168,7 @@ func _shots(rule: Rule, fact: Fact, slot: int) -> void:
 func _spray(rule: Rule, fact: Fact, slot: int) -> void:
 	var owner: Fighter = battle.fighters[slot]
 	var way := _way(fact, owner)
-	for shot in battle.spray(owner.team, _target_of(fact), fact.at, way, rule.shot, rule.count, rule.spread_deg):
-		shot.owner = owner
+	for shot in battle.spray(owner.team, _target_of(fact), fact.at, way, rule.shot, rule.count, rule.spread_deg, owner):
 		shot.weapon_id = fact.weapon
 		shot.source = &"food"
 

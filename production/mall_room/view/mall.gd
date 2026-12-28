@@ -857,6 +857,14 @@ func _hide_secret() -> void:
 		var tall := minf(_beside(room, middle - along * wide * 0.5, middle + along * wide * 0.5), 2.7)
 		var solid := Forge.new()
 		var at := _frame(middle, -door[1])
+		if room == secret.a:
+			solid.box(at, Vector3(wide, tall, 0.16), Coat.stone)
+			var plain := Node3D.new()
+			plain.name = "Plug%d" % room
+			pieces[room].add_child(plain)
+			_put(plain, "Panel", solid, _solid, true)
+			_plugs.append(plain)
+			continue
 		var boards := 4
 		var sides := Forge.far_first(at.basis.z)
 		for side in sides:

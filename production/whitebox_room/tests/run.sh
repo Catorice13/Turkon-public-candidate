@@ -13,6 +13,7 @@ one enemy enemy_test &
 one enemy-views enemy_view_test &
 for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &
+one mall-items mall_item_test &
 one sauces sauce_test &
 for part in gate leash arrive clear; do one "$part" party_test "$part" & done
 wait

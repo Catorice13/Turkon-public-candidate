@@ -10,6 +10,9 @@ var kit: Kit
 
 
 func _initialize() -> void:
+	if not preload("../../pressure_host.gd").allowed(false):
+		quit(2)
+		return
 	kit = Kit.new(self)
 	await physics_frame
 	await physics_frame

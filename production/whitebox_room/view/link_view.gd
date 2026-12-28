@@ -2,69 +2,64 @@ extends MeshInstance3D
 ## 手与武器之间的牵引：木叶是风带，织丝者是丝线。只作画面。
 
 const Performer = preload("res://players/look/performer.gd")
+const LINK = preload("link.gdshader")
+const STEPS := 9
 
 var performer: Performer
 var threads := false
-var _mesh := ImmediateMesh.new()
+static var _wind: ArrayMesh
+static var _silk: ArrayMesh
+var _paint := ShaderMaterial.new()
 var _show := 0.0
 
 
 func setup(owner_performer: Performer, use_threads: bool) -> void:
 	performer = owner_performer
 	threads = use_threads
-	mesh = _mesh
+	if _wind == null:
+		_wind = _bundle(4)
+		_silk = _bundle(6)
+	mesh = _silk if threads else _wind
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.vertex_color_use_as_albedo = true
-	material_override = material
+	_paint.shader = LINK
+	_paint.set_shader_parameter("threads", threads)
+	material_override = _paint
+	hide()
 
 
 func present(delta: float, toward_camera: Vector3) -> void:
 	var fighter := performer.fighter
 	var busy := fighter.state == fighter.State.ATTACK or fighter.state == fighter.State.CHARGE
 	_show = move_toward(_show, 1.0 if busy else (0.45 if threads else 0.18), delta * 6.0)
-	_mesh.clear_surfaces()
-	if not fighter.alive():
+	visible = fighter.alive()
+	if not visible:
 		return
 	var weapon := performer.weapon
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 2:
-		var hand := performer.pose.wrist[i]
-		if threads:
-			var slack := 0.10 * (1.0 - _show)
-			for n in 3:
-				var end := weapon.hub.lerp(weapon.tip, 0.04 + 0.42 * n + 0.08 * i)
-				_strip(hand, end, 0.007, slack + 0.02 * n, Color(1.0, 0.97, 1.0, 0.95 * _show), toward_camera, 0.0)
-		elif busy or i == 1:
-			for n in 2:
-				var end := weapon.hub.lerp(weapon.tip, 0.12 + 0.5 * n)
-				_strip(hand, end, 0.045, -0.05, Color(0.80, 0.96, 0.92, 0.42 * _show), toward_camera, 0.05 * (1.0 + n))
-	_mesh.surface_end()
+	var hands := performer.pose.wrist
+	custom_aabb = AABB(weapon.hub, Vector3.ZERO).expand(weapon.tip).expand(hands[0]).expand(hands[1]).grow(0.2)
+	_paint.set_shader_parameter("wrist_a", hands[0])
+	_paint.set_shader_parameter("wrist_b", hands[1])
+	_paint.set_shader_parameter("hub", weapon.hub)
+	_paint.set_shader_parameter("tip", weapon.tip)
+	_paint.set_shader_parameter("eye", toward_camera)
+	_paint.set_shader_parameter("motion", Vector3(_show, performer.clock, float(busy)))
 
 
-func _strip(from: Vector3, to: Vector3, width: float, sag: float, color: Color, eye: Vector3, swirl: float) -> void:
-	var steps := 9
-	var last_a := Vector3.ZERO
-	var last_b := Vector3.ZERO
-	var last_alpha := 0.0
-	var along := (to - from).normalized()
-	var side := along.cross(eye).normalized()
-	for i in steps + 1:
-		var t := float(i) / steps
-		var arch := sin(t * PI)
-		var at := from.lerp(to, t) + Vector3.DOWN * sag * arch
-		at += side * sin(t * 7.0 - performer.clock * 11.0) * swirl * arch
-		var half := side * width * (0.5 if threads else (0.25 + 0.75 * arch) * 0.5)
-		var alpha := color.a * (1.0 if threads else arch)
-		var a := at - half
-		var b := at + half
-		if i > 0:
-			for v: Array in [[last_a, last_alpha], [last_b, last_alpha], [b, alpha], [last_a, last_alpha], [b, alpha], [a, alpha]]:
-				_mesh.surface_set_color(Color(color, v[1]))
-				_mesh.surface_add_vertex(v[0])
-		last_a = a
-		last_b = b
-		last_alpha = alpha
+## 顶点只存进度、左右边和线号。每个角色用自己的手腕与武器位置展开。
+static func _bundle(count: int) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for strand in count:
+		for i in STEPS + 1:
+			var k := vertices.size()
+			vertices.append(Vector3(float(i) / STEPS, -1, strand))
+			vertices.append(Vector3(float(i) / STEPS, 1, strand))
+			if i < STEPS:
+				indices.append_array([k, k+1, k+3, k, k+3, k+2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var bundle := ArrayMesh.new()
+	bundle.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return bundle

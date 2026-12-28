@@ -3,7 +3,15 @@ extends "../dungeon_floor/floor.gd"
 const Layout = preload("layout.gd")
 const Dock = preload("dock.gd")
 const Tea = preload("tea.gd")
-const TeaView = preload("tea_view.gd")
+const Terrace = preload("terrace.gd")
+const TeaView = preload("strand_view.gd")
+const Village = preload("village.gd")
+const Strand = preload("strand.gd")
+const Dessert = preload("dessert.gd")
+const Hall = preload("concourse.gd")
+const MallView = preload("stage_view.gd")
+const FOCUS := ["A","B","C","T","TB","TC","DA","DB","DC","VA","VB","VC","SA","SB","SC",
+	"LA","LB","LC","HA","HB","HC"]
 const QueueHall = preload("queue.gd")
 const DockTheme = preload("../morning_room/theme/morning.tres")
 const HallTheme = preload("../mall_room/theme/mall.tres")
@@ -37,29 +45,83 @@ class Towpath:
 		return global_position.direction_to(World.solid(waypoint))*want.length()
 
 
+class Waterway:
+	extends "res://combat/foe.gd"
+
+	var _waypoint: Vector2
+	var _next_turn := 0
+
+	# Aim past the next corner of the dry strip, not directly across the intervening water.
+	func _steer(want: Vector3) -> Vector3:
+		var toward := target.global_position-global_position
+		if want.dot(toward)<=0:
+			return super._steer(want)
+		var here := Vector2(global_position.x,global_position.z)
+		if battle.ticks>=_next_turn or here.distance_to(_waypoint)<.3:
+			var goal := Vector2(target.global_position.x,target.global_position.z)
+			var session := battle.get_parent()
+			var grid: AStarGrid2D = session.walks.get(session.world.plan.room_at(here))
+			if grid==null:
+				return super._steer(want)
+			var path := grid.get_id_path(_cell(grid,here),_cell(grid,goal))
+			if path.size()<3:
+				return super._steer(want)
+			_waypoint = Vector2(path[2])*.5
+			_next_turn = battle.ticks+10
+		return World.solid(here.direction_to(_waypoint))*want.length()
+
+	func _cell(grid: AStarGrid2D,at: Vector2) -> Vector2i:
+		var cell := Vector2i((at*2).round())
+		var best := cell
+		var nearest := INF
+		# Contact with a rail or a broken crate can put a body inside the safety margin.
+		for ring in 5:
+			for x in range(-ring,ring+1):
+				for z in range(-ring,ring+1):
+					var c := cell+Vector2i(x,z)
+					if not grid.region.has_point(c) or grid.is_point_solid(c):
+						continue
+					var d := at.distance_squared_to(Vector2(c)*.5)
+					if d<nearest:
+						nearest = d
+						best = c
+			if nearest<INF:
+				break
+		return best
+
+
 class PreviewSession:
-	extends "res://floors/dungeon_session.gd"
+	extends "../dungeon_floor/transfer.gd"
 
 	const ICE = preload("res://combat/content/ice.tres")
 	var bridge: Tea
+	var walks := {}
 
 	func enter(next: World) -> void:
 		super.enter(next)
 		bridge = null
+		walks.clear()
 		for room in world.plan.rooms:
-			if world.sheet.fittings[room.index] is Tea:
-				bridge = world.sheet.fittings[room.index]
-				_guide(world.battle_rooms[room.index])
+			var fit := world.sheet.fittings[room.index]
+			if fit is Tea:
+				bridge = fit
+			if fit is Terrace or fit is Hall or (fit is Strand and fit.variant!=Strand.SKY):
+				var grid: AStarGrid2D = fit._walk_grid(room)
+				grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+				walks[room.index] = grid
+				_guide(world.battle_rooms[room.index],Waterway)
+			elif fit is Tea:
+				_guide(world.battle_rooms[room.index],Towpath)
 		_ice_tracks()
 
-	func _guide(arena: BattleRoom) -> void:
+	func _guide(arena: BattleRoom,behavior: Script) -> void:
 		# Arena waves normally alias the theme's resources. Copy only this room's rows.
 		for i in arena.waves.size():
 			var wave := arena.waves[i].duplicate()
 			for k in wave.size():
 				if wave[k].behavior == null and wave[k].role == "brawler":
 					wave[k] = wave[k].duplicate()
-					wave[k].behavior = Towpath
+					wave[k].behavior = behavior
 			arena.waves[i] = wave
 
 	func restart() -> void:
@@ -74,6 +136,9 @@ class PreviewSession:
 					battle.stain(World.solid(point),Layout.ICE_RADIUS,0x7fffffff,ICE.attacks[0].strikes[0].shot.slide_speed)
 
 	func step(frames: Array) -> void:
+		if outward and outward.turning:
+			battle.events.clear()
+			return
 		super.step(frames)
 		if world != null and not left and wiped_ticks < 0:
 			world.resolve_props(battle)
@@ -94,8 +159,29 @@ func _make_parts() -> void:
 	play_log.title = theme.label+" · 子样房试玩"
 
 
+func _build_place() -> void:
+	super._build_place()
+	# The party may acquire these after entering the floor, without a startup loadout.
+	warm.available_items = MALL_ITEMS
+
+
+func _begin(options: PackedStringArray) -> void:
+	# Temporary preview switches. Keep the default presentation and physics tick rate.
+	for option in options:
+		if option in ["fps=0","fps=60","fps=90","fps=144","fps=240","fps=300"]:
+			Engine.max_fps = int(option.trim_prefix("fps="))
+		if RenderingServer.get_current_rendering_method()!="gl_compatibility":
+			match option:
+				"msaa=off": get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+				"msaa=2": get_viewport().msaa_3d = Viewport.MSAA_2X
+				"msaa=4": get_viewport().msaa_3d = Viewport.MSAA_4X
+	super._begin(options)
+
+
 func _draft(seed_value: int) -> Callable:
-	return Tea.with_bridge.bind(RULES,theme,seed_value)
+	if theme == HallTheme:
+		return Hall.with_halls.bind(RULES,theme,seed_value)
+	return Strand.with_strands.bind(RULES,theme,seed_value)
 
 
 func _make_world() -> World:
@@ -105,7 +191,7 @@ func _make_world() -> World:
 
 
 func _make_scenery() -> Scenery:
-	var made: Scenery = QueueHall.new() if theme == HallTheme else TeaView.new()
+	var made: Scenery = MallView.new() if theme == HallTheme else TeaView.new()
 	made._breaks._foley.actors = actors
 	return made
 
@@ -124,12 +210,10 @@ func _last_jobs() -> Array[Array]:
 func _present_place() -> void:
 	if theme == HallTheme:
 		scenery.ground.clock = dungeon.battle.ticks*DT
+	if theme == HallTheme or (scenery is TeaView and scenery.see != null):
 		var see: RefCounted = scenery.see
 		for fighter in dungeon.battle.fighters:
 			see.follow(fighter,fighter.global_position+Vector3.UP*.9,Vector2(1.15,1.35),DT)
-		for foe in dungeon.battle.foes:
-			if not foe.def.practice and (see.spots.has(foe) or see.spots.size() < see.MOST-4+dungeon.battle.fighters.size()):
-				see.follow(foe,foe.global_position+Vector3.UP*.54,Vector2.ONE*maxf(1.0,foe.radius()*2),DT,.54)
 		see.present(camera,DT)
 	super._present_place()
 
@@ -139,22 +223,45 @@ func _enter() -> void:
 	for room in world.plan.rooms:
 		var f := world.sheet.fittings[room.index]
 		if f is Layout:
-			var title := "茶座 · 一水独桥" if f is Tea else ("卸货码头" if theme == DockTheme else "排队区")+" "+"ABC"[f.variant]
-			print("LAYOUT ",theme.id," ",room.index+1," ",title," ports=",room.links.size(),
-				" props=",f.props.size()," centre=",f.center," front=",f.front," normal=",f.normal)
+			var title: String
+			var count := f.props.size()
+			if f is Hall:
+				title = f.title()
+				if f.variant==Hall.CINEMA:
+					count -= Hall.SLICES-1
+			elif f is Strand:
+				title = "空石埠 · "+Strand.NAMES[f.variant-Strand.SKY]
+				count = f.props.filter(func(p): return p.def.look!=&"channel").size()
+			elif f is Village:
+				title = "早点街 · "+Village.NAMES[f.variant-Village.ALLEY]
+			elif f is Dessert:
+				title = "甜品岛 · "+Dessert.NAMES[f.variant-Dessert.RING]
+				count += (2 if f.variant==Dessert.PAIR else 1)-f.counter.size()
+			elif f is Tea:
+				title = "茶座 · "+Tea.NAMES[f.variant-3]
+			else:
+				title = ("卸货码头" if _theme_of(room) == DockTheme else "排队区")+" "+"ABC"[f.variant]
+			print("LAYOUT ",_theme_of(room).id," ",room.index+1," ",title," ports=",room.links.size(),
+				" props=",count," centre=",f.center," front=",f.front," normal=",f.normal)
 			if live:
 				play_log.line("房间 %d · %s · %d 个接口，%d 组陈设" % [
-					room.index+1,title,room.links.size(),f.props.size()])
+					room.index+1,title,room.links.size(),count])
 	if dungeon.depth != 1 or dungeon.battle.fighters.size() != 1:
 		return
 	for arg in OS.get_cmdline_user_args():
-		if arg in ["focus=A","focus=B","focus=C","focus=T"]:
-			var i := find_room("ABCT".find(arg.right(1)))
+		if arg.begins_with("focus=") and arg.trim_prefix("focus=") in FOCUS:
+			var i := find_room(FOCUS.find(arg.trim_prefix("focus=")))
 			if i >= 0:
 				var fit := world.sheet.fittings[i]
 				var start: Vector2 = fit.point(-Tea.LANDING,0) if fit is Tea else fit.center
+				if fit is Terrace:
+					start = fit.landing(-1)
 				dungeon.battle.fighters[0].relocate(World.solid(start),0)
 			return
+
+
+func _theme_of(_room: Plan.Room) -> FloorTheme:
+	return theme
 
 
 func find_room(which: int) -> int:

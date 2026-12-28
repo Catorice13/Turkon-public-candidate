@@ -31,6 +31,16 @@ func _initialize() -> void:
 	fit = scene.world.sheet.fittings[index]
 	frame = Transform3D(Basis(Vector3.UP,fit.axis),World.solid(fit.center))
 	var arena: Kit.Session.BattleRoom = scene.world.battle_rooms[index]
+	await check_doors(arena)
+	await check_bridge(arena)
+	scene.dungeon.restart()
+	scene.queue_free()
+	await process_frame
+	await process_frame
+	kit.finish("tea bridge")
+
+
+func check_doors(arena: Kit.Session.BattleRoom) -> void:
 	var nav := Pilot.Nav.new(scene.world)
 	for door in arena.doors:
 		var pos := door.at+door.inward*1.6
@@ -51,6 +61,9 @@ func _initialize() -> void:
 		var spawn := arena._foe_spot(battle,.55)
 		valid = valid and dry(spawn) and arena.contains(spawn) and arena.spot_is_clear(spawn,.55)
 	kit.expect(valid,"100 spawns on dry ground")
+
+
+func check_bridge(arena: Kit.Session.BattleRoom) -> void:
 	for side: float in [-1,1]:
 		for end: float in [-1,1]:
 			var at := frame*Vector3(side*Tea.LANDING,0,end*3.6)
@@ -98,11 +111,6 @@ func _initialize() -> void:
 				break
 		var finish := frame.affine_inverse()*foe.global_position
 		kit.expect(stayed_dry and finish.x>Tea.HALF_RIVER,"melee pursuit from %.1f m: %s" % [offset,finish])
-	scene.dungeon.restart()
-	scene.queue_free()
-	await process_frame
-	await process_frame
-	kit.finish("tea bridge")
 
 
 func dry(at: Vector3) -> bool:

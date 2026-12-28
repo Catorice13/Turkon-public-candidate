@@ -9,6 +9,7 @@ var tick := 0
 ## 见 tags.gd。
 var tags := 0
 var weapon := 0
+var base_damage := 0.0
 var target: Node3D
 ## 目标当时的状态，之后目标怎么变都不影响本次判断。
 var target_marks := 0

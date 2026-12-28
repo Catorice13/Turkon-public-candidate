@@ -7,6 +7,9 @@ var look: GDScript
 var ball: Node3D
 var body: Node3D
 var tip: Node3D
+var _lean := -1.0
+var _spin := Vector2(-1,-1)
+var _dizzy := -1.0
 
 
 static func part(file: String) -> Node3D:
@@ -28,6 +31,9 @@ func build() -> Node3D:
 	ball = part("IceCreamBall.glb")
 	body.find_child("BallSeat", true, false).add_child(ball)
 	ball.hide()
+	_lean = -1.0
+	_spin = Vector2(-1,-1)
+	_dizzy = -1.0
 	return body
 
 
@@ -39,7 +45,7 @@ func pose(foe, time: float, gait: float) -> void:
 	var yaw := 0.0
 	var pitch := 0.04 * gait
 	var roll := sin(time * 3.2) * 0.045
-	ball.hide()
+	var show_ball := false
 	if foe.run != null:
 		var run = foe.run
 		var age: float = run.clock
@@ -47,7 +53,7 @@ func pose(foe, time: float, gait: float) -> void:
 		if run.def.gesture == "lob":
 			lean = smoothstep(0, release - 6, age) * (1.0 - smoothstep(release - 5, release + 5, age))
 			pitch = -0.227 * lean + 0.26 * sin(PI * clampf((age - release + 4) / 18.0, 0, 1))
-			ball.visible = age > 9 and age < release
+			show_ball = age > 9 and age < release
 			ball.scale = Vector3.ONE * BALL_SCALE * maxf(0.01, smoothstep(9, release - 9, age))
 		else:
 			var after: float = age - run.def.last_close()
@@ -61,9 +67,17 @@ func pose(foe, time: float, gait: float) -> void:
 			dizzy = smoothstep(12, 37, after) * (1.0 - smoothstep(96, 120, after))
 			roll = (-0.227 + 0.11 * sin(after * 0.16)) * dizzy
 			pitch = -0.07 * dizzy + 0.06 * sin(yaw) * speed
+	ball.visible = show_ball
 	tip.rotation = Vector3(pitch, yaw, roll)
 	# Keep the round pivot on the ground when rocking.
 	tip.position.y = 0.075 * (1.0 - tip.basis.y.y)
-	look.lean(body, lean)
-	look.spin(body, open, speed)
-	look.dizzy(body, dizzy)
+	# Each look helper searches the model tree and writes several meshes.
+	if lean != _lean:
+		look.lean(body, lean)
+		_lean = lean
+	if open != _spin.x or speed != _spin.y:
+		look.spin(body, open, speed)
+		_spin = Vector2(open, speed)
+	if dizzy != _dizzy:
+		look.dizzy(body, dizzy)
+		_dizzy = dizzy

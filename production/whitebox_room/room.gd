@@ -7,6 +7,7 @@ extends Node3D
 ##   seed=N      固定随机种子
 ##   weapon=corn 1P 改用玉米
 ##   items       开局就给 1P 测试道具
+##   mall_items  开局就给 1P 商场四件道具
 ##   sauces=tomato,,cola  开局就给 1P 的武器装酱，依次是头、中、尾
 ##   spar        配合 demo：先打一会儿木桩再进房
 ##   cold        跳过开场预热，用来对比卡顿
@@ -21,6 +22,8 @@ const WEAPONS := [preload("res://combat/content/baguette.tres"), preload("res://
 const Stage = preload("stage.gd")
 const Pilot = preload("pilot.gd")
 const Items = preload("items/all.gd")
+const MALL_ITEMS := [preload("res://combat/content/items/layers.tres"), preload("res://combat/content/items/snow.tres"),
+	preload("res://combat/content/items/chocolate.tres"), preload("res://combat/content/items/pearl.tres")]
 const ActorView = preload("view/actor_view.gd")
 const Models = preload("view/models.gd")
 const Foe = preload("res://combat/foe.gd")
@@ -102,6 +105,9 @@ func _ready() -> void:
 		devices.join(DeviceInput.Source.KEYBOARD_ARROWS if slot == 1 else DeviceInput.Source.PAD, 0 if slot == 1 else 100 + slot)
 	if "items" in options:
 		_toggle_items()
+	if "mall_items" in options:
+		for rule in MALL_ITEMS:
+			session.battle.triggers.hold(0, rule)
 	for option in options:
 		if option.begins_with("sauces="):
 			_season(0, _named(option.trim_prefix("sauces=")))
@@ -351,6 +357,8 @@ func _toggle_block() -> void:
 func _react() -> void:
 	for e in session.battle.events:
 		match e.kind:
+			&"afterimage":
+				actors[e.fighter.slot].afterimage(e.at.direction_to(e.to))
 			&"hit":
 				if e.dealt and e.target is Fighter:
 					actors[e.target.slot].performer.flinch()

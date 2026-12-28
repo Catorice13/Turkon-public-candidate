@@ -172,5 +172,6 @@ skill = SubResource("Resource_1tulm")
 script = ExtResource("4_tc17e")
 id = &"baguette"
 label = "法棍"
+base_damage = 6.0
 recipe = SubResource("Resource_vd5g7")
 look = &"baguette"

@@ -245,6 +245,14 @@ func _hide_secret() -> void:
 		var half := along * world.plan.door_width * 0.5
 		var tall := _beside(room, middle - half, middle + half)
 		var solid := Sculpt.new()
+		if room == secret.a:
+			_slab(solid, middle - half, middle + half, tall, WALL, CAP)
+			var plain := Node3D.new()
+			plain.name = "Plug%d" % room
+			pieces[room].add_child(plain)
+			_put(plain, solid, _solid, true)
+			_plugs.append(plain)
+			continue
 		_slab(solid, middle - half + door[1] * 0.03, middle + half + door[1] * 0.03, tall, WALL.darkened(0.05), CAP.darkened(0.16))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([world.plan.seed_used, room, "crack"])

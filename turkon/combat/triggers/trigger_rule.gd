@@ -9,10 +9,14 @@ const ShotDef = preload("../data/shot_def.gd")
 ## 属于哪件道具，留空就是自成一件。同一件道具的几条规则共用一本连锁账。
 @export var item: StringName
 @export var label := ""
+@export_multiline var description := ""
+## 玩法效果说明，与风味描述分开。
 @export var hint := ""
 
 @export_group("When")
-## 听哪个信号，见 signal_table.gd。留空表示只有被动能力。
+## 事前改写与事后信号互斥。前者既不报告事实也不建连锁。
+@export var before: StringName
+## 听哪个信号，见 signal_table.gd。
 @export var on: StringName
 ## mine 只听自己的事，others 只听队友的事。
 @export_enum("mine", "others") var whose := "mine"
@@ -50,7 +54,7 @@ const ShotDef = preload("../data/shot_def.gd")
 
 @export_group("Passive")
 ## 持有期间一直有效的能力。block：近战可以切碎和拍回子弹。
-@export_enum("none", "block") var grants := "none"
+@export_enum("none", "block", "convert") var grants := "none"
 
 
 func owner_item() -> StringName:

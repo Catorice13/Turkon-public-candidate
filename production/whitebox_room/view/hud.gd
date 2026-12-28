@@ -3,6 +3,7 @@ extends Control
 
 const Fighter = preload("res://combat/fighter.gd")
 const Session = preload("res://rooms/floor_session.gd")
+const Dots = preload("status_dots.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
 const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
@@ -16,6 +17,8 @@ var note := ""
 var speed := ""
 var _note_left := 0.0
 const SLOT_NAMES := ["头", "中", "尾"]
+const SHORT := {&"layers": "受伤前 10% 转移伤害", &"snow": "闪避 10% 冻结 · 250%",
+	&"chocolate": "完闪转弹 · 150% · 6 秒", &"pearl": "逐弹 13% 替换 · 150%"}
 ## [玩家, 规则] → 最近一次触发后还亮多久。
 var _lit := {}
 
@@ -69,8 +72,8 @@ func _draw() -> void:
 			var dot := Vector2(x + 6 + i * 16, y + 38)
 			var sauce := fighter.weapon.step_sauce(i)
 			if sauce != null:
-				draw_circle(dot, 7.0, sauce.color)
-			draw_circle(dot, 4.5, tint if i == fighter.weapon.combo_index else (Color(1, 1, 1, 0.55) if sauce != null else Color(0, 0, 0, 0.2)))
+				Dots.draw(self, dot, 7.0, sauce.color)
+			Dots.draw(self, dot, 4.5, tint if i == fighter.weapon.combo_index else (Color(1, 1, 1, 0.55) if sauce != null else Color(0, 0, 0, 0.2)))
 		_text(Vector2(x + 96, y + 43), "金币 %d" % fighter.gold, 14, Color("a8700f"), 104, false)
 		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
 		_over_head(fighter, tint)
@@ -124,7 +127,7 @@ func _sauces(fighter: Fighter, at: Vector2) -> float:
 			var held := session.battle.triggers.held(fighter.slot, rule.id, weapon.id)
 			fired += held.fired if held != null else 0
 			glow = maxf(glow, _lit.get([fighter.slot, rule.id], 0.0) / 0.3)
-		draw_circle(Vector2(at.x + 4, row - 5), 5.0 + 3.0 * glow, sauce.color.lerp(Color.WHITE, glow * 0.5))
+		Dots.draw(self, Vector2(at.x + 4, row - 5), 5.0 + 3.0 * glow, sauce.color.lerp(Color.WHITE, glow * 0.5))
 		_text(Vector2(at.x + 16, row), "%s　%s" % [SLOT_NAMES[i], sauce.label], 14, ink)
 		if full:
 			_text(Vector2(at.x + 96, row), "伤害 ×%s　%s" % [String.num(weapon.step_power(i)), cell.action_hint], 12, Color(ink, 0.85))
@@ -136,7 +139,7 @@ func _sauces(fighter: Fighter, at: Vector2) -> float:
 			var layers := mini(session.battle.layers(fighter), cell.stack_max)
 			for k in cell.stack_max:
 				var pip := Vector2(at.x + 20 + k * 11, row - 4) if full else Vector2(at.x + 100 + k * 11, row - 5)
-				draw_circle(pip, 4.0, sauce.color if k < layers else Color(0, 0, 0, 0.16))
+				Dots.draw(self, pip, 4.0, sauce.color if k < layers else Color(0, 0, 0, 0.16))
 		row += 18.0
 	return high + 6.0
 
@@ -153,11 +156,12 @@ func _items(fighter: Fighter, at: Vector2) -> void:
 		var rule: Resource = held[i].rule
 		var row := at - Vector2(0, 20.0 * i)
 		var glow: float = _lit.get([fighter.slot, rule.id], 0.0) / 0.3
-		draw_circle(row + Vector2(4, -5), 4.5 + 2.0 * glow, Color(0, 0, 0, 0.2).lerp(Color("1fa396"), glow))
+		Dots.draw(self, row + Vector2(4, -5), 4.5 + 2.0 * glow, Color(0, 0, 0, 0.2).lerp(Color("1fa396"), glow))
 		_text(row + Vector2(16, 0), rule.label, 14, Color("22343a").lerp(Color("0f8378"), glow))
 		if fighter.slot == 0:
-			_text(row + Vector2(52, 0), rule.hint, 12, Color("22343a", 0.8))
-		_text(row + Vector2(300 if fighter.slot == 0 else 160, 0), "×%d" % held[i].fired, 13, Color("0f8378"))
+			_text(row + Vector2(104 if SHORT.has(rule.id) else 52, 0), SHORT.get(rule.id, rule.hint), 12, Color("22343a", 0.8))
+		var times: int = held[i].changed if rule.before != &"" else held[i].fired
+		_text(row + Vector2(300 if fighter.slot == 0 else 160, 0), "×%d" % times, 13, Color("0f8378"))
 
 
 func _over_head(fighter: Fighter, tint: Color) -> void:

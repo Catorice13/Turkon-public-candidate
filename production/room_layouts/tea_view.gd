@@ -1,6 +1,7 @@
 extends "dock.gd"
 ## A stone arch under a level towpath. Only the coping rises over the crown.
 const Tea = preload("tea.gd")
+const Terrace = preload("terrace.gd")
 const R := Tea.HALF_RIVER
 const W := Tea.HALF_PATH
 const JADE := Color("416962",Shape.GLAZE)
@@ -13,7 +14,12 @@ const RUSSET := Color("b34932",Shape.CANVAS)
 
 func jobs(from: World) -> Array[Array]:
 	for f in from.sheet.fittings:
-		if f is Tea:
+		if f is Terrace:
+			for pool: Rect2 in f.pools:
+				var a: Vector2 = f.point(pool.position.x,pool.position.y)
+				var b: Vector2 = f.point(pool.end.x,pool.end.y)
+				waterways.append(Rect2(a,b-a).abs())
+		elif f is Tea:
 			for side: float in [-1,1]:
 				var a: Vector2 = f.point(-R+.24,side*(W+.22))
 				var b: Vector2 = f.point(R-.24,side*(f.half_length+.8))
@@ -25,8 +31,9 @@ func _surround() -> void:
 	super._surround()
 	for f in world.sheet.fittings:
 		if f is Tea:
-			var half := Vector2(R,f.half_length).rotated(-f.axis).abs()
-			var channel := Vector4(f.center.x,f.center.y,half.x,half.y)
+			var half := Vector2(f.half_width(),f.half_length).rotated(-f.axis).abs()
+			var origin: Vector2 = f.point(0,0)
+			var channel := Vector4(origin.x,origin.y,half.x,half.y)
 			for paint: ShaderMaterial in [weather.water_paint,weather.fog_paint]:
 				paint.set_shader_parameter("channel",channel)
 
@@ -38,7 +45,7 @@ func _raise(i: int) -> void:
 	var f: Tea = world.sheet.fittings[i]
 	var room := world.plan.rooms[i]
 	var root := Node3D.new()
-	root.name = "TeaBridge"
+	root.name = ["TeaBridge","TeaWalk","TeaIsles"][f.variant-3]
 	add_child(root)
 	var ground := Shape.new()
 	var bank := Shape.new()
@@ -46,12 +53,24 @@ func _raise(i: int) -> void:
 	var many := {}
 	for side in f.banks:
 		ground.slab(side,0,Color(Marks.STONES[room.kind].lerp(Color.WHITE,.55),1))
-	ground.slab(PackedVector2Array([f.point(-R,-W),f.point(R,-W),f.point(R,W),f.point(-R,W)]),
-		0,Color(1,.99,.94,.75 if f.axis==0 else .65))
+	if f is Terrace:
+		for path: Rect2 in f.decks:
+			var a := path.position
+			var b := path.end
+			var across := is_equal_approx(path.size.x,2*Terrace.TURN) and f.variant==Terrace.BEND
+			var laid := .5 if across==(f.axis!=0) else .25
+			if f.variant==Terrace.ISLES and path.size.x>Terrace.ISLAND:
+				laid = 1
+			ground.slab(PackedVector2Array([f.point(a.x,a.y),f.point(b.x,a.y),f.point(b.x,b.y),f.point(a.x,b.y)]),
+				0,Color(1,.99,.94,laid))
+	else:
+		ground.slab(PackedVector2Array([f.point(-R,-W),f.point(R,-W),f.point(R,W),f.point(-R,W)]),
+			0,Color(1,.99,.94,.75 if f.axis==0 else .65))
 	_put(root,ground,_stone,false,true)
 	# The two cut ends open into the harbour. Keep the graph's door posts and rails.
-	var cut := PackedVector2Array([f.point(-R,-f.half_length-1),f.point(R,-f.half_length-1),
-		f.point(R,f.half_length+1),f.point(-R,f.half_length+1)])
+	var width := f.half_width()
+	var cut := PackedVector2Array([f.point(-width,-f.half_length-1),f.point(width,-f.half_length-1),
+		f.point(width,f.half_length+1),f.point(-width,f.half_length+1)])
 	for w: Walls.Wall in world.sheet.walls[i]:
 		for line in Geometry2D.clip_polyline_with_polygon(PackedVector2Array([w.from,w.to]),cut):
 			var part := Walls._wall(line[0],line[-1],w.outward)
@@ -63,7 +82,18 @@ func _raise(i: int) -> void:
 	_doors(root,solid,room)
 	_put(root,bank,_solid,false,true)
 	_put(root,solid,_solid,true,false)
-	var frame := pos(f.center.x,0,f.center.y,f.axis)
+	var origin := f.point(0,0)
+	_build_span(root,f,pos(origin.x,0,origin.y,f.axis))
+	for prop in f.props:
+		if prop.def.look == &"tea":
+			_table(root,pos(prop.at.x,0,prop.at.y,prop.turn),f.local(prop.at).x > 0)
+		elif prop.def.look != &"channel":
+			_prop(root,prop)
+	var bounds := AABB(World.solid(Vector2(room.bounds.position)),World.solid(Vector2(room.bounds.size)))
+	add_piece(root,bounds.grow(3))
+
+
+func _build_span(root: Node3D,f: Tea,frame: Transform3D) -> void:
 	var masonry := Shape.new()
 	var rail := Shape.new()
 	var pads := Shape.new()
@@ -88,13 +118,6 @@ func _raise(i: int) -> void:
 	var lines := Shape.new()
 	_rope(lines,Vector3(R-.14,.17,-5.42),Vector3(1.71,.02,-4.12),.13)
 	_put(root,lines,_solid,true,false).transform = frame
-	for prop in f.props:
-		if prop.def.look == &"tea":
-			_table(root,pos(prop.at.x,0,prop.at.y,prop.turn),f.local(prop.at).x > 0)
-		elif prop.def.look != &"channel":
-			_prop(root,prop)
-	var bounds := AABB(World.solid(Vector2(room.bounds.position)),World.solid(Vector2(room.bounds.size)))
-	add_piece(root,bounds.grow(3))
 
 
 func _towpath(bank: Shape,rail: Shape,side: float,end: float,length: float) -> void:
@@ -178,8 +201,12 @@ func _lamp(s: Shape,at: Transform3D) -> void:
 
 func _lotus(s: Shape,side: float,end: float) -> void:
 	# Waxy split leaves clustered only at the sheltered foot of the arch.
+	_leaves(s,pos(0,0,0),side,end)
+
+
+func _leaves(s: Shape,origin: Transform3D,side: float,end: float) -> void:
 	for i in 11:
-		var at := pos(side*(R-.65-.65*sin(i*1.9)*sin(i*1.9)),.03-Weather.DROP+.004*i,
+		var at := origin*pos(side*(R-.65-.65*sin(i*1.9)*sin(i*1.9)),.03-Weather.DROP+.004*i,
 			end*(W+.66+i*.287),i*2.37)
 		var r := .214+.13*sin(i*1.4)
 		var leaf := Shape.of(["54806a","739454","386f64"][i%3],Shape.CLOTH)

@@ -21,6 +21,10 @@ var edge := Edge.new()
 var _clock := 0.0
 var _hop := 0.0
 var _flash := StandardMaterial3D.new()
+var _frost := StandardMaterial3D.new()
+var _iced := false
+var _overlay: Material
+var _overlay_dirty := true
 var _meshes: Array[MeshInstance3D] = []
 var _warn: MeshInstance3D
 var _paint := ShaderMaterial.new()
@@ -62,6 +66,11 @@ func setup(target: Foe) -> void:
 	_flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# 略高于 1，抵消色调映射的压暗；再高就会触发泛光，看不清轮廓。
 	_flash.albedo_color = Color(1.35, 1.2, 1.0, 0.42)
+	_frost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_frost.roughness = 0.14
+	_frost.emission_enabled = true
+	_frost.emission = Color("3485bd")
+	_frost.emission_energy_multiplier = 0.52
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		_meshes.append(mesh)
 		if key != &"dummy":
@@ -76,15 +85,21 @@ func setup(target: Foe) -> void:
 
 
 ## 预热用：受击闪白和预警圈同时亮出来。
-func show_off() -> void:
+func show_off(with_frost := false) -> void:
+	_overlay_dirty = true # Warm-up can deliberately mix two overlays.
 	edge.set_edge(Edge.WARNING)
 	_warn.visible = true
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
 	for mesh in _meshes:
 		mesh.material_overlay = _flash
+	if with_frost and _meshes.size() > 1:
+		_meshes[0].material_overlay = _frost
 
 
 func present(delta: float) -> void:
+	if foe.frozen > 0:
+		delta = 0.0
+		_frost.albedo_color = Color(0.28, 0.8, 1.0, 0.56 * smoothstep(0, 14, foe.frozen))
 	_clock += delta
 	global_position = foe.global_position
 	var moving := foe.last_motion.length() > 0.004
@@ -141,8 +156,9 @@ func present(delta: float) -> void:
 	body.transform = Transform3D(
 		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, tilt) * Basis(Vector3.BACK, side) * Basis.from_scale(Vector3(wide, tall, wide)),
 		Vector3.UP * up)
-	if _actor != null:
+	if _actor != null and (not _iced or foe.frozen == 0):
 		_actor.pose(foe, _clock, sin(_stride) if moving else 0.0)
+	_iced = foe.frozen > 0
 	edge.present(foe)
 	if _beam != null:
 		for beam in foe.battle.beams:
@@ -150,9 +166,13 @@ func present(delta: float) -> void:
 				var height := Vector3.UP * 1.35
 				_beam.aim(beam.from + height, beam.to + height, beam.strike.beam.radius, beam.strike.beam.look)
 		_beam.present(delta)
-	var lit := foe.flash > 0
-	for mesh in _meshes:
-		mesh.material_overlay = _flash if lit else null
+	# The frost material fades in place; only a state change needs rebinding.
+	var overlay := _flash if foe.flash > 0 else (_frost if _iced else null)
+	if _overlay_dirty or overlay != _overlay:
+		_overlay = overlay
+		_overlay_dirty = false
+		for mesh in _meshes:
+			mesh.material_overlay = overlay
 
 
 func _show_warning(t: float, on: bool) -> void:

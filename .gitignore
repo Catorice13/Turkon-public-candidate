@@ -18,3 +18,26 @@ Godot_v4.7.2-stable_win64_console.exe
 /production/enemy_parse.log
 # Regenerable first-pass audio from foley.mjs, not the active production/audio/exports bank.
 /production/room_props/sounds/
+
+# Local review reels, capture sheets and listening comparisons, not game assets.
+/production/**/*.mp4
+/production/**/*.mov
+/production/**/*.webm
+/production/**/review/*.gif
+/production/**/review/**/*.gif
+/production/events/*/review/*.png
+/production/events/*/review/*.wav
+/production/events/*/tests/*.png
+/production/events/*/tests/*-ab.wav
+/production/rewards/*/tests/review/
+
+# A-Zhe: keep editable masters and look development on the art workstation.
+# The two shore GLBs and dialogue atlases are needed by the playable floor.
+/production/characters/azhe/review/
+/production/characters/azhe/concept/
+/production/characters/azhe/ref/
+/production/characters/azhe/*.blend
+/production/characters/azhe/paint/*.ora
+/production/characters/azhe/paint/*.png
+!/production/characters/azhe/paint/dialogueL.png
+!/production/characters/azhe/paint/dialogueR.png

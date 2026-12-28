@@ -1,0 +1,60 @@
+{
+  "status": "isolated preview only",
+  "axes": "Blender -Y to Godot +Z, metres, feet origin",
+  "eyes": "../../paint/dialogue{L,R}.png, sRGB, ../../paint/dialogue.json",
+  "inferred": "costume backs, sleeve depth, hat rests, gloved hands",
+  "outfits": [
+    {
+      "file": "CH_AZhe_market.glb",
+      "triangles": 121192,
+      "source_bounds_m": [
+        [
+          -0.3564178943634033,
+          -0.2913418710231781,
+          0.0
+        ],
+        [
+          0.3558964133262634,
+          0.32209962606430054,
+          1.2760000228881836
+        ]
+      ],
+      "head_blender_m": [
+        0.014000000432133675,
+        0.0,
+        0.8960000276565552
+      ],
+      "head_rest_xyz": [
+        -0.0872664526104927,
+        -0.1745329201221466,
+        0.01745329052209854
+      ]
+    },
+    {
+      "file": "CH_AZhe_mall.glb",
+      "triangles": 187152,
+      "source_bounds_m": [
+        [
+          -0.34085699915885925,
+          -0.2507639229297638,
+          3.523033228702843e-05
+        ],
+        [
+          0.21873661875724792,
+          0.13406091928482056,
+          1.2605229616165161
+        ]
+      ],
+      "head_blender_m": [
+        0.014000000432133675,
+        0.0,
+        0.8960000276565552
+      ],
+      "head_rest_xyz": [
+        -0.06981316953897476,
+        -0.23038344085216522,
+        0.15707965195178986
+      ]
+    }
+  ]
+}

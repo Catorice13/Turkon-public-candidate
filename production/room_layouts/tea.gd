@@ -3,14 +3,35 @@ extends "layout.gd"
 const HALF_RIVER := 2.8
 const HALF_PATH := 1.85
 const LANDING := HALF_RIVER + 1.25
+const NAMES := ["一水独桥","临水曲廊","双岛回环"]
 var half_length: float
 var banks: Array[PackedVector2Array] = []
 
 
-static func with_bridge(rules: Sheet.Rules, theme: Sheet.FloorTheme, seed_value: int) -> Sheet:
+static func with_bridge(rules: Sheet.Rules, theme: Sheet.FloorTheme, seed_value: int, terrace := Callable()) -> Sheet:
 	var sheet := draft(rules,theme,seed_value)
-	if theme.id != &"morning":
-		return sheet
+	for room in candidates(sheet):
+		# Prefer the narrow cut at busy junctions; the wider spans need broad banks.
+		var fit
+		if terrace.is_valid() and room.links.size() == 2:
+			fit = terrace.call(sheet.plan,room,seed_value)
+		if not fit:
+			fit = new()
+			fit.variant = 3
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([seed_value,room.index,"tea"])
+			if not fit._span(sheet.plan,room,rng):
+				continue
+		fit.encounter = sheet.fittings[room.index].encounter
+		sheet.fittings[room.index] = fit
+		break
+	return sheet
+
+
+static func candidates(sheet: Sheet) -> Array[Plan.Room]:
+	var out: Array[Plan.Room] = []
+	if sheet.theme.id != &"morning":
+		return out
 	# Keep the first A/B/C reachable by their original shortcuts.
 	var seen := {}
 	for room in sheet.plan.rooms:
@@ -20,17 +41,9 @@ static func with_bridge(rules: Sheet.Rules, theme: Sheet.FloorTheme, seed_value:
 		if "variant" in old and not seen.has(old.variant):
 			seen[old.variant] = true
 			continue
-		if room.links.size() < 2:
-			continue
-		var fit := new()
-		fit.variant = 3
-		fit.encounter = old.encounter
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash([seed_value,room.index,"tea"])
-		if fit._span(sheet.plan,room,rng):
-			sheet.fittings[room.index] = fit
-			break
-	return sheet
+		if room.links.size() >= 2:
+			out.append(room)
+	return out
 
 
 func point(x: float,z: float) -> Vector2:
@@ -77,27 +90,28 @@ func _span(plan: Plan, room: Plan.Room, rng: RandomNumberGenerator) -> bool:
 
 
 func _open_mouths(room: Plan.Room,doors: PackedVector2Array) -> bool:
+	var width := half_width()
 	var sides := {}
 	for door in doors:
 		var x := local(door).x
-		if absf(x) < HALF_RIVER+Sheet.DOOR_CLEAR:
+		if absf(x) < width+Sheet.DOOR_CLEAR:
 			return false
 		sides[signf(x)] = true
 	if sides.size() != 2:
 		return false
 	# Reject notches and chamfers intersecting the strip, including short bank ends.
 	for v in room.outline:
-		if absf(local(v).x) < HALF_RIVER+.65:
+		if absf(local(v).x) < width+.65:
 			return false
 	var cut := PackedVector2Array()
 	for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
-		cut.append(point(corner.x*HALF_RIVER,corner.y*(half_length+1)))
+		cut.append(point(corner.x*width,corner.y*(half_length+1)))
 	banks = Geometry2D.clip_polygons(room.outline,cut)
 	if banks.size() != 2:
 		return false
 	for end: float in [-1,1]:
 		for side: float in [-1,1]:
-			if not Geometry2D.is_point_in_polygon(point(side*(HALF_RIVER+.55),end*(half_length-.1)),room.outline):
+			if not Geometry2D.is_point_in_polygon(point(side*(width+.55),end*(half_length-.1)),room.outline):
 				return false
 	return true
 
@@ -105,28 +119,8 @@ func _open_mouths(room: Plan.Room,doors: PackedVector2Array) -> bool:
 func legal(room: Plan.Room, doors: PackedVector2Array, prop: Sheet.Prop) -> bool:
 	var hull := Footprint.new(prop)
 	var x := minf(absf(local(hull.a).x),absf(local(hull.b).x))
-	return x-hull.radius >= HALF_RIVER+Sheet.AISLE and super.legal(room,doors,prop)
+	return x-hull.radius >= half_width()+Sheet.AISLE and super.legal(room,doors,prop)
 
 
-func _routes_open(plan: Plan,room: Plan.Room) -> bool:
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(room.bounds.position*2,room.bounds.size*2)
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	grid.update()
-	for x in range(grid.region.position.x,grid.region.end.x):
-		for y in range(grid.region.position.y,grid.region.end.y):
-			var at := Vector2(x,y)*.5
-			if Sheet.room_to_wall(room,at) < .72:
-				grid.set_point_solid(Vector2i(x,y))
-				continue
-			for p in props:
-				var gap := (at-p.at).rotated(p.turn).abs()-Vector2(p.def.size.x,p.def.size.z)*.5
-				if gap.max(Vector2.ZERO).length() < .72:
-					grid.set_point_solid(Vector2i(x,y))
-					break
-	for k in room.links:
-		var door := plan.links[k].door(room.index)
-		var inside := Vector2i((door[0]+door[1]*1.5)*2)
-		if grid.get_id_path(Vector2i(center*2),inside).is_empty():
-			return false
-	return true
+func half_width() -> float:
+	return HALF_RIVER

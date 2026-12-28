@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="2"]
+
+[sub_resource type="Resource" id="Dash"]
+script = ExtResource("2")
+id = &"ally_phantom"
+look = &"ally_phantom"
+speed = 12.0
+radius = 0.38
+life_ticks = 80
+damage = 1.0
+poise = 0.0
+knockback = 0.0
+pierce = 2
+
+[resource]
+script = ExtResource("1")
+id = &"chocolate"
+label = "力克巧克力"
+description = "力克巧克力！你将获得两份巧克力。"
+hint = "完美闪避穿过的每颗敌弹都化为友方巧克力幻影，直冲敌人，最多命中 3 个，各造成主武器基础伤害的 150%。冷却 6 秒。"
+grants = "convert"
+per_weapon = false
+wait_ticks = 360
+value = 1.5
+shot = SubResource("Dash")

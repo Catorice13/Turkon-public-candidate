@@ -135,6 +135,8 @@ func clear_foes() -> void:
 ## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
 func reset() -> void:
 	clear_foes()
+	for fighter in fighters:
+		fighter.trail.clear()
 	triggers.restart()
 	_reporter.restart()
 
@@ -265,7 +267,7 @@ func _others(body: Node3D) -> Array[Vector3]:
 
 ## 所有角色位移的唯一出口：先受出屏限制，再受墙体限制。
 func travel(body: CharacterBody3D, motion: Vector3) -> void:
-	if body is Foe and body.anchored():
+	if body is Foe and (body.frozen > 0 or body.anchored()):
 		return
 	var from := body.global_position
 	var bound := shared_view and body is Fighter
@@ -357,7 +359,7 @@ func strike(run: AttackRun, index: int) -> int:
 				var way := target.global_position - origin
 				way.y = 0.0
 				way = way.normalized() if way.length() > 0.05 else facing
-				for shot in spray(owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg):
+				for shot in spray(owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg, owner):
 					_sign(shot, run)
 	if s.shot != null:
 		_fling(run, s, t0, t1)
@@ -398,7 +400,8 @@ func deal(target: Node3D, from: Vector3, amount: float, knockback: float, poise:
 	info["amount"] = amount
 	info["at"] = target.global_position
 	# 由哪条触发规则造成，空表示武器或敌人直接打的。
-	info["by"] = triggers.cause.holder.rule.id if triggers.cause != null else &""
+	if not info.has("by"):
+		info["by"] = triggers.cause.holder.rule.id if triggers.cause != null else &""
 	info["dealt"] = target.hurt(amount, away, knockback, poise, info)
 	note(&"hit", info)
 	if not info.dealt and target is Fighter and target.dodging():
@@ -462,9 +465,9 @@ func _counter(run: AttackRun, s: StrikeDef, origin: Vector3, facing: Vector3, t0
 
 # --- 完美闪避 -----------------------------------------------------------
 
-func _dodge_open() -> bool:
+func _dodge_open(projectiles := false) -> bool:
 	for fighter in fighters:
-		if fighter.trail.open:
+		if fighter.trail.open or (projectiles and fighter.trail.active() and triggers.granted(fighter.slot, "convert")):
 			return true
 	return false
 
@@ -527,20 +530,20 @@ func _fling(run: AttackRun, s: StrikeDef, t0: float, t1: float) -> void:
 		var out: Vector3 = run.owner.facing.rotated(Vector3.UP, angle)
 		# 甩出的方向可以比武器扫过的范围收得更拢。
 		var way := out if s.spread_deg <= 0.0 else Vector3(run.owner.facing).rotated(Vector3.UP, deg_to_rad(s.spread_deg) * (t - 0.5) * s.side)
-		var shot := _launch(s.shot, run.owner.team, _muzzle(run.owner.global_position, out, s.reach * 0.75), way)
+		var shot := _launch(s.shot, run.owner.team, _muzzle(run.owner.global_position, out, s.reach * 0.75), way, run.owner)
 		_sign(shot, run)
 		_wrap(run, shot)
 		note(&"fire", {"owner": run.owner, "at": shot.at, "facing": way, "shot": s.shot})
 
 
 ## 从目标背后朝外喷一把，方向与 way 相同。目标已经不在时，就从 at 喷出。
-func spray(team: StringName, target: Node3D, at: Vector3, way: Vector3, def: ShotDef, count: int, spread_deg: float) -> Array[Shot]:
+func spray(team: StringName, target: Node3D, at: Vector3, way: Vector3, def: ShotDef, count: int, spread_deg: float, shooter: Node3D = null) -> Array[Shot]:
 	var fired: Array[Shot] = []
 	var body: float = target.radius() if target != null else 0.4
 	var from := _muzzle(at, way, body + def.radius + 0.05)
 	for i in count:
 		var turn := deg_to_rad(spread_deg) * (float(i) / (count - 1) - 0.5) if count > 1 else 0.0
-		var shot := _launch(def, team, from, way.rotated(Vector3.UP, turn))
+		var shot := _launch(def, team, from, way.rotated(Vector3.UP, turn), shooter)
 		if target != null:
 			shot.struck.append(target)
 		fired.append(shot)
@@ -584,8 +587,7 @@ func fan(owner: Node3D, def: ShotDef, reach: float, count: int, spread_deg: floa
 		elif count > 1:
 			turn = float(i) / (count - 1) - 0.5
 		var way := facing.rotated(Vector3.UP, deg_to_rad(spread_deg) * turn)
-		var shot := _launch(def, owner.team, _muzzle(owner.global_position, way, reach) if ring else muzzle, way)
-		shot.owner = owner
+		var shot := _launch(def, owner.team, _muzzle(owner.global_position, way, reach) if ring else muzzle, way, owner)
 		fired.append(shot)
 	return fired
 
@@ -596,8 +598,11 @@ func _muzzle(start: Vector3, way: Vector3, reach: float) -> Vector3:
 	return out if _wall_hit(start + CHEST, out + CHEST).is_empty() else start
 
 
-func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3) -> Shot:
+func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3, shooter: Node3D = null) -> Shot:
+	if shooter is Fighter and triggers.cause == null:
+		def = triggers.rewrite(&"launch", shooter.slot, shooter.weapon.id, def)
 	var shot := Shot.new(def)
+	shot.owner = shooter
 	shot.team = team
 	shot.at = at
 	shot.flight = direction * def.speed
@@ -614,7 +619,7 @@ func _step_shots() -> void:
 		return
 	var near_foes := _grid(foes)
 	var near_crew := _grid(living())
-	var grazing := _dodge_open()
+	var grazing := _dodge_open(true)
 	for i in count:
 		var shot := shots[i]
 		if shot.over:
@@ -625,10 +630,18 @@ func _step_shots() -> void:
 		triggers.cause = shot.cause
 		if shot.def.arc_height > 0.0:
 			shot.life -= 1
+			if is_instance_valid(shot.locked) and shot.locked.alive():
+				shot.landing = shot.locked.global_position
 			shot.at = shot.start.lerp(shot.landing, 1.0 - float(shot.life) / shot.def.life_ticks)
 			if shot.life == 0:
-				stain(shot.at, shot.def.blast_radius, shot.def.trail_ticks, shot.def.slide_speed)
-				_finish(shot, null)
+				var victim: Node3D
+				if is_instance_valid(shot.locked) and shot.locked.vulnerable():
+					victim = shot.locked
+					_land(shot, victim, shot.start)
+					victim.freeze()
+				if shot.def.trail_ticks > 0:
+					stain(shot.at, shot.def.blast_radius, shot.def.trail_ticks, shot.def.slide_speed)
+				_finish(shot, victim)
 			continue
 		var from := shot.at
 		var heading := shot.flight.normalized()
@@ -639,6 +652,8 @@ func _step_shots() -> void:
 		var crew := shot.team == &"crew"
 		if grazing and not crew:
 			_graze_shot(shot, from, to)
+			if shot.over:
+				continue
 		var near: Variant = (near_foes if crew else near_crew).get(Vector2i(floori(from.x / CELL), floori(from.z / CELL)))
 		shot.at = to
 		shot.life -= 1
@@ -668,6 +683,10 @@ func _step_shots() -> void:
 func _plough(shot: Shot, from: Vector3, to: Vector3, near: Array) -> void:
 	var def := shot.def
 	var heading := shot.flight.normalized()
+	if def.pierce > 0 and near.size() > 1:
+		near = near.duplicate()
+		near.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+			return a.global_position.dot(heading) < b.global_position.dot(heading))
 	for target: Node3D in near:
 		if not target.alive() or (target is Fighter and target.dodging()) or not _in_way(shot, from, to, target.global_position, target.radius()):
 			continue
@@ -700,7 +719,7 @@ static func _in_way(shot: Shot, from: Vector3, to: Vector3, at: Vector3, body: f
 func _land(shot: Shot, victim: Node3D, from: Vector3) -> void:
 	deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), _shot_info(shot))
 	if shot.def.back_shot != null:
-		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, shot.def.back_spread_deg):
+		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, shot.def.back_spread_deg, shot.owner):
 			_inherit(child, shot)
 	if shot.coat != null:
 		_pop_coat(shot, victim.global_position)
@@ -742,17 +761,21 @@ func _grid(bodies: Array) -> Dictionary:
 	return cells
 
 
-## 弹丸从闪避者身上或刚离开的轨迹上穿过，不会消失。
+## 普通完闪只报一次；有转换能力的轨迹可继续拦下后续飞行物。
 func _graze_shot(shot: Shot, from: Vector3, to: Vector3) -> void:
 	for fighter in fighters:
-		if not fighter.trail.open:
+		var convertible := shot.def.charge_ticks == 0 and fighter.trail.active() and fighter.alive() and triggers.granted(fighter.slot, "convert")
+		if not fighter.trail.open and not convertible:
 			continue
-		var spots := fighter.trail.left_behind(fighter.global_position, fighter.radius())
+		var spots := fighter.trail.projectile_path(fighter.global_position, fighter.radius()) if convertible else fighter.trail.left_behind(fighter.global_position, fighter.radius())
 		if fighter.dodging():
 			spots.append(fighter.global_position)
 		for at in spots:
 			if _in_way(shot, from, to, at, fighter.radius()):
 				_perfect(fighter)
+				if convertible and _effects.convert(fighter, Geometry3D.get_closest_point_to_segment(at, from, to)):
+					shot.over = true
+					return
 				break
 
 
@@ -789,5 +812,5 @@ func _finish(shot: Shot, victim: Node3D) -> void:
 	if shot.def.burst_shot != null:
 		var turn := shot.flight.normalized()
 		for i in shot.def.burst_count:
-			var child := _launch(shot.def.burst_shot, shot.team, shot.at, turn.rotated(Vector3.UP, TAU * (i + 0.5) / shot.def.burst_count))
+			var child := _launch(shot.def.burst_shot, shot.team, shot.at, turn.rotated(Vector3.UP, TAU * (i + 0.5) / shot.def.burst_count), shot.owner)
 			_inherit(child, shot)

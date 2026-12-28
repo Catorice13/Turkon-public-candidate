@@ -4,6 +4,8 @@
 
 ## 开始任何任务前
 
+**性能测试只在设计者的 RTX 5080 Laptop 宿主机执行。** Claude 所在虚拟机不得启动图形或无画面压测、性能回归、批量走测及并行全套测试。只做静态审查、单脚本解析或必要的轻量单测，性能验证交宿主机。见[给 Claude 的交接](handoff/2026-12-27-给Claude-首次整合事项.md)。
+
 1. 阅读本文件。
 2. 阅读 `07_AGENT_WORKFLOW.md`。
 3. 涉及背景、角色、机器人、大厅、画卷、选人、交接、结算与图鉴时，先读 [09_WORLD_AND_IDENTITY.md](09_WORLD_AND_IDENTITY.md)。阅读与任务相关的正式文档；涉及核心玩法时同时检查 `ASTRA_REVIEW_CONSTRAINTS.md`。

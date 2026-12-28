@@ -26,12 +26,19 @@ func _initialize() -> void:
 		fighter.hp = 100000
 	var pilots := kit.pilots(fighters.size(),Kit.FloorPilot.Style.TOUR)
 	var off := 0
+	var wet := 0
+	var terrace: Preview.Terrace = session.bridge as Preview.Terrace
+	var shores := world.sheet.fittings.filter(func(f): return f is Preview.Strand and not f.pools.is_empty())
 	var parts := 0
 	for group in world.parts.values():
 		parts += group.size()
 	kit.expect(parts > 0 and parts == scene.scenery._breaks._pieces.size(),"one model per breakable collider")
-	for i in 3:
-		kit.expect(scene.find_room(i) >= 0,"seed includes "+"ABC"[i])
+	if "halls" in OS.get_cmdline_user_args():
+		for v in range(Preview.Hall.WINDOW,Preview.Hall.CINEMA+1):
+			kit.expect(scene.find_room(v)>=0,"seed includes "+Preview.Hall.NAMES[v-Preview.Hall.WINDOW])
+	else:
+		for i in 3:
+			kit.expect(scene.find_room(i) >= 0,"seed includes "+"ABC"[i])
 	for t in 60*600:
 		await physics_frame
 		session.step(fighters.map(func(f): return pilots[f.slot].drive(session,f,t)))
@@ -40,10 +47,35 @@ func _initialize() -> void:
 				" fighting=",session.fighting()," team=",fighters.map(func(f): return f.global_position),
 				" foes=",session.battle.foes.map(func(f): return [f.global_position,f.hp]))
 		if not kit.grounded(session):
+			if off<3:
+				print("OFF t=",t," team=",fighters.map(func(f): return f.global_position)," seen=",session.seen_rooms.keys())
+				for f in fighters:
+					var at := Vector2(f.global_position.x,f.global_position.z)
+					if world.plan.room_at(at)<0 and world.plan.link_at(at)<0:
+						for room in world.plan.rooms:
+							if Rect2(room.bounds).grow(.2).has_point(at):
+								print("slot=",f.slot," at=",at," outline=",room.outline," nearby=",
+									world.plan.room_at(at+Vector2(.0001,0)),"/",world.plan.room_at(at-Vector2(.0001,0)))
 			off += 1
+		if terrace:
+			for f in fighters:
+				var at := terrace.local(Vector2(f.global_position.x,f.global_position.z))
+				if terrace.pools.any(func(r): return r.has_point(at)):
+					wet += 1
+		for shore: Preview.Strand in shores:
+			for fighter in fighters:
+				var at := Vector2(fighter.global_position.x,fighter.global_position.z)
+				if at.distance_squared_to(shore.center)>144:
+					continue
+				for p in shore.props:
+					if p.def.look==&"channel" and Rect2(-.5*Vector2(p.def.size.x,p.def.size.z),Vector2(p.def.size.x,p.def.size.z)).has_point((at-p.at).rotated(p.turn)):
+						wet += 1
+						break
 		if session.left:
 			break
-	kit.expect(off == 0,"players on ground")
+	kit.expect(off == 0,"players on ground (%d frames outside)" % off)
+	if terrace or not shores.is_empty():
+		kit.expect(wet == 0,"never entered the water")
 	kit.expect(session.seen_rooms.size() == world.plan.rooms.size(),"tour %d/%d" % [session.seen_rooms.size(),world.plan.rooms.size()])
 	kit.expect(session.left,"cleared and exited")
 	scene.queue_free()

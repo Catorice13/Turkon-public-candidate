@@ -22,7 +22,6 @@ const MALL_HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 �
 ## 露出来的椭圆：平常只露出人和武器，乘扶梯时连同两侧一大片。半宽、半高，米。
 const PEEK := Vector2(1.15, 1.35)
 const PEEK_RIDING := Vector2(3.2, 2.4)
-const PEEK_FOE := Vector2(1.0, 1.0)
 const CHEST := Vector3(0, 0.9, 0)
 
 var ground: Ground
@@ -161,7 +160,7 @@ func _present_place() -> void:
 	scenery.cull(camera, camera.height)
 
 
-## 谁被挡住就让谁露出来：玩家优先，剩下的名额给敌人。
+## 只给玩家让出视野，敌人可以借掩体藏身。
 func _look_through() -> void:
 	var see: RefCounted = scenery.see
 	for fighter in dungeon.battle.fighters:
@@ -173,9 +172,4 @@ func _look_through() -> void:
 			# 扶梯两侧都有墙，只让朝镜头的一侧变淡。
 			var side := Vector3(riser.right.x, 0, riser.right.y)
 			see.follow(fighter, at, PEEK_RIDING, DT, CHEST.y, side * -signf(side.dot(PartyFrame.ahead())))
-	if dungeon.fighting():
-		for foe in dungeon.battle.foes:
-			# 中途加入的玩家也要有名额，敌人最多占到只剩四个。
-			if not foe.def.practice and (see.spots.has(foe) or see.spots.size() < see.MOST - 4 + dungeon.battle.fighters.size()):
-				see.follow(foe, ground.lifted(foe.global_position) + CHEST * 0.6, PEEK_FOE * maxf(foe.def.radius * 2.0, 1.0), DT, CHEST.y * 0.6)
 	see.present(camera, DT)

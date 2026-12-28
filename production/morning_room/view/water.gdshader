@@ -19,6 +19,8 @@ uniform float horizon = 0.7;
 uniform float thin = 0.0;
 // Optional interior channel: center and half extents. The harbour is unchanged.
 uniform vec4 channel = vec4(0.0);
+// An escalator can rise through the quay. The entire stairwell stays dry.
+uniform vec4 stairwell = vec4(0.0);
 uniform vec3 deep : source_color = vec3(0.07, 0.19, 0.22);
 uniform vec3 haze : source_color = vec3(0.87, 0.90, 0.89);
 varying vec2 flat_at;
@@ -26,6 +28,7 @@ varying vec2 flat_at;
 void vertex() { flat_at = VERTEX.xz + base; }
 
 void fragment() {
+	if (stairwell.z>0. && all(lessThan(abs(flat_at-stairwell.xy),stairwell.zw))) discard;
 	vec2 q = flat_at + shift;
 	vec2 wave = slope(q, TIME, 0.30);
 	// 微风吹皱的几道，倒影在这里变糊。

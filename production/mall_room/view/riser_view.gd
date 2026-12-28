@@ -127,6 +127,8 @@ func build(solid: Forge, glass: Forge, wall: Forge) -> void:
 	var glow := Coat.strip(Color("6fc4ff"), 2.2)
 	var skirt := near * (half - Riser.RAIL * 0.5)
 	for lane: Vector2 in [Vector2(-skirt, Riser.RAIL), Vector2(0.0, Riser.DIVIDER * 2.0), Vector2(skirt, Riser.RAIL)]:
+		if lane.x == 0.0 and riser.lane().x < 0.0:
+			continue # A continuous one-way tread has no centre divider.
 		var rails := [-0.09 * near, 0.09 * near] if lane.x == 0.0 else [0.0]
 		_heads(solid, lane.x, rails, ends[0])
 		for cut in cuts:
@@ -140,7 +142,13 @@ func build(solid: Forge, glass: Forge, wall: Forge) -> void:
 				glass.face([at(s0, lane.x + shift, y0 + 0.24), at(s1, lane.x + shift, y1 + 0.24), at(s1, lane.x + shift, y1 + RAIL_TALL - 0.05), at(s0, lane.x + shift, y0 + RAIL_TALL - 0.05)], at(0, near, 0) - at(0, 0, 0), Coat.white)
 				_beam(solid, s0, s1, lane.x + shift, 0.085, y0 + RAIL_TALL - 0.06, y1 + RAIL_TALL - 0.06, 0.06, Coat.rubber)
 		_heads(solid, lane.x, rails, ends[1])
-	_side(wall, near, cuts, ends)
+	if riser.lane().x>=0.:
+		_side(wall, near, cuts, ends)
+	else:
+		# The outward flight spans a light well, with no shop wall on the near side.
+		for cut in cuts:
+			_beam(solid,cut[0],cut[1],skirt,Riser.RAIL+.018,cut[2]-.87,cut[3]-.87,.62,Coat.trim)
+			_beam(solid,cut[0],cut[1],skirt,Riser.RAIL+.031,cut[2]-.68,cut[3]-.68,.046,Coat.warm)
 
 
 ## 一侧的墙，顶边跟着坡走，两端各一根方柱收口。朝镜头的一侧一直砌到楼下。
@@ -234,6 +242,8 @@ func hang(root: Node3D, paint: Material, place: Callable) -> void:
 		var s := riser.length * (0.16 + 0.225 * i)
 		var inside := Transform3D(turned(near), at(s, -near * (half + 0.01), floor_at(s) + 0.42))
 		place.call(root, Posters.mesh((i + 1) % 5, true), paint, inside)
+	if riser.lane().x<0.:
+		return
 	for i in 3:
 		var s := riser.length * (0.18 + 0.32 * i)
 		var outside := Transform3D(turned(near), at(s, near * (half + THICK + 0.03), floor_at(s) + 1.05))

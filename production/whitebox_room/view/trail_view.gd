@@ -9,11 +9,14 @@ const AttackRun = preload("res://combat/attack_run.gd")
 const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
 const SauceShots = preload("sauce_shots.gd")
 const BRUSH = preload("brush.gdshader")
+const STROKE = preload("stroke.gdshader")
 const WATER := Color(0.86, 0.98, 0.97)
 const WET := Color(0.86, 0.95, 1.0, 0.72)
 const LIFE := 0.20
 const SAUCE_LIFE := 0.34
 const FILL := 9
+const BATCH := 24 # 60 Hz * 0.34 s fits in one upload.
+const STRIDE := 6
 ## 没被换掉的段染上多少酱色；收尾段带着所有酱，更浓一些。
 const HINT := 0.30
 const PEAK_HINT := 0.62
@@ -48,6 +51,9 @@ class Arrow:
 
 var weapon: WeaponView
 var _mesh := ImmediateMesh.new()
+static var _strip_mesh: ArrayMesh
+var _batches: Array[MultiMeshInstance3D] = []
+var _spans := PackedVector4Array()
 var _samples: Array[Sample] = []
 var _arrow: Arrow
 var _age := 0.0
@@ -66,6 +72,10 @@ func setup(view: WeaponView) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	material_override = ShaderMaterial.new()
 	material_override.shader = BRUSH
+	if _strip_mesh == null:
+		_strip_mesh = _make_strip()
+	_spans.resize(BATCH * STRIDE)
+	_add_batch()
 	_flow.direction = Vector3.UP
 	_flow.spread = 28.0
 	_flow.initial_velocity_min = 1.6
@@ -105,6 +115,15 @@ func show_off() -> void:
 	for corner: Vector3 in [Vector3.ZERO, Vector3.RIGHT * 0.3, Vector3.UP * 0.3]:
 		_point(weapon.tip + corner, Color(WATER, 0.9), Vector2(corner.x, 0.8), Vector2(0.5, 0.0))
 	_mesh.surface_end()
+	var a := Sample.new()
+	a.root = weapon.tip
+	a.tip = a.root + Vector3.RIGHT * 0.3
+	var b := Sample.new()
+	b.root = a.root + Vector3.UP * 0.3
+	b.tip = a.tip + Vector3.UP * 0.3
+	b.along = 0.3
+	_pack(0, a, b, weapon.fighter.global_position)
+	_upload(0, 1, weapon.fighter.global_position, weapon.fighter.global_position.distance_to(a.root) + 1.0)
 
 
 func present(delta: float) -> void:
@@ -118,19 +137,18 @@ func present(delta: float) -> void:
 	if weapon.striking:
 		_record(run, motion)
 	_drops.emitting = weapon.striking
-	_samples = _samples.filter(func(s: Sample) -> bool: return _age - s.born < s.life)
+	for i in range(_samples.size() - 1, -1, -1):
+		if _age - _samples[i].born >= _samples[i].life:
+			_samples.remove_at(i)
 	if _arrow != null and _age - _arrow.born >= SAUCE_LIFE:
 		_arrow = null
-	_mesh.clear_surfaces()
-	var strips := _strips()
-	if strips.is_empty() and _arrow == null:
-		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_present_strips()
+	if _mesh.get_surface_count() > 0:
+		_mesh.clear_surfaces()
 	if _arrow != null:
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 		_draw_arrow()
-	for pair: Array in strips:
-		_draw_strip(pair[0], pair[1])
-	_mesh.surface_end()
+		_mesh.surface_end()
 
 
 ## 新的一次出手：决定这一笔蘸的是什么颜色。
@@ -197,57 +215,87 @@ func _record(run: AttackRun, motion: Vector3) -> void:
 	_samples.append(sample)
 
 
-## 相邻两格组成一片。两段攻击之间不连。
-func _strips() -> Array[Array]:
-	var out: Array[Array] = []
-	for i in range(1, _samples.size()):
-		if _samples[i - 1].stroke == _samples[i].stroke:
-			out.append([_samples[i - 1], _samples[i]])
-	return out
+## 顶点只存弧上进度和行号。前三行是水幕，另两对是向上翻和向下挂的酱。
+static func _make_strip() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for n in FILL + 1:
+		for row in 7:
+			vertices.append(Vector3(float(n) / FILL, row, 0))
+		if n < FILL:
+			for i: int in [0,1,8, 0,8,7, 1,2,9, 1,9,8, 3,4,11, 3,11,10, 5,13,6, 5,12,13]:
+				indices.append(n * 7 + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var strip := ArrayMesh.new()
+	strip.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return strip
 
 
-func _draw_strip(a: Sample, b: Sample) -> void:
-	# 绕身体转过去补出中间的弧，边缘才不会有折角。
+func _add_batch() -> void:
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = _strip_mesh
+	batch.multimesh.instance_count = BATCH
+	for i in BATCH:
+		batch.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+	batch.material_override = ShaderMaterial.new()
+	batch.material_override.shader = STROKE
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.hide()
+	add_child(batch)
+	_batches.append(batch)
+
+
+## 相邻两格组成一片。两段攻击之间不连。高于 60 Hz 的采样也不截掉旧笔画。
+func _present_strips() -> void:
 	var middle := weapon.fighter.global_position
-	for n in FILL:
-		var u := float(n) / FILL
-		var v := float(n + 1) / FILL
-		var fresh_a := _fade(a, b, u)
-		var fresh_b := _fade(a, b, v)
-		var root_a := _around(middle, a.root, b.root, u)
-		var root_b := _around(middle, a.root, b.root, v)
-		var tip_a := _around(middle, a.tip, b.tip, u)
-		var tip_b := _around(middle, a.tip, b.tip, v)
-		var rim_a := root_a.lerp(tip_a, 0.84)
-		var rim_b := root_b.lerp(tip_b, 0.84)
-		var x := lerpf(a.along, b.along, u)
-		var y := lerpf(a.along, b.along, v)
-		var old_a := Vector2(b.paint, 1.0 - fresh_a)
-		var old_b := Vector2(b.paint, 1.0 - fresh_b)
-		var dim_a := pow(fresh_a, 1.4)
-		var dim_b := pow(fresh_b, 1.4)
-		var corners := [[root_a, 0.0, x, 0.0, old_a], [rim_a, dim_a * 0.32, x, 0.84, old_a], [rim_b, dim_b * 0.32, y, 0.84, old_b], [root_b, 0.0, y, 0.0, old_b], [tip_a, dim_a, x, 1.0, old_a], [tip_b, dim_b, y, 1.0, old_b]]
-		for k: int in [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]:
-			var c: Array = corners[k]
-			_point(c[0], Color(b.tint, 0.9 * c[1]), Vector2(c[2], c[3]), c[4])
-		if b.crest <= 0.0:
+	var used := 0
+	var count := 0
+	var radius_sq := 0.0
+	for i in _samples.size():
+		var b := _samples[i]
+		radius_sq = maxf(radius_sq, maxf(middle.distance_squared_to(b.root), middle.distance_squared_to(b.tip)))
+		if i == 0 or _samples[i - 1].stroke != b.stroke:
 			continue
-		# 镜头是斜着看下来的，平铺的一笔会显得很薄。沿锋口立起一圈往外翻的酱，下面再挂一截。
-		var out_a := (tip_a - middle).slide(Vector3.UP).normalized()
-		var out_b := (tip_b - middle).slide(Vector3.UP).normalized()
-		var top_a := tip_a + out_a * 0.55 * b.crest + Vector3.UP * b.crest * _splash(x)
-		var top_b := tip_b + out_b * 0.55 * b.crest + Vector3.UP * b.crest * _splash(y)
-		var low_a := tip_a - out_a * 0.10 + Vector3.DOWN * 0.42 * b.crest * _splash(x + 1.7)
-		var low_b := tip_b - out_b * 0.10 + Vector3.DOWN * 0.42 * b.crest * _splash(y + 1.7)
-		var shade := Color(b.tint.darkened(0.30), 1.0)
-		for corner: Array in [[tip_a, x, 1.0, old_a, b.tint], [top_a, x, 0.12, old_a, b.tint], [top_b, y, 0.12, old_b, b.tint], [tip_a, x, 1.0, old_a, b.tint], [top_b, y, 0.12, old_b, b.tint], [tip_b, y, 1.0, old_b, b.tint],
-				[tip_a, x, 1.0, old_a, shade], [low_b, y, 0.10, old_b, shade], [low_a, x, 0.10, old_a, shade], [tip_a, x, 1.0, old_a, shade], [tip_b, y, 1.0, old_b, shade], [low_b, y, 0.10, old_b, shade]]:
-			_point(corner[0], corner[4], Vector2(corner[1], corner[2]), corner[3])
+		_pack(count, _samples[i - 1], b, middle)
+		count += 1
+		if count == BATCH:
+			_upload(used, count, middle, sqrt(radius_sq) + 1.0)
+			used += 1
+			count = 0
+	if count > 0:
+		_upload(used, count, middle, sqrt(radius_sq) + 1.0)
+		used += 1
+	for i in range(used, _batches.size()):
+		_batches[i].hide()
 
 
-## 沿着笔画走，溅起的高低起伏。
-static func _splash(x: float) -> float:
-	return 0.56 + 0.26 * sin(x * 2.9) + 0.18 * sin(x * 5.3 + 1.0)
+func _pack(index: int, a: Sample, b: Sample, middle: Vector3) -> void:
+	var i := index * STRIDE
+	var flat := Vector3(1, 0, 1)
+	var root_turn := ((a.root - middle) * flat).signed_angle_to((b.root - middle) * flat, Vector3.UP)
+	var tip_turn := ((a.tip - middle) * flat).signed_angle_to((b.tip - middle) * flat, Vector3.UP)
+	_spans[i] = Vector4(a.root.x, a.root.y, a.root.z, root_turn)
+	_spans[i + 1] = Vector4(b.root.x, b.root.y, b.root.z, a.along)
+	_spans[i + 2] = Vector4(a.tip.x, a.tip.y, a.tip.z, tip_turn)
+	_spans[i + 3] = Vector4(b.tip.x, b.tip.y, b.tip.z, b.along)
+	_spans[i + 4] = Vector4(b.tint.r, b.tint.g, b.tint.b, b.paint)
+	_spans[i + 5] = Vector4((_age - a.born) / b.life, (_age - b.born) / b.life, b.crest, 0)
+
+
+func _upload(index: int, count: int, middle: Vector3, radius: float) -> void:
+	if index == _batches.size():
+		_add_batch()
+	var batch := _batches[index]
+	batch.multimesh.visible_instance_count = count
+	batch.custom_aabb = AABB(middle - Vector3.ONE * radius, Vector3.ONE * (radius * 2.0))
+	batch.material_override.set_shader_parameter("pivot", middle)
+	batch.material_override.set_shader_parameter("spans", _spans)
+	batch.show()
 
 
 ## 锐角箭头：中间一道脊，两面一明一暗，外面一圈深色的边，后面拖一截箭杆。形状和判定用同一组尺寸。
@@ -293,17 +341,3 @@ func _point(at: Vector3, color: Color, uv: Vector2, state: Vector2) -> void:
 	_mesh.surface_set_uv(uv)
 	_mesh.surface_set_uv2(state)
 	_mesh.surface_add_vertex(at)
-
-
-## 1 是刚画下，0 是该消失了。
-func _fade(a: Sample, b: Sample, t: float) -> float:
-	return clampf(1.0 - (_age - lerpf(a.born, b.born, t)) / b.life, 0.0, 1.0)
-
-
-static func _around(middle: Vector3, a: Vector3, b: Vector3, t: float) -> Vector3:
-	var from := (a - middle) * Vector3(1, 0, 1)
-	var to := (b - middle) * Vector3(1, 0, 1)
-	if from.length() < 0.05 or to.length() < 0.05:
-		return a.lerp(b, t)
-	var flat := from.normalized().rotated(Vector3.UP, from.signed_angle_to(to, Vector3.UP) * t) * lerpf(from.length(), to.length(), t)
-	return Vector3(middle.x + flat.x, lerpf(a.y, b.y, t), middle.z + flat.z)
