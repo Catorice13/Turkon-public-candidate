@@ -1,6 +1,6 @@
 # R9 双地块单向门与接待房 | 2026-12-28
 
-Production 联调，设计者验收前不改主场景，不将未验收资源搬入 `turkon/`。**不是独立游戏控制器**。正式整合以 [connected.gd](../room_layouts/connected.gd) 的整层流程为准，不能把 `quayside.gd` 装进关卡当作玩家控制。
+设计者已通过 R9 通行镜头。当前仍为 Production 联调，不将未验收资源搬入 `turkon/`。**不是独立游戏控制器**。[INT-02 正式整合](../../docs/handoff/2026-12-28-整合总交接.md)以 [connected.gd](../room_layouts/connected.gd) 的整层流程为准，不能把 `quayside.gd` 装进关卡当作玩家控制。
 
 ## 入口
 

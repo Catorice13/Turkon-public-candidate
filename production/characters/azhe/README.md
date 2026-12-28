@@ -1,5 +1,7 @@
 # 阿折 | 双卷来客
 
+> Git 协作版保留试演 GLB、`paint/dialogue{L,R}.png`、眼墨表和构建脚本。下文概念、母版、分层源稿、定格和录像留在宿主机，不是试玩依赖。当前演出以 [R9 通行交接](../../fog_ferry/INTEGRATION.md)为准，历史审片状态按当时记录保留。
+
 `NPC_AZhe` · 设计者已选定 **[A](concept/A_harbor.png)**，2026-12-28 认可当前两岸阿折造型，镜头继续避开侧背面。新版 [电梯井与对白](../../fog_ferry/SHAFT.md) 单独待审，造型通过不等于运行时导出通过。见[画中常客](../../../docs/09_WORLD_AND_IDENTITY.md#6-画中常客阿折与阿祈)。阿祈是家人，负责祈愿；不在本轮造型范围内。
 
 **岸边试演** · [雾渡与电梯井试玩](../../fog_ferry/README.md) · [实机特写](../../../../production/reviews/fog_ferry_r4/boat1/film0062.jpg) · [回读和实机检查](../../fog_ferry/QUAYSIDE.md#6-试演结果)。`build/07_shore.py` 从两套对话母版导出临时 GLB；衣料为试色，眼墨另载，非正式运行时导出。
