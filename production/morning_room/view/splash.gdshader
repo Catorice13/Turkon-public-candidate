@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-// 踩水和落地时溅起的一圈。ring 为 1 时是贴着地面的水纹，为 0 时是立起来的水冠。
+// 仅用于入水。翻面后是从上方落下的水帘与地表漫流。
 uniform sampler2D cloud : repeat_enable, filter_linear_mipmap, hint_default_white;
 uniform vec3 tint : source_color = vec3(0.90, 0.97, 1.0);
 uniform float ring = 1.0;

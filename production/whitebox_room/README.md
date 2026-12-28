@@ -152,7 +152,7 @@ sh production/whitebox_room/tests/run.sh
 - `look_input_test`：换角色逐步对比（含带测试道具）、手柄、中途加入、完整测试房的键鼠操作、测试道具与木桩
 - `sauce_test`：调味料的全部规则。以后每加一格，会自动检查它的时间线、说明、闪避和伤害
 - `trigger_test`：触发系统的全部规则。其中几条 `ERROR:` 是故意填错规则引出的，不算失败
-- `trigger_bench`：压测，不在 `run.sh` 里，要单独跑
+- `trigger_bench`：仅限设计者宿主机单独执行，不在 `run.sh` 里。Claude 虚拟机禁止运行，即便使用 `--headless`。
 - `pose_sheet`：两位角色的动作对照图
 - `film`：快进到指定时刻截图或录像
 - `sauce_film`：逐格演示调味料，出图或录像

@@ -19,16 +19,27 @@ const DT := 1.0 / 60.0
 ## 每种弹丸先备好的枚数。
 const SHOTS := 12
 
+## 进层后才有可能拿到的道具。只准备表现，不给玩家发道具。
+var available_items: Array = []
 var _room: Node3D
 var _stock: Array[Array] = []
 
 
 func _init(room: Node3D) -> void:
 	_room = room
+	if "mall_items" in OS.get_cmdline_user_args():
+		available_items = room.MALL_ITEMS
 
 
 ## sources 是会用到的全部数据：武器、道具、各房间的敌人，随便怎么嵌套。
 func gather(sources: Array) -> Array[Array]:
+	if not available_items.is_empty():
+		sources = sources + [available_items]
+		# 真珠只在发射前生成变体，数据表里没有独立的弹丸。
+		if available_items.any(func(rule): return rule.effect == &"pearl") and once(&"pearl_variant"):
+			var pearl := ShotDef.new()
+			pearl.look = &"pearl"
+			sources.append(pearl)
 	# 酱随时可能换上，每个场景都带着它们一起预热。
 	var out := from_data(sources + [Sauces.ALL], {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot], BeamDef: ["光束", _beam]})
 	for look: ActorView.Look in ActorView.Look.values():
@@ -60,11 +71,13 @@ func _foe(shelf: Node3D, at: Vector3, def: FoeDef) -> void:
 	shelf.add_child(view)
 	view.setup(foe)
 	view.position = at
-	view.show_off()
+	view.show_off(available_items.any(func(rule): return rule.effect == &"snow"))
 
 
 func _shot(shelf: Node3D, at: Vector3, def: ShotDef) -> void:
-	var nodes: Array[Node3D] = _room.effects.stock(def, 2 if def.charge_ticks > 0 else SHOTS)
+	# Each friendly phantom contains four model copies. Stock one per player; the pool can grow.
+	var count := 4 if def.look == &"ally_phantom" else (2 if def.charge_ticks > 0 else SHOTS)
+	var nodes: Array[Node3D] = _room.effects.stock(def, count)
 	if def.trail_ticks > 0:
 		var material := ShaderMaterial.new()
 		material.shader = preload("view/slide.gdshader")
@@ -86,6 +99,8 @@ func _actor(shelf: Node3D, at: Vector3, look: ActorView.Look, weapon: Resource, 
 	var view := ActorView.new()
 	shelf.add_child(view)
 	view.setup(fighter, look)
+	if available_items.any(func(rule): return rule.effect == &"transfer"):
+		view.afterimage(Vector3.RIGHT)
 	view.present(DT, _room.camera.global_basis.z)
 	view.show_off()
 	var coat := SauceView.new()

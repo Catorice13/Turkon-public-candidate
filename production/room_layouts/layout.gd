@@ -14,9 +14,21 @@ const SIZES := {
 	&"basin": Vector3(6.4,.95,1.72), &"rollers": Vector3(4.8,.92,1.3),
 	&"winch": Vector3(4.15,.98,1.35), &"garden": Vector3(5.1,1.1,1.28),
 	&"partition": Vector3(4.35,2.48,.9), &"janitor": Vector3(2.48,1.12,.94),
-	&"buffet": Vector3(3.2,1.0,1.1), &"tea": Vector3(3.16,1.04,1.82)
+	&"buffet": Vector3(3.2,1.0,1.1), &"tea": Vector3(3.16,1.04,1.82),
+	&"kettle": Vector3(2.96,1.15,1.32), &"parasol": Vector3(3.16,1.04,1.82),
+	&"cafe": Vector3(2.52,.92,1.3), &"booth": Vector3(2.6,.96,1.3),
+	&"parcel": Vector3(1.88,.92,.73),
+	&"steam_row": Vector3(5.12,1.04,1.44), &"noodles": Vector3(4.58,1.02,1.36),
+	&"soy_mill": Vector3(6.4,1.06,1.54), &"strainer": Vector3(4.46,1.02,1.54),
+	&"handcart": Vector3(2.88,.96,1.32), &"fritter": Vector3(6.3,1.03,1.34),
+	&"rice_wrap": Vector3(5.62,1.02,1.34), &"baskets": Vector3(1.94,.84,.92),
+	&"draw_well": Vector3(2.72,.94,2.24), &"winnow": Vector3(4.36,1.01,1.42),
+	&"tide_stone": Vector3(2.64,.96,1.12),
+	&"arbour": Vector3(5.42,1.03,1.72), &"family": Vector3(4.76,.99,1.68),
+	&"sushi": Vector3(8.64,1.03,2.24), &"nook": Vector3(3.12,1.06,1.85),
+	&"moon_stage": Vector3(8.56,1.02,2.74), &"tea_stage": Vector3(4.55,1.02,2.4)
 }
-const PARTS := {&"jars":3, &"freight":2, &"promotion":2, &"belt":2}
+const PARTS := {&"jars":3, &"freight":2, &"promotion":2, &"belt":2, &"cafe":2, &"parcel":2, &"baskets":2}
 const ARCH_HALF := 1.95
 const ICE_RADIUS := 1.46
 ## Rigid groups preserve their gaps. The smaller props below can seek nearby anchors.
@@ -252,5 +264,34 @@ func legal(room: Plan.Room, doors: PackedVector2Array, prop: Sheet.Prop) -> bool
 			return false
 	for i in room.outline.size():
 		if hull.gap(room.outline[i-1],room.outline[i]) < Sheet.AISLE:
+			return false
+	return true
+
+
+func _walk_grid(room: Plan.Room) -> AStarGrid2D:
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(room.bounds.position*2,room.bounds.size*2)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.update()
+	for x in range(grid.region.position.x,grid.region.end.x):
+		for y in range(grid.region.position.y,grid.region.end.y):
+			var at := Vector2(x,y)*.5
+			if Sheet.room_to_wall(room,at) < .72:
+				grid.set_point_solid(Vector2i(x,y))
+				continue
+			for p in props:
+				var gap := (at-p.at).rotated(p.turn).abs()-Vector2(p.def.size.x,p.def.size.z)*.5
+				if gap.max(Vector2.ZERO).length() < .72:
+					grid.set_point_solid(Vector2i(x,y))
+					break
+	return grid
+
+
+func _routes_open(plan: Plan,room: Plan.Room) -> bool:
+	var grid := _walk_grid(room)
+	for k in room.links:
+		var door := plan.links[k].door(room.index)
+		var inside := Vector2i((door[0]+door[1]*1.5)*2)
+		if grid.get_id_path(Vector2i(center*2),inside).is_empty():
 			return false
 	return true

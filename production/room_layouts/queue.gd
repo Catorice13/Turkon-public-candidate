@@ -10,7 +10,7 @@ var lit := Coat.lamp(Color("8dfbef"),1.55)
 func jobs(from: World) -> Array[Array]:
 	# Use the existing flagship wall once, with regular shop fronts in other halls.
 	for i in from.sheet.fittings.size():
-		if from.sheet.fittings[i] is Layout:
+		if from.sheet.fittings[i] is Layout and from.sheet.fittings[i].variant < 3:
 			dining_room = i
 			break
 	if dining_room < 0:
@@ -28,7 +28,8 @@ func _raise(i: int) -> void:
 		return
 	var layout: Layout = world.sheet.fittings[i]
 	var root := pieces[i]
-	root.name = "Queue_"+"ABC"[layout.variant]
+	if layout.variant < 3:
+		root.name = "Queue_"+"ABC"[layout.variant]
 	var floor_marks := Forge.new()
 	if layout.variant == 1:
 		var arch := Forge.new()
@@ -45,7 +46,7 @@ func _raise(i: int) -> void:
 				_glow(root,at*Vector3(0,1.12,.43),Color("63eee3"),.67,2.55)
 			continue
 		# The flagship already draws its own promotional stand.
-		if i == dining_room and prop.def.look == &"promotion":
+		if prop.def.look != &"belt" and (prop.def.look != &"promotion" or i == dining_room):
 			continue
 		var pitch: float = prop.def.size.x / prop.count
 		for part in prop.count:

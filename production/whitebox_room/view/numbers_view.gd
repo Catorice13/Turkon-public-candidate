@@ -84,17 +84,34 @@ func _right() -> Vector3:
 	return camera.global_basis.x if camera != null else Vector3.RIGHT
 
 
+## 只交换空闲标签。保留环形槽位、同一步合并行和仍在飘的数字。
+func _reuse(i: int, text: String, style: Array) -> bool:
+	if _labels[i].visible:
+		return false
+	for j in MAX_LABELS:
+		var other := _labels[j]
+		if other.visible or other.text != text or other.font_size != style[2]:
+			continue
+		if other.modulate != style[0] or other.outline_modulate != style[1]:
+			continue
+		_labels[j] = _labels[i]
+		_labels[i] = other
+		return true
+	return false
+
+
 ## 备用的用完就盖掉最早的一个。
 func _put(at: Vector3, text: String, look: Look) -> int:
 	var i := _next
 	_next = (_next + 1) % MAX_LABELS
 	var style: Array = STYLES[look]
-	var label := _labels[i]
-	label.text = text
-	label.modulate = style[0]
-	label.outline_modulate = style[1]
-	label.font_size = style[2]
-	label.visible = true
+	if not _reuse(i, text, style):
+		var label := _labels[i]
+		label.text = text
+		label.modulate = style[0]
+		label.outline_modulate = style[1]
+		label.font_size = style[2]
+	_labels[i].visible = true
 	_from[i] = at
 	_age[i] = 0.0
 	_life[i] = style[3]

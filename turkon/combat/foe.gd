@@ -28,6 +28,7 @@ var rest := 0
 var marks := 0
 var hold := 0
 var flash := 0
+var frozen := 0
 var last_motion := Vector3.ZERO
 var _glide := Vector3.ZERO
 
@@ -64,11 +65,32 @@ func alive() -> bool:
 	return hp > 0.0
 
 
+func vulnerable() -> bool:
+	return alive() and state != State.ENTER
+
+
+func freeze() -> void:
+	if not vulnerable() or def.rank == FoeDef.Rank.BOSS:
+		return
+	frozen = 120 if def.rank == FoeDef.Rank.ELITE else 240
+	run = null
+	hold = 0
+	push = Vector3.ZERO
+	swept = Vector3.ZERO
+	last_motion = Vector3.ZERO
+	_glide = Vector3.ZERO
+	_enter(State.ROAM)
+
+
 func step() -> void:
 	if not alive():
 		return
-	state_ticks += 1
 	flash = maxi(flash - 1, 0)
+	if frozen > 0:
+		frozen -= 1
+		swept = Vector3.ZERO
+		return
+	state_ticks += 1
 	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
 	_quiet += 1
 	if _quiet > 90:
@@ -205,11 +227,11 @@ func _face(direction: Vector3, rate: float) -> void:
 
 
 func hurt(amount: float, away: Vector3, knockback: float, impact: float, _info: Dictionary) -> bool:
-	if state == State.ENTER or hp <= 0.0 or (run != null and run.safe()):
+	if not vulnerable() or (run != null and run.safe()):
 		return false
 	hp = maxf(hp - amount, 0.0)
 	flash = 6
-	if armored():
+	if armored() or frozen > 0:
 		return true
 	_quiet = 0
 	poise -= impact

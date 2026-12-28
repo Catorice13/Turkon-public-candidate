@@ -35,7 +35,9 @@ func follow(camera: Camera3D) -> void:
 	if size != want:
 		size = want
 	msaa_3d = window.msaa_3d
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# follow() runs after each scene step. Extra draws still animate surface ripples
+	# against the last reflection. Interpolated transforms require a fresh view.
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS if get_tree().physics_interpolation else SubViewport.UPDATE_ONCE
 	camera.cull_mask &= ~TWIN
 	eye.keep_aspect = camera.keep_aspect
 	eye.size = camera.size * ZOOM

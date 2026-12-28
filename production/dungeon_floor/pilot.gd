@@ -278,11 +278,9 @@ func _settle_in(s: Session, f: Fighter, frame: InputFrame) -> void:
 				frame.move = Vector3.ZERO
 				frame.interact_held = true
 			return
-	if style == Style.SECRET and not world.secret_open:
-		for i in world.secret_spots.size():
-			var door := world.plan.secret().door([world.plan.secret().a, world.plan.secret().b][i])
-			if world.plan.room_at(door[0] + door[1]) == target and _go(f, frame, door[0] + door[1] * 1.3, 0.3):
-				frame.aim = World.solid(-door[1])
-				frame.attack = Engine.get_physics_frames() % 20 == 0
-				return
+	if style == Style.SECRET and not world.secret_open and target == world.plan.secret().b:
+		var door := world.plan.secret().door(target)
+		if _go(f, frame, door[0] + door[1] * 1.3, 0.3):
+			frame.aim = World.solid(-door[1])
+			frame.attack = Engine.get_physics_frames() % 20 == 0
 	# 房间已经走到，等 _choose 换下一个目标。

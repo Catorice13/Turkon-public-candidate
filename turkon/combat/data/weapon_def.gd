@@ -6,6 +6,8 @@ const RecipeDef = preload("recipe_def.gd")
 
 @export var id: StringName
 @export var label := ""
+## 道具倍率的标尺，独立于招式、蓄力和调味料。
+@export var base_damage := 0.0
 ## 只用于道具触发规则区分近战与远程。
 @export_enum("melee", "ranged") var attack_source := "melee"
 @export var recipe: RecipeDef

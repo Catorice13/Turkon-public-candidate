@@ -160,6 +160,7 @@ func _one_way_downed() -> void:
 func _secret() -> void:
 	print("暗门")
 	var shut := 0
+	var blocked := 0
 	var found := {"swing": 0, "hold": 0, "shot": 0}
 	var walked := 0
 	for seed_value in range(30, 34):
@@ -168,19 +169,27 @@ func _secret() -> void:
 			var secret := s.world.plan.secret()
 			for i: int in s.world.battle_rooms:
 				s.world.battle_rooms[i].phase = BattleRoom.Phase.CLEARED
-			var side := secret.b if way == "hold" else secret.a
+			var side := secret.b
 			var door := secret.door(side)
 			var f := s.battle.fighters[0]
+			var try_door := func(_who: Kit.Fighter, t: int) -> Kit.InputFrame:
+				var frame := kit.frame(Vector3.ZERO, Kit.World.solid(-door[1]))
+				frame.interact_held = way == "hold"
+				frame.attack = way != "hold" and t % 30 == 5
+				return frame
+			var back := secret.door(secret.a)
+			_put(f, back[0] + back[1] * (5.0 if way == "shot" else 1.0))
+			await _steps(s, 90, func(_who: Kit.Fighter, t: int) -> Kit.InputFrame:
+				var frame: Kit.InputFrame = try_door.call(_who, t)
+				frame.aim = Kit.World.solid(-back[1])
+				return frame)
+			blocked += int(not s.world.secret_open and secret.index not in s.known_links())
 			_put(f, door[0] + door[1] * (5.0 if way == "shot" else 1.0))
 			if way == "swing":
 				# 没找到时就是一面墙，走不过去。
 				await _steps(s, 60, func(who: Kit.Fighter, _t: int) -> Kit.InputFrame: return _toward(who, door[0] - door[1] * 3.0))
 				shut += int(s.world.plan.room_at(Kit.Dungeon.flat(f.global_position)) == side and not s.world.secret_open)
-			await _steps(s, 90, func(_who: Kit.Fighter, t: int) -> Kit.InputFrame:
-				var frame := kit.frame(Vector3.ZERO, Kit.World.solid(-door[1]))
-				frame.interact_held = way == "hold"
-				frame.attack = way != "hold" and t % 30 == 5
-				return frame)
+			await _steps(s, 90, try_door)
 			found[way] += int(s.world.secret_open)
 			# 从这一头走到那一头，再走回来。
 			var home := side
@@ -200,6 +209,7 @@ func _secret() -> void:
 			kit.close(s)
 			await process_frame
 	kit.expect(shut == 4, "没找到时暗门是一面走不过去的墙")
+	kit.expect(blocked == 12, "第一地块不能通过攻击、射击或互动开启暗门（%d/12）" % blocked)
 	kit.expect(found.swing == 4 and found.shot == 4 and found.hold == 4, "打一下、射一发、按住互动键都能发现暗门 %s" % [found])
 	kit.expect(walked == 12, "找到以后从哪一头都能走过去再走回来（%d/12）" % walked)
 

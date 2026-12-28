@@ -7,7 +7,7 @@ const FILES := {
 var kind: StringName
 var rig: Skeleton3D
 var feet: Array[Node3D]
-var straw := Node3D.new()
+var straw: Node3D
 var sheet: Node3D
 
 
@@ -20,6 +20,7 @@ func build() -> Node3D:
 	for skeleton in body.find_children("*", "Skeleton3D", true, false):
 		rig = skeleton
 	if kind == &"milk":
+		straw = Node3D.new()
 		body.add_child(straw)
 		straw.position.y = 1.215
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):

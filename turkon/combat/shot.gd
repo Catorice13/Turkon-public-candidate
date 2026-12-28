@@ -32,6 +32,8 @@ var over := false
 var warning := 0
 var landing := Vector3.ZERO
 var start := Vector3.ZERO
+## 单体高抛弹。目标失效后只落地，不改为范围爆炸。
+var locked: Node3D
 
 
 func height() -> float:

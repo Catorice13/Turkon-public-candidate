@@ -72,6 +72,9 @@ func _act(kind: StringName, fighter: Fighter, deed: Deed) -> void:
 		return
 	fact.tags = deed.tags
 	fact.weapon = deed.weapon
+	if kind == &"dodge" or kind == &"perfect_dodge":
+		fact.weapon = fighter.weapon.id
+		fact.base_damage = fighter.weapon.def.base_damage
 	fact.at = fighter.global_position
 	fact.way = fighter.facing
 	if kind == &"attack":
@@ -87,6 +90,10 @@ func _hit(e: Dictionary) -> void:
 		_struck(e)
 		return
 	var slot: int = e.owner.slot
+	if e.get("transferred", false):
+		if not e.target.alive():
+			_tell_hit(&"kill_reward", e, slot, null, Tags.FOOD)
+		return
 	var deed: Deed = e.get("deed")
 	var tags := Tags.FOOD
 	if hub.cause == null:

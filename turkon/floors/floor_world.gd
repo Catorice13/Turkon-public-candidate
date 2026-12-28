@@ -111,8 +111,9 @@ func _fit_passages() -> void:
 		var plug := _body()
 		_box(plug, door_at(door) + Vector3.UP * TALL * 0.5, Vector3(plan.door_width, TALL, Walls.THICK), atan2(door[1].x, door[1].y))
 		_plugs.append(plug)
-		# 互动点贴着墙的内侧，两边各一个，找到任何一边都算找到。
-		secret_spots.append(Spot.new(&"secret", door_at(door) + solid(door[1]) * 0.5, secret.index))
+		# Both ends block travel, but discovery belongs to the second plot only.
+		if plan.rooms[room].plot == 1:
+			secret_spots.append(Spot.new(&"secret", door_at(door) + solid(door[1]) * 0.5, secret.index))
 
 
 ## 单向门的界线在走廊里多远处：第一段直路的正中，过了线还要走一截才到下一间。

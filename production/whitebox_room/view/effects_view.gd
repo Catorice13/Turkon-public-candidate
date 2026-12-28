@@ -118,14 +118,19 @@ func setup(target: Battle) -> void:
 
 func _make(look: StringName, radius: float) -> Node3D:
 	match look:
-		&"snowball":
+		&"snowball", &"frost":
 			var ball := Ice.part("IceCreamBall.glb")
 			if ball == null:
 				ball = Models.part(Models.ball(radius), Models.paint(Color("ffb7bd")))
 			ball.scale = Vector3.ONE * Ice.BALL_SCALE
+			if look == &"frost":
+				var glaze := Models.paint(Color("92e8ffac"), 0.16, 0.35)
+				glaze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				for mesh: MeshInstance3D in ball.find_children("*", "MeshInstance3D", true, false):
+					mesh.material_overlay = glaze
 			return ball
-		&"phantom":
-			return Chocolate.ghosts()
+		&"phantom", &"ally_phantom":
+			return Chocolate.ghosts(look == &"ally_phantom")
 		&"pearl":
 			var pearl := Models.part(Models.ball(radius), Models.paint(Color("281a15"), 0.12))
 			pearl.add_child(Models.part(Models.ball(radius * 0.44), Models.paint(Color("fcd49b"),0.2,0.8), Vector3.BACK * radius))
@@ -170,6 +175,10 @@ func _take(def: Resource) -> Node3D:
 		# 加一层空节点，朝向和样板自带的缩放互不影响。
 		var holder := Node3D.new()
 		var special := SauceShots.make(def)
+		if def.look == &"pearl" and def.id != &"pearl":
+			var lacquer := ShaderMaterial.new()
+			lacquer.shader = preload("true_pearl.gdshader")
+			special = Models.part(Models.ball(def.radius), lacquer)
 		if special == null and _sauce_of.has(def):
 			# 新加的格子还没做专门的外观，先用一滴那种酱。
 			special = SauceShots.drop(def.radius, _sauce_of[def], 0.0)
@@ -296,14 +305,14 @@ func _show_shots() -> void:
 			node.get_child(0).set_blend_shape_value(0, Lasagna.curl(shot.def.life_ticks - shot.life))
 			continue
 		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look in TUMBLE else 0.0)
-		var aim := Basis.looking_at(shot.flight.normalized())
+		var aim := Basis.looking_at(shot.flight.normalized()) if not shot.flight.is_zero_approx() else Basis.IDENTITY
 		var height := shot.height()
-		if shot.def.arc_height > 0:
+		if shot.def.arc_height > 0 and shot.team == &"foes":
 			var mark := _mark(shot.landing, Basis.from_scale(Vector3.ONE * 2 * shot.def.blast_radius), WARNING)
 			mark.set_shader_parameter("lane", false)
 			mark.set_shader_parameter("progress", 1.0 - float(shot.life) / shot.def.life_ticks)
 			spin = -shot.life * 0.12
-		elif shot.def.charge_ticks > 0:
+		elif shot.def.charge_ticks > 0 or shot.def.look == &"ally_phantom":
 			height = 0.12
 			var ghosts: Node3D = _shots[shot.id][0].get_child(0)
 			for i in ghosts.get_child_count():
@@ -365,6 +374,9 @@ func present(delta: float) -> void:
 			&"reflect":
 				_burst(e.at + Vector3.UP * 0.72, 1.15, Color("bff5ee"), 0.26)
 			&"shot_end":
+				if e.shot.def.look == &"frost":
+					_burst(e.at + Vector3.UP * 0.6, 0.82, Color("a0e6ff"), 0.25)
+					continue
 				if e.shot.def.look == &"snowball":
 					_melts.append(Vector4(e.at.x, e.at.y, e.at.z, 0.0))
 					_burst(e.at + Vector3.UP * 0.28, e.shot.def.blast_radius * 0.68, Color("ffe5db"), 0.16)
@@ -387,6 +399,8 @@ func present(delta: float) -> void:
 					_spill(e.run)
 			&"foe_down":
 				_burst(e.at + Vector3.UP * 0.5, 1.1, Color("f7efe2"), 0.34)
+			&"converted":
+				_burst(e.at + Vector3.UP * 0.72, 0.44, Color("84ebcb"), 0.18)
 			&"perfect_dodge":
 				_burst(e.at + Vector3.UP * 0.8, 1.3, Color("bfe4ff"), 0.3)
 				numbers.word(e.fighter.global_position, "完美闪避", NumbersView.Look.WORD)

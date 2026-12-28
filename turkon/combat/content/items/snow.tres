@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="2"]
+
+[sub_resource type="Resource" id="Ball"]
+script = ExtResource("2")
+id = &"frost"
+look = &"frost"
+arc_height = 2.35
+radius = 0.32
+life_ticks = 36
+damage = 1.0
+poise = 0.0
+knockback = 0.0
+
+[resource]
+script = ExtResource("1")
+id = &"snow"
+label = "冰冰冰"
+description = "冰冰冰！"
+hint = "闪避时有 10% 概率向当前生命最高的敌人高抛雪球，造成主武器基础伤害的 250%。冻结普通敌人 4 秒、精英 2 秒，首领免疫冻结。"
+on = &"dodge"
+effect = &"snow"
+chance = 0.1
+value = 2.5
+shot = SubResource("Ball")

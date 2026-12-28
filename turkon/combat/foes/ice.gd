@@ -26,6 +26,22 @@ func contact_active() -> bool:
 	return _expanded
 
 
+func freeze() -> void:
+	super()
+	if frozen > 0:
+		_expand(false)
+
+
+func _expand(active: bool) -> void:
+	if active == _expanded:
+		return
+	_expanded = active
+	var shape: CapsuleShape3D = get_child(0).shape
+	shape.height = radius() * 2.0 + 0.05
+	shape.radius = radius()
+	get_child(0).position.y = shape.height * 0.5 + 0.02
+
+
 func _attack() -> Vector3:
 	if run.def == def.attacks[0]:
 		if run.clock < run.def.first_open() * 0.6 and target != null:
@@ -34,12 +50,7 @@ func _attack() -> Vector3:
 	run.advance(battle)
 	var s := run.def.strikes[0]
 	var active := run.clock >= s.open_tick and run.clock <= s.close_tick
-	if active != _expanded:
-		_expanded = active
-		var shape: CapsuleShape3D = get_child(0).shape
-		shape.height = radius() * 2.0 + 0.05
-		shape.radius = radius()
-		get_child(0).position.y = shape.height * 0.5 + 0.02
+	_expand(active)
 	if active:
 		track(2.2)
 		drift = drift.move_toward(facing, DT * 0.92).normalized()

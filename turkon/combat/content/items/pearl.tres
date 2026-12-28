@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pearl"
+label = "真珠"
+description = "假珠真珠？"
+hint = "每颗发射的弹有 13% 概率变成大号珍珠弹，直径、伤害和爆炸伤害变为 150%，保留原弹特性。"
+before = &"launch"
+effect = &"pearl"
+chance = 0.13
+value = 1.5

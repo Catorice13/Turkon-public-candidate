@@ -296,6 +296,8 @@ func _step_dodge() -> Vector3:
 	var b := float(state_ticks) / def.dodge_ticks
 	var step := def.dodge_distance * (sin(b * PI * 0.5) - sin(a * PI * 0.5))
 	if state_ticks >= def.dodge_ticks:
+		if battle.triggers.granted(slot, "convert"):
+			trail.keep_tail(battle.ticks)
 		_enter(State.FREE)
 		if input.move != Vector3.ZERO:
 			# 按住方向完成闪避，直接接上奔跑。
@@ -384,8 +386,11 @@ func _travel(extra: Vector3) -> void:
 func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: Dictionary) -> bool:
 	if state == State.DOWN or safe > 0 or slipping():
 		return false
-	var lost := minf(maxf(amount - shield, 0.0), hp)
+	var lost := maxf(amount - shield, 0.0)
 	shield = maxf(shield - amount, 0.0)
+	if lost > 0.0:
+		lost = battle.triggers.rewrite(&"lose_hp", slot, weapon.id, lost)
+		lost = minf(lost, hp)
 	info["lost"] = lost
 	var protection: int = info.get("safe_ticks", -1)
 	safe = def.hurt_safe_ticks if protection < 0 else protection

@@ -22,6 +22,8 @@ var seed_from: RandomNumberGenerator
 var fired: Callable
 
 var _effects := {}
+var _rewrites := {}
+var _before: Array[Dictionary] = [{}, {}, {}, {}]
 var _mine: Array[Dictionary] = [{}, {}, {}, {}]
 var _others := {}
 var _held: Array[Dictionary] = [{}, {}, {}, {}]
@@ -44,6 +46,21 @@ func add_effect(name: StringName, gain: bool, act: Callable) -> void:
 	_effects[name] = [gain, act]
 
 
+func add_rewrite(stage: StringName, effect: StringName, act: Callable) -> void:
+	_rewrites.get_or_add(stage, {})[effect] = act
+
+
+## 只同步改写待提交的值，不调用 tell、排队或改变当前因果来源。
+func rewrite(stage: StringName, slot: int, weapon: int, value: Variant) -> Variant:
+	for holder: Holder in _before[slot].get(stage, _NOBODY):
+		if (holder.weapon == 0 or holder.weapon == weapon) and holder.roll():
+			var result: Variant = _rewrites[stage][holder.rule.effect].call(holder, value)
+			if result != value:
+				holder.changed += 1
+				value = result
+	return value
+
+
 ## 玩家得到一条规则。weapon 不为 0 时只听那一把武器。填错的规则登记不上并报错，返回 null。
 func hold(slot: int, rule: Rule, weapon := 0) -> Holder:
 	var wrong := problem(rule)
@@ -55,7 +72,11 @@ func hold(slot: int, rule: Rule, weapon := 0) -> Holder:
 		return null
 	var holder := Holder.new(rule, slot, seed_from.seed if seed_from != null else 0, rule.on != &"" and _effects[rule.effect][0], weapon)
 	_held[slot][name] = holder
-	if rule.on != &"":
+	if rule.before != &"":
+		var rules: Array = _before[slot].get_or_add(rule.before, [])
+		rules.append(holder)
+		rules.sort_custom(func(a: Holder, b: Holder) -> bool: return a.key < b.key)
+	elif rule.on != &"":
 		var table: Dictionary = _mine[slot] if rule.whose == "mine" else _others
 		var list: Array = table.get_or_add(rule.on, [])
 		list.append(holder)
@@ -73,6 +94,9 @@ func drop(slot: int, id: StringName, weapon := 0) -> void:
 	if holder == null:
 		return
 	_held[slot].erase(name)
+	if holder.rule.before != &"":
+		_before[slot][holder.rule.before].erase(holder)
+		return
 	for table: Dictionary in [_mine[slot], _others]:
 		if table.has(holder.rule.on):
 			table[holder.rule.on].erase(holder)
@@ -97,16 +121,28 @@ func holdings(slot: int) -> Array:
 
 ## 是否持有某种被动能力。
 func granted(slot: int, power: String) -> bool:
+	return provider(slot, power) != null
+
+
+func provider(slot: int, power: String) -> Holder:
 	for holder: Holder in _held[slot].values():
 		if holder.rule.grants == power:
-			return true
-	return false
+			return holder
+	return null
 
 
 ## 规则填得对不对，对的返回空串。
 func problem(rule: Rule) -> String:
 	if rule.id == &"":
 		return "没有 id"
+	if rule.before != &"":
+		if rule.on != &"" or rule.grants != "none" or rule.whose != "mine":
+			return "事前改写只能改自己，不能同时听信号或授予能力"
+		if not _rewrites.get(rule.before, {}).has(rule.effect):
+			return "未登记的事前改写"
+		return ""
+	if rule.grants == "convert" and rule.shot == null:
+		return "转换能力要填 shot"
 	if rule.on == &"":
 		return "" if rule.grants != "none" else "既不听信号，也没有被动能力"
 	if not Signals.table.has(rule.on):
@@ -122,7 +158,7 @@ func problem(rule: Rule) -> String:
 		return "连续条件只能配 attack 或 hit"
 	if rule.every < 1 or rule.n < 1:
 		return "次数至少为 1"
-	if rule.effect in [&"shots", &"spray"] and rule.shot == null:
+	if rule.effect in [&"shots", &"spray", &"snow"] and rule.shot == null:
 		return "发射投射物要填 shot"
 	if rule.effect == &"coat" and rule.radius <= 0.0:
 		return "裹酱要填炸开的 radius"
@@ -229,12 +265,32 @@ func settle() -> void:
 
 ## 同一次主动行为里，一件道具第一次触发还能引出别的，之后只出效果。
 func _line_up(holder: Holder, fact: Fact, reward: bool) -> void:
+	_line.append(_book(holder, fact, reward))
+
+
+func _book(holder: Holder, fact: Fact, reward: bool) -> Firing:
 	var first := false
 	if not reward:
 		var times: int = fact.deed.fired.get(holder.key, 0)
 		fact.deed.fired[holder.key] = times + 1
 		first = times == 0
-	_line.append(Firing.new(holder, fact, first, reward))
+	return Firing.new(holder, fact, first, reward)
+
+
+## 碰撞当步就要决定敌弹是否继续飞。共用本次闪避的账与冷却，不再广播一次完闪。
+func intercept(holder: Holder, deed: Deed, weapon: int, base_damage: float, at: Vector3) -> Firing:
+	var fact := _fact(&"perfect_dodge", holder.slot, deed)
+	fact.weapon = weapon
+	fact.base_damage = base_damage
+	fact.at = at
+	if not holder.accepts(fact, tick, false):
+		return null
+	var activation := _book(holder, fact, false)
+	holder.fired += 1
+	executed += 1
+	if fired.is_valid():
+		fired.call(activation)
+	return activation
 
 
 ## 还没做完的留到下一步，顺便丢掉已经处理过的部分。

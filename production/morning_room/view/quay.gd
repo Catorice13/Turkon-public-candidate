@@ -460,6 +460,13 @@ func _hide_secret() -> void:
 		var plug := Node3D.new()
 		plug.name = "Plug%d" % room
 		pieces[room].add_child(plug)
+		var bank := Shape.new()
+		bank.box(Transform3D(turn, World.solid(middle) + Vector3.DOWN * DEPTH), Vector3(world.plan.door_width, DEPTH, Walls.THICK), Color(FACE, Shape.STONE))
+		_put(plug, bank, _solid, false, true)
+		_plugs.append(plug)
+		if room == secret.a:
+			_good(plug, &"rail_tall" if tall else &"rail_low", Transform3D(turn.scaled_local(Vector3(world.plan.door_width, 1, 1)), World.solid(middle)))
+			continue
 		for s: float in [-1.0, 1.0]:
 			var half := world.plan.door_width * 0.5
 			var at := World.solid(middle + along * s * half * 0.5 + door[1] * (0.05 + 0.03 * s))
@@ -477,12 +484,8 @@ func _hide_secret() -> void:
 			var size := rng.randf_range(0.07, 0.17)
 			var at := middle + along * rng.randf_range(-1.1, 1.1) + door[1] * rng.randf_range(0.4, 1.25)
 			solid.box(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), World.solid(at)), Vector3(size * 1.3, size * 0.7, size), Shape.of("9aa09a", Shape.STONE).darkened(rng.randf_range(0.0, 0.2)))
-		var bank := Shape.new()
-		bank.box(Transform3D(turn, World.solid(middle) + Vector3.DOWN * DEPTH), Vector3(world.plan.door_width, DEPTH, Walls.THICK), Color(FACE, Shape.STONE))
 		_put(plug, solid, _solid, true, false)
-		_put(plug, bank, _solid, false, true)
 		_puff(plug, World.solid(middle) + Vector3.UP * high * 0.7, 0.8)
-		_plugs.append(plug)
 
 
 ## 门洞两边的栏杆是高是矮，取矮的一边。
