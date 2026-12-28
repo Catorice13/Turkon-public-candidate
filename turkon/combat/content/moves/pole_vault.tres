@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="ActionDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+
+[sub_resource type="Resource" id="chop"]
+script = ExtResource("strike")
+shape = 4
+open_tick = 38
+close_tick = 41
+damage = 34.0
+poise = 5.0
+knockback = 0.7
+hold_ticks = 6
+reach = 2.6
+width = 0.7
+
+[sub_resource type="Resource" id="plant"]
+script = ExtResource("segment")
+gesture = "vault"
+weapon = "plant"
+
+[sub_resource type="Resource" id="flip"]
+script = ExtResource("segment")
+from_tick = 12
+gesture = "vault"
+weapon = "wheel"
+lift = 1.5
+flips = 1.0
+travel = 1.9
+travel_ticks = 19
+
+[sub_resource type="Resource" id="fall"]
+script = ExtResource("segment")
+from_tick = 31
+gesture = "slam"
+weapon = "chop"
+lift = 1.5
+travel = 0.7
+travel_ticks = 7
+
+[sub_resource type="Resource" id="land"]
+script = ExtResource("segment")
+from_tick = 38
+gesture = "slam"
+weapon = "chop"
+
+[resource]
+script = ExtResource("action")
+id = &"pole_vault"
+label = "撑法棍跃起劈下"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("chop")])
+segments = Array[ExtResource("segment")]([SubResource("plant"), SubResource("flip"), SubResource("fall"), SubResource("land")])
+commit_tick = 8
+total_ticks = 60
+chain_tick = 52
+cancel_tick = 47
+lunge = 0.0
+move_windup = 0.1
+move_active = 0.0
+move_recover = 0.2

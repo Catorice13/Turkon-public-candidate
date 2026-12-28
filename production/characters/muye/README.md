@@ -115,7 +115,7 @@
 
 ## 跑、冲刺和衔接
 
-攻击、蓄力、倒地和站姿仍由旧的 `muye.gd` 算，从出手到收手，手、上身和武器与旧版完全一样。`muye_moves.gd` 在它外面加三件事：
+攻击、蓄力、倒地和站姿仍由旧的 `muye.gd` 算，从出手到收手，手、上身和武器与旧版完全一样（沙茶法棍的“上挑”除外，它换了新动作）。`muye_moves.gd` 在它外面加三件事：
 
 - **跑**：2.6 米/秒小跑，4.2 米/秒大步跑，中间平滑过渡。走多远动画走多少，触地的脚锁在地上。
 - **冲刺**：一次蹬地，身体压低拉长，前脚落地直接接上跑。
@@ -130,6 +130,22 @@
 | 冲刺的姿势 | `DASH_KEYS`、`_dash_body()`、`_dash_foot()` |
 | 急停后坐多少 | `_stand_body()` |
 | 过渡多快 | `_span()` |
+
+## 分段的招式
+
+一招可以分几段，每段写明身体动作、离地多高、翻几圈、走多远、打不打得中、武器怎么走。格式在 `turkon/combat/data/segment_def.gd`，
+不写分段的招和以前逐步一样。三招粗版在 `turkon/combat/content/moves/`，试法见 `production/whitebox_room/README.md`。
+
+| 想调什么 | 在哪里 |
+| --- | --- |
+| 时长、距离、离地、伤害、无敌 | `turkon/combat/content/moves/*.tres` |
+| 腾跃、拔刀、上挑时手怎么放 | `turkon/players/look/muye.gd` 的 `_vault()`、`_draw()`、`_rise()` |
+| 腾空的弧线和翻身 | `turkon/players/look/flight.gd` |
+| 武器撑地、翻转、劈下、归鞘、横掠、上挑的走法 | `turkon/players/look/weapon_ways.gd` |
+| 墨影（谁都能用） | `turkon/players/look/shades.gd`：`shades.leave(模型, 留几秒)` |
+| 斩痕、风圈、尘团 | `production/whitebox_room/view/move_marks.gd` 和同名着色器 |
+
+角色没有某种身体动作时，由 `performer.gd` 的 `plain()` 顶上。木叶九种都有；织丝者缺腾跃、拔刀、上挑。
 
 ## 接进房间的地方
 

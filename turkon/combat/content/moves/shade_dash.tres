@@ -1,0 +1,147 @@
+[gd_resource type="Resource" script_class="ActionDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+
+[sub_resource type="Resource" id="pass0"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 8
+close_tick = 17
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.0
+
+[sub_resource type="Resource" id="pass1"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 20
+close_tick = 29
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.0
+
+[sub_resource type="Resource" id="pass2"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 32
+close_tick = 41
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.0
+
+[sub_resource type="Resource" id="pass3"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 44
+close_tick = 53
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.0
+
+[sub_resource type="Resource" id="burst"]
+script = ExtResource("strike")
+place = 2
+open_tick = 60
+close_tick = 62
+damage = 16.0
+poise = 4.0
+knockback = 0.4
+hold_ticks = 4
+width = 1.4
+
+[sub_resource type="Resource" id="gather"]
+script = ExtResource("segment")
+gesture = "swing"
+weapon = "sheath"
+safe = true
+
+[sub_resource type="Resource" id="dash0"]
+script = ExtResource("segment")
+from_tick = 7
+gesture = "swing"
+weapon = "sweep"
+safe = true
+shades = 1
+goal = 2
+travel = 2.2
+travel_ticks = 10
+ease_out = 1.6
+gap = 0.4
+stretch = 1.4
+
+[sub_resource type="Resource" id="dash1"]
+script = ExtResource("segment")
+from_tick = 19
+gesture = "swing"
+weapon = "sweep"
+safe = true
+shades = 1
+goal = 2
+travel = 2.2
+travel_ticks = 10
+ease_out = 1.6
+gap = 0.4
+stretch = 1.4
+
+[sub_resource type="Resource" id="dash2"]
+script = ExtResource("segment")
+from_tick = 31
+gesture = "swing"
+weapon = "sweep"
+safe = true
+shades = 1
+goal = 2
+travel = 2.2
+travel_ticks = 10
+ease_out = 1.6
+gap = 0.4
+stretch = 1.4
+
+[sub_resource type="Resource" id="dash3"]
+script = ExtResource("segment")
+from_tick = 43
+gesture = "swing"
+weapon = "sweep"
+safe = true
+shades = 1
+goal = 2
+travel = 2.2
+travel_ticks = 10
+ease_out = 1.6
+gap = 0.4
+stretch = 1.4
+
+[sub_resource type="Resource" id="still"]
+script = ExtResource("segment")
+from_tick = 55
+gesture = "swing"
+weapon = "draw"
+safe = true
+
+[resource]
+script = ExtResource("action")
+id = &"shade_dash"
+label = "影分身冲刺"
+gesture = "swing"
+strikes = Array[ExtResource("strike")]([SubResource("pass0"), SubResource("pass1"), SubResource("pass2"), SubResource("pass3"), SubResource("burst")])
+segments = Array[ExtResource("segment")]([SubResource("gather"), SubResource("dash0"), SubResource("dash1"), SubResource("dash2"), SubResource("dash3"), SubResource("still")])
+commit_tick = 6
+total_ticks = 72
+chain_tick = 68
+cancel_tick = 66
+lunge = 0.0
+move_windup = 0.0
+move_active = 0.0
+move_recover = 0.0
+aim_reach = 3.4
+aim_cone_deg = 180.0

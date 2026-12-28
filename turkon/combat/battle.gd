@@ -9,6 +9,7 @@ const Shot = preload("shot.gd")
 const AttackRun = preload("attack_run.gd")
 const WeaponPath = preload("weapon_path.gd")
 const PartyFrame = preload("party_frame.gd")
+const ActionDef = preload("data/action_def.gd")
 const StrikeDef = preload("data/strike_def.gd")
 const ShotDef = preload("data/shot_def.gd")
 const FoeDef = preload("data/foe_def.gd")
@@ -253,6 +254,39 @@ func soft_aim(fighter: Fighter, wish: Vector3) -> Vector3:
 	return best
 
 
+func aim_of(owner: Node3D) -> Vector3:
+	return owner.aim if owner is Fighter else owner.facing
+
+
+## 招式自己挑目标的固定规则：这一招穿过次数少的先挑；再比“距离 ×（1＋偏离瞄准的弧度）”，小的先；
+## 还一样就按入场先后。隔着墙的、还没落地打不中的不挑。
+func pick(owner: Node3D, wish: Vector3, reach: float, cone_deg: float, met := {}) -> Node3D:
+	var best: Node3D
+	var least := INF
+	for target: Node3D in _targets(owner.team):
+		var away := target.global_position - owner.global_position
+		away.y = 0.0
+		var distance := away.length()
+		var angle := wish.angle_to(away) if distance > 0.05 else 0.0
+		if distance > reach or angle > deg_to_rad(cone_deg) + 0.001 or not target.alive() or (target is Foe and target.state == Foe.State.ENTER):
+			continue
+		var score: float = met.get(target, 0) * 1000.0 + distance * (1.0 + angle)
+		if score < least and clear_line(owner.global_position, target.global_position):
+			least = score
+			best = target
+	return best
+
+
+## 锁定瞄准处：瞄准方向上挑中的敌人脚下。没有就在身前 aim_empty 米，前面有墙就落在墙前。
+func aim_spot(owner: Node3D, def: ActionDef) -> Vector3:
+	var way := aim_of(owner)
+	var target := pick(owner, way, def.aim_reach, def.aim_cone_deg)
+	if target != null:
+		return Vector3(target.global_position.x, 0.0, target.global_position.z)
+	var open := reach_to_wall(owner.global_position, way, def.aim_empty)
+	return owner.global_position + way * (open if open >= def.aim_empty else maxf(open - 0.3, 0.0))
+
+
 # --- 位移 ---------------------------------------------------------------
 
 func _others(body: Node3D) -> Array[Vector3]:
@@ -291,7 +325,7 @@ func travel(body: CharacterBody3D, motion: Vector3) -> void:
 func _separate() -> void:
 	var bodies: Array[CharacterBody3D] = []
 	for fighter in fighters:
-		if fighter.alive() and fighter.state != Fighter.State.DODGE:
+		if fighter.alive() and fighter.state != Fighter.State.DODGE and not (fighter.run != null and fighter.run.passing()):
 			bodies.append(fighter)
 	bodies.append_array(foes)
 	for i in bodies.size():
@@ -326,6 +360,8 @@ func strike(run: AttackRun, index: int) -> int:
 	if s.shape == StrikeDef.Shape.CONTACT:
 		# 接触在移动到新位置之后算。
 		return 0
+	if s.place != StrikeDef.Place.FRONT:
+		return _strike_away(run, index)
 	if s.beam != null:
 		_beam(run, s, index)
 		return 0
@@ -346,19 +382,7 @@ func strike(run: AttackRun, index: int) -> int:
 			continue
 		if not clear_line(origin, target.global_position):
 			continue
-		run.struck[index][target] = true
-		if deal(target, origin, s.damage * run.power, s.knockback, s.poise, {
-			"action": run.id, "strike": index, "weapon": run.weapon_id,
-			"source": run.source, "owner": owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
-			hold = s.hold_ticks
-			if target is Foe and not target.armored():
-				target.hold = s.hold_ticks
-			if s.back_shot != null:
-				var way := target.global_position - origin
-				way.y = 0.0
-				way = way.normalized() if way.length() > 0.05 else facing
-				for shot in spray(owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg):
-					_sign(shot, run)
+		hold = maxi(hold, _connect(run, index, target, origin, facing))
 	if s.shot != null:
 		_fling(run, s, t0, t1)
 	if owner.team == &"crew":
@@ -371,13 +395,71 @@ func strike(run: AttackRun, index: int) -> int:
 	return hold
 
 
+## 一次打击打到一个目标：记名、结算、顿帧、从背后喷出后续的弹。返回出手者该顿几步。
+func _connect(run: AttackRun, index: int, target: Node3D, from: Vector3, facing: Vector3) -> int:
+	var s := run.def.strikes[index]
+	run.struck[index][target] = true
+	if not deal(target, from, s.damage * run.power, s.knockback, s.poise, {
+		"action": run.id, "strike": index, "weapon": run.weapon_id,
+		"source": run.source, "owner": run.owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
+		return 0
+	if target is Foe and not target.armored():
+		target.hold = s.hold_ticks
+	if s.back_shot != null:
+		var way := target.global_position - from
+		way.y = 0.0
+		way = way.normalized() if way.length() > 0.05 else facing
+		for shot in spray(run.owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg):
+			_sign(shot, run)
+	return s.hold_ticks
+
+
+## 落在别处的打击：锁定的瞄准处，或这一招走过的路上。范围不跟着人动，也不跟着敌人动；
+## 从那个地方到目标之间有墙就打不到。敌人被推向出手的方向。
+func _strike_away(run: AttackRun, index: int) -> int:
+	var s := run.def.strikes[index]
+	if run.clock == s.open_tick:
+		note(&"strike_away", {"run": run, "strike": index})
+	var t0 := WeaponPath.phase(s, run.clock - 1)
+	var t1 := WeaponPath.phase(s, run.clock)
+	# 每一处：[中心或路的起点, 路的终点, 朝向]。
+	var spots := []
+	if s.place == StrikeDef.Place.AIM:
+		spots.append([run.aimed, run.aimed, run.way])
+	else:
+		for leg in run.path:
+			spots.append([leg[0], leg[1], leg[0].direction_to(leg[1]) if leg[0].distance_to(leg[1]) > 0.05 else run.way])
+	var covers := func(at: Vector3, radius: float) -> Vector3:
+		for spot: Array in spots:
+			var from: Vector3 = spot[0]
+			var hit := false
+			if s.place == StrikeDef.Place.AIM:
+				hit = WeaponPath.touches(from, spot[2], s, t0, t1, at, radius)
+			else:
+				from = Geometry3D.get_closest_point_to_segment(at, spot[0], spot[1])
+				hit = from.distance_to(at) <= s.width * 0.5 + radius
+			if hit and clear_line(from, at):
+				return spot[2]
+		return Vector3.ZERO
+	var hold := 0
+	for target: Node3D in _targets(run.owner.team):
+		if run.struck[index].has(target):
+			continue
+		var push: Vector3 = covers.call(target.global_position, target.radius())
+		if push != Vector3.ZERO:
+			hold = maxi(hold, _connect(run, index, target, target.global_position - push, push))
+	if run.owner.team == &"foes" and _dodge_open():
+		_graze(func(at: Vector3, radius: float) -> bool: return covers.call(at, radius) != Vector3.ZERO)
+	return hold
+
+
 func contact(run: AttackRun, index: int) -> void:
 	var s := run.def.strikes[index]
 	var origin := run.owner.global_position
 	for fighter in fighters:
 		# 脱离/闪避清空连续时长，不清空这次攻击对该目标的下次可伤时间。
 		var record: Vector2i = run.struck[index].get(fighter, Vector2i.ZERO)
-		if not fighter.alive() or fighter.dodging() or origin.distance_to(fighter.global_position) > s.reach + fighter.radius() or not clear_line(origin, fighter.global_position):
+		if not fighter.alive() or fighter.slipping() or origin.distance_to(fighter.global_position) > s.reach + fighter.radius() or not clear_line(origin, fighter.global_position):
 			record.x = 0
 		else:
 			record.x += 1
@@ -669,7 +751,7 @@ func _plough(shot: Shot, from: Vector3, to: Vector3, near: Array) -> void:
 	var def := shot.def
 	var heading := shot.flight.normalized()
 	for target: Node3D in near:
-		if not target.alive() or (target is Fighter and target.dodging()) or not _in_way(shot, from, to, target.global_position, target.radius()):
+		if not target.alive() or (target is Fighter and target.slipping()) or not _in_way(shot, from, to, target.global_position, target.radius()):
 			continue
 		if def.span > 0.0 and not clear_line(to, target.global_position):
 			continue
@@ -765,7 +847,7 @@ func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node
 	var best: Node3D
 	var nearest := INF
 	for target: Node3D in near:
-		if target is Fighter and (target.dodging() or not target.alive()):
+		if target is Fighter and (target.slipping() or not target.alive()):
 			continue
 		if not shot.struck.is_empty() and target in shot.struck:
 			continue

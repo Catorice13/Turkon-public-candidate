@@ -15,6 +15,7 @@ for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &
 one sauces sauce_test &
 for part in gate leash arrive clear; do one "$part" party_test "$part" & done
+for part in rules aim looks keys; do one "moves-$part" moves_test "$part" & done
 wait
 failed=0
 for f in "$logs"/*.code; do

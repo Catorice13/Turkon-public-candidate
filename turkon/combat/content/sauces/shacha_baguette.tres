@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
 [ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
 [ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="rule"]
 [ext_resource type="Script" path="res://combat/data/seasoning_cell.gd" id="cell"]
 [ext_resource type="Resource" path="res://combat/content/sauces/shacha_drop.tres" id="drop"]
@@ -21,11 +22,17 @@ back_shot = ExtResource("drop")
 back_count = 6
 back_spread_deg = 80.0
 
+[sub_resource type="Resource" id="upward"]
+script = ExtResource("segment")
+gesture = "rise"
+weapon = "rise"
+
 [sub_resource type="Resource" id="lift"]
 script = ExtResource("action")
 id = &"shacha_lift"
 label = "上挑"
 strikes = Array[ExtResource("strike")]([SubResource("flick")])
+segments = Array[ExtResource("segment")]([SubResource("upward")])
 commit_tick = 8
 total_ticks = 30
 chain_tick = 22

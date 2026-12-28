@@ -52,7 +52,8 @@ func snap() -> void:
 func present(delta: float) -> void:
 	var chest := _moved("chest")
 	var at := chest * _skeleton.get_bone_global_rest(_bones["chest"]).origin
-	var facing := atan2(chest.basis.z.x, chest.basis.z.z)
+	# 翻跟头倒过来时，胸口朝哪不能看前后轴，要看左右轴。
+	var facing := atan2(chest.basis.z.x, chest.basis.z.z) if chest.basis.y.y > 0.35 else atan2(-chest.basis.x.z, chest.basis.x.x)
 	if not _placed or at.distance_to(trail.center) > maxf(1.0, delta * 30.0):
 		_placed = true
 		trail.reset(at, facing)

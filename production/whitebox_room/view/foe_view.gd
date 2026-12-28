@@ -121,7 +121,7 @@ func present(delta: float) -> void:
 						if not _actor is Lasagna:
 							tilt = -0.14 * sin(PI * t) + 0.29 * sin(PI * after)
 							up = 0.44 * absf(sin(tilt))
-			elif run.def.gesture == "slam":
+			elif run.gesture() == "slam":
 				# 先压扁蓄力，再起跳砸下。
 				up = sin(clampf((t - 0.62) / 0.38, 0.0, 1.0) * PI) * 1.25
 				tall = 1.0 - 0.30 * sin(minf(t / 0.62, 1.0) * PI * 0.5) if t < 0.62 else (1.12 if t < 1.0 else lerpf(0.55, 1.0, after))

@@ -14,6 +14,7 @@ const PATCH_BATCH := 128 # 与 slide.gdshader 的 spots 容量一致。
 const MELT = preload("foes/ice_melt.gdshader")
 const MELT_SECONDS := 0.78
 const NumbersView = preload("numbers_view.gd")
+const MoveMarks = preload("move_marks.gd")
 const SauceShots = preload("sauce_shots.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -32,6 +33,8 @@ const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"
 
 var battle: Battle
 var numbers := NumbersView.new()
+## 分段招式的尘、风和斩痕。
+var moves := MoveMarks.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -104,6 +107,7 @@ func _init() -> void:
 		_ribbons.append(ribbon)
 		_ribbon_age.append(0.0)
 	add_child(numbers)
+	add_child(moves)
 
 
 func setup(target: Battle) -> void:
@@ -199,6 +203,7 @@ func show_off(at: Vector3) -> void:
 	_show_splats(0.0)
 	_ribbon(at, at + Vector3.RIGHT)
 	numbers.show_off(at)
+	moves.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -213,6 +218,7 @@ func rest() -> void:
 	for ribbon in _ribbons:
 		ribbon.visible = false
 	numbers.rest()
+	moves.rest()
 
 
 func _exit_tree() -> void:
@@ -403,6 +409,7 @@ func present(delta: float) -> void:
 	_show_splats(delta)
 	_show_ribbons(delta)
 	numbers.present(delta)
+	moves.present(battle.events, delta)
 
 
 func _show_melts(delta: float) -> void:

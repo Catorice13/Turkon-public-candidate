@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="ActionDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+
+[sub_resource type="Resource" id="cut0"]
+script = ExtResource("strike")
+shape = 2
+place = 1
+open_tick = 20
+close_tick = 22
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.15
+
+[sub_resource type="Resource" id="cut1"]
+script = ExtResource("strike")
+shape = 2
+place = 1
+open_tick = 24
+close_tick = 26
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.15
+
+[sub_resource type="Resource" id="cut2"]
+script = ExtResource("strike")
+shape = 2
+place = 1
+open_tick = 28
+close_tick = 30
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.15
+
+[sub_resource type="Resource" id="cut3"]
+script = ExtResource("strike")
+shape = 2
+place = 1
+open_tick = 32
+close_tick = 34
+damage = 6.0
+poise = 1.0
+knockback = 0.0
+hold_ticks = 0
+reach = 1.15
+
+[sub_resource type="Resource" id="close"]
+script = ExtResource("strike")
+shape = 2
+place = 1
+open_tick = 44
+close_tick = 47
+damage = 18.0
+poise = 4.0
+knockback = 0.5
+hold_ticks = 4
+reach = 1.5
+
+[sub_resource type="Resource" id="gather"]
+script = ExtResource("segment")
+gesture = "draw"
+weapon = "sheath"
+
+[sub_resource type="Resource" id="flash"]
+script = ExtResource("segment")
+from_tick = 9
+gesture = "draw"
+weapon = "draw"
+
+[sub_resource type="Resource" id="return"]
+script = ExtResource("segment")
+from_tick = 35
+gesture = "draw"
+weapon = "sheath"
+
+[resource]
+script = ExtResource("action")
+id = &"rift_cut"
+label = "次元斩"
+gesture = "draw"
+strikes = Array[ExtResource("strike")]([SubResource("cut0"), SubResource("cut1"), SubResource("cut2"), SubResource("cut3"), SubResource("close")])
+segments = Array[ExtResource("segment")]([SubResource("gather"), SubResource("flash"), SubResource("return")])
+commit_tick = 8
+total_ticks = 54
+chain_tick = 50
+cancel_tick = 48
+lunge = 0.0
+move_windup = 0.0
+move_active = 0.0
+move_recover = 0.0

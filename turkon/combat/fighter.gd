@@ -53,6 +53,9 @@ var stride := 0.0
 var _attack_wait := 0
 var _skill_wait := 0
 var _dodge_wait := 0
+var _asked: ActionDef
+var _asked_kind: StringName
+var _asked_wait := 0
 var _press_alive := false
 var _rescue_locked := false
 
@@ -140,6 +143,7 @@ func _read_buffers() -> void:
 	_attack_wait = def.attack_buffer_ticks if input.attack else maxi(_attack_wait - passed, 0)
 	_skill_wait = def.attack_buffer_ticks if input.skill else maxi(_skill_wait - passed, 0)
 	_dodge_wait = def.dodge_buffer_ticks if input.dodge else maxi(_dodge_wait - passed, 0)
+	_asked_wait = maxi(_asked_wait - passed, 0)
 	if not input.attack_held:
 		_press_alive = false
 	if input.aim != Vector3.ZERO:
@@ -150,8 +154,19 @@ func _read_buffers() -> void:
 
 # --- 出手 ---------------------------------------------------------------
 
+## 直接要一招，不占攻击键和技能键。正忙时和预输入一样等一会儿。
+func ask(action: ActionDef, kind: StringName) -> void:
+	_asked = action
+	_asked_kind = kind
+	_asked_wait = def.attack_buffer_ticks
+
+
 func _try_start() -> bool:
 	if _try_dodge():
+		return true
+	if _asked_wait > 0:
+		_asked_wait = 0
+		_begin(_asked, _asked_kind)
 		return true
 	if _skill_wait > 0 and weapon.skill_wait == 0 and weapon.recipe().skill != null:
 		_skill_wait = 0
@@ -242,11 +257,11 @@ func _beat_attack() -> Vector3:
 		weapon.actions_committed += 1
 		if run.kind == &"combo":
 			weapon.commit_combo()
-	var forward := facing * run.lunge_step()
+	var forward := run.motion()
 	# 提交前可以随时闪避；提交后要等取消窗口。
 	if (not run.committed or run.clock >= run.def.cancel_tick) and _try_dodge():
 		return Vector3.ZERO
-	if run.clock >= run.def.chain_tick and (_attack_wait > 0 or _skill_wait > 0):
+	if run.clock >= run.def.chain_tick and (_attack_wait > 0 or _skill_wait > 0 or _asked_wait > 0):
 		if _try_start():
 			return forward
 	if run.finished():
@@ -295,6 +310,11 @@ func dodging() -> bool:
 	return state == State.DODGE and state_ticks >= def.dodge_safe.x and state_ticks <= def.dodge_safe.y
 
 
+## 打不中：正在闪避，或招式的这一段写明了无敌。
+func slipping() -> bool:
+	return dodging() or (run != null and run.safe())
+
+
 func _turn() -> void:
 	var want := facing
 	var limit := TURN_RATE * DT
@@ -308,7 +328,7 @@ func _turn() -> void:
 			want = aim
 		State.ATTACK:
 			# 前摇结束时必须正好对准瞄准方向，向身后出手也不会偏。
-			var left := run.def.first_open() - run.clock
+			var left := run.def.turn_tick() - run.clock
 			var beam := run.beam()
 			if left > 0:
 				want = aim
@@ -317,6 +337,8 @@ func _turn() -> void:
 			elif beam != null:
 				want = aim
 				limit = deg_to_rad(beam.beam.turn_deg) * DT
+			elif run.way != Vector3.ZERO:
+				want = run.way
 		State.DODGE:
 			want = dodge_dir
 	var angle := facing.signed_angle_to(want, Vector3.UP)
@@ -360,7 +382,7 @@ func _travel(extra: Vector3) -> void:
 
 ## 返回攻击是否打中。真正扣掉的生命写进 info.lost，护盾全挡时为 0。
 func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: Dictionary) -> bool:
-	if state == State.DOWN or safe > 0 or dodging():
+	if state == State.DOWN or safe > 0 or slipping():
 		return false
 	var lost := minf(maxf(amount - shield, 0.0), hp)
 	shield = maxf(shield - amount, 0.0)

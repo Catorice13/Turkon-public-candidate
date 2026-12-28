@@ -30,6 +30,7 @@ const SauceView = preload("view/sauce_view.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
 const PRACTICE = preload("items/practice.tres")
+const Moves = preload("res://combat/content/moves/all.gd")
 const RoomView = preload("view/room_view.gd")
 const Hud = preload("view/hud.gd")
 const PlayLog = preload("play_log.gd")
@@ -43,6 +44,8 @@ const DUMMY_RETURN := 60
 const SLOT_NAMES := ["头", "中", "尾"]
 ## 按 H 摆出来的一排练习靶，相对木桩的位置。
 const ROW := [Vector3(1.6, 0, 0), Vector3(2.7, 0, 0), Vector3(3.8, 0, 0), Vector3(1.6, 0, 1.3)]
+
+const MOVES_HELP := "\n试招（1P 要装法棍）：6 撑法棍跃起劈下 · 7 次元斩，瞄准处一片斩痕 · 8 影分身冲刺，连穿四次"
 
 var session: Session
 var devices := DeviceInput.new()
@@ -93,6 +96,8 @@ func _ready() -> void:
 	hud.session = session
 	hud.camera = camera
 	hud.help = hud.help.replace("C 换角色", "C 换角色 · V 换新旧木叶")
+	if _tries_moves():
+		hud.help += MOVES_HELP
 	add_child(devices)
 	devices.pointer = func() -> Vector3: return camera.ground_point(get_viewport().get_mouse_position())
 	devices.joined.connect(_join)
@@ -263,6 +268,23 @@ func _keep_dummy() -> void:
 		session.battle.add_foe(Items.DUMMY, _dummy_at())
 
 
+# --- 试招 ---------------------------------------------------------------
+
+## 试招只开在白盒房本身；继承它的地牢、早市和商场都没有这几个键。
+func _tries_moves() -> bool:
+	return (get_script() as Script).get_base_script() == null
+
+
+func _try_move(index: int) -> void:
+	var fighter := session.battle.fighters[0]
+	if fighter.weapon.def.attack_source != "melee":
+		_say("试招要装法棍，先按 1")
+		return
+	var move: Resource = Moves.ALL[index]
+	fighter.ask(move, &"trial")
+	_say(move.label)
+
+
 # --- 试酱 ---------------------------------------------------------------
 
 ## 给某名玩家的武器装上一组酱，依次是头、中、尾。
@@ -403,6 +425,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_swap_weapon(event.physical_keycode - KEY_1)
 		KEY_3, KEY_4, KEY_5:
 			_next_sauce(1 if event.shift_pressed else 0, event.physical_keycode - KEY_3)
+		KEY_6, KEY_7, KEY_8:
+			if _tries_moves():
+				_try_move(event.physical_keycode - KEY_6)
 		KEY_0:
 			_season(1 if event.shift_pressed and session.battle.fighters.size() > 1 else 0, [])
 		KEY_U:

@@ -6,8 +6,13 @@ const ShotDef = preload("shot_def.gd")
 const BeamDef = preload("beam_def.gd")
 
 enum Shape { ARC, LINE, RING, SHOT, BOX, CONTACT }
+## 落在哪里。FRONT 是身前。AIM 是提交那一刻锁定的瞄准处，之后不跟着敌人跑。
+## PATH 是这一招各段走过的路，半边宽 width 的一半；形状不起作用。
+## 后两种只管打人，不切弹、不发弹。
+enum Place { FRONT, AIM, PATH }
 
 @export var shape := Shape.ARC
+@export var place := Place.FRONT
 @export_range(0, 240) var open_tick := 7
 @export_range(0, 1200) var close_tick := 11
 ## -1 沿用受击者默认保护时间。

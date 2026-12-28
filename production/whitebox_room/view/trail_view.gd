@@ -33,6 +33,8 @@ class Sample:
 	var life := LIFE
 	## 锋口外面溅起来多高，越重的招越高。
 	var crest := 0.0
+	## 竖着抡时绕着转的中心，平着扫时没有。
+	var pivot := Vector3.INF
 
 
 ## 箭头突刺留在空中的箭头。
@@ -187,6 +189,8 @@ func _record(run: AttackRun, motion: Vector3) -> void:
 		var middle := weapon.fighter.global_position
 		sample.root = weapon.hub.lerp(Vector3(middle.x, weapon.hub.y, middle.z), 0.45 * _paint)
 	sample.born = _age
+	if weapon.upright:
+		sample.pivot = weapon.pivot
 	sample.tint = _tint
 	sample.paint = _paint
 	sample.life = lerpf(LIFE, SAUCE_LIFE, _paint)
@@ -218,6 +222,11 @@ func _draw_strip(a: Sample, b: Sample) -> void:
 		var root_b := _around(middle, a.root, b.root, v)
 		var tip_a := _around(middle, a.tip, b.tip, u)
 		var tip_b := _around(middle, a.tip, b.tip, v)
+		if a.pivot.is_finite() and b.pivot.is_finite():
+			root_a = _over(a, b, a.root, b.root, u)
+			root_b = _over(a, b, a.root, b.root, v)
+			tip_a = _over(a, b, a.tip, b.tip, u)
+			tip_b = _over(a, b, a.tip, b.tip, v)
 		var rim_a := root_a.lerp(tip_a, 0.84)
 		var rim_b := root_b.lerp(tip_b, 0.84)
 		var x := lerpf(a.along, b.along, u)
@@ -298,6 +307,15 @@ func _point(at: Vector3, color: Color, uv: Vector2, state: Vector2) -> void:
 ## 1 是刚画下，0 是该消失了。
 func _fade(a: Sample, b: Sample, t: float) -> float:
 	return clampf(1.0 - (_age - lerpf(a.born, b.born, t)) / b.life, 0.0, 1.0)
+
+
+## 竖着抡：绕身体中心在空间里转过去。
+static func _over(a: Sample, b: Sample, from: Vector3, to: Vector3, t: float) -> Vector3:
+	var one := from - a.pivot
+	var two := to - b.pivot
+	if one.length() < 0.05 or two.length() < 0.05 or one.normalized().dot(two.normalized()) < -0.95:
+		return from.lerp(to, t)
+	return a.pivot.lerp(b.pivot, t) + one.normalized().slerp(two.normalized(), t) * lerpf(one.length(), two.length(), t)
 
 
 static func _around(middle: Vector3, a: Vector3, b: Vector3, t: float) -> Vector3:

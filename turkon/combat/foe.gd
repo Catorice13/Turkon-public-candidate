@@ -177,7 +177,7 @@ func _attack() -> Vector3:
 	if target != null and run.clock < run.def.first_open() * 0.6:
 		track(6.0)
 	run.advance(battle)
-	var motion := facing * run.lunge_step()
+	var motion := run.motion()
 	if run.finished():
 		recover()
 	return motion
@@ -205,7 +205,7 @@ func _face(direction: Vector3, rate: float) -> void:
 
 
 func hurt(amount: float, away: Vector3, knockback: float, impact: float, _info: Dictionary) -> bool:
-	if state == State.ENTER or hp <= 0.0:
+	if state == State.ENTER or hp <= 0.0 or (run != null and run.safe()):
 		return false
 	hp = maxf(hp - amount, 0.0)
 	flash = 6

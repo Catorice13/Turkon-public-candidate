@@ -72,6 +72,9 @@ var _drive := 0.0
 var _stuck := 0.0
 var _tread := Tread.STEP
 var _dash_age := 0.0
+## 这是哪一次冲。影分身那种一段接一段的冲，每段都重新蹬一次地。
+var _dash_id := 0
+var _again := false
 var _dash_front := 0
 var _skid := 0.0
 var _skid_age := 9.0
@@ -108,7 +111,12 @@ func _compose(delta: float) -> void:
 	_was = at
 	_sense(moved, delta)
 	var tread := _choose_tread()
-	if tread != _tread:
+	_again = false
+	if tread == Tread.DASH:
+		var id := 0 if fighter.run == null else fighter.run.id * 16 + fighter.run.segment_index() + 1
+		_again = tread == _tread and id != _dash_id
+		_dash_id = id
+	if tread != _tread or _again:
 		_change_tread(tread, at, moved, delta)
 	match _tread:
 		Tread.RUN:
@@ -203,9 +211,9 @@ func _sense(moved: Vector3, delta: float) -> void:
 
 func _choose_tread() -> Tread:
 	var speed_now := _go.length()
+	if rush() != Vector3.ZERO:
+		return Tread.DASH
 	match fighter.state:
-		Fighter.State.DODGE:
-			return Tread.DASH
 		Fighter.State.DOWN:
 			return Tread.STEP
 		Fighter.State.FREE:
@@ -221,9 +229,9 @@ func _choose_tread() -> Tread:
 
 ## 髋的位置、上身（胸、头、手）、髋的朝向，各从哪里来。
 func _choose_sources() -> Array:
+	if rush() != Vector3.ZERO:
+		return [From.DASH, From.DASH, From.DASH]
 	match fighter.state:
-		Fighter.State.DODGE:
-			return [From.DASH, From.DASH, From.DASH]
 		Fighter.State.FREE:
 			var one := From.RUN if _tread == Tread.RUN else From.STAND
 			return [one, one, one]
@@ -241,7 +249,15 @@ func _span(to: From) -> float:
 		From.STAND:
 			return 0.24
 	if fighter.state == Fighter.State.ATTACK:
-		var left := (fighter.run.def.first_open() - fighter.run.clock - 1.0) / fighter.run.rate
+		var open := fighter.run.def.first_open()
+		if not fighter.run.def.segments.is_empty():
+			# 分段的招中途也会换来源，赶在下一次打击之前接完。
+			for strike in fighter.run.def.strikes:
+				open = strike.open_tick
+				if open > fighter.run.clock:
+					break
+			open = open if open > fighter.run.clock else fighter.run.clock + 9
+		var left := (open - fighter.run.clock - 1.0) / fighter.run.rate
 		return clampf(left / 60.0, 0.0, 0.14)
 	return 0.14
 
@@ -327,10 +343,10 @@ const DASH_KEYS := [
 	[1.00, 0.44, 0.690, 0.22, 0.08]]
 
 func _dash_body(age: float) -> Body:
-	var u := clampf(age / (fighter.def.dodge_ticks / 60.0), 0.0, 1.0)
+	var u := clampf(age / (rush_ticks() / 60.0), 0.0, 1.0)
 	var key := _between_keys(u)
 	var body := Body.new()
-	body.yaw = _yaw_of(fighter.dodge_dir)
+	body.yaw = _yaw_of(rush())
 	# 前脚那一侧的髋往前送，对侧的肩和手往前探，整个人拉成一条线。
 	var fore := _side(_dash_front)
 	var open := sin(clampf(u / 0.9, 0.0, 1.0) * PI)
@@ -382,8 +398,9 @@ func _assemble(at: Vector3, old: Body, sources: Array, delta: float) -> void:
 	var turn_from := [sources[2], sources[1], sources[1]]
 	var old_spots := [_sources[0], _sources[1], _sources[1], _sources[1], _sources[1]]
 	var old_turns := [_sources[2], _sources[1], _sources[1]]
-	# 掉头重新对过步子，也当成换了一次来源。
-	var again := _pivot and _tread == Tread.RUN
+	# 掉头重新对过步子、一段冲接着下一段冲，也当成换了一次来源。
+	var again := (_pivot and _tread == Tread.RUN) or _again
+	var same := From.DASH if _again else From.RUN
 	if sources != _sources or again:
 		var ago := {}
 		for which: From in sources:
@@ -391,19 +408,19 @@ func _assemble(at: Vector3, old: Body, sources: Array, delta: float) -> void:
 				ago[which] = _source(which, old, delta, true)
 		var rate := 1.0 / maxf(delta, 0.001)
 		for i in 5:
-			if spot_from[i] != old_spots[i] or (again and spot_from[i] == From.RUN):
+			if spot_from[i] != old_spots[i] or (again and spot_from[i] == same):
 				var gone: Vector3 = _out.spots[i] - ago[spot_from[i]].spots[i]
 				var drift: Vector3 = (_out.spots[i] - _out_before.spots[i]) - (now[spot_from[i]].spots[i] - ago[spot_from[i]].spots[i])
 				# 势头带来的冲过头最多 16 厘米：过渡越短，能接住的速度越大。
 				var span := _span(spot_from[i])
 				_spot_carry[i].start(gone, (drift * rate).limit_length(clampf(1.52 / maxf(span, 0.01), 6.0, 18.0)), span)
 		for i in 3:
-			if turn_from[i] != old_turns[i] or (again and turn_from[i] == From.RUN):
+			if turn_from[i] != old_turns[i] or (again and turn_from[i] == same):
 				var one: Quaternion = ago[turn_from[i]].turns[i]
 				var two: Quaternion = now[turn_from[i]].turns[i]
 				var drift := Carry.between(_out.turns[i], _out_before.turns[i]) - Carry.between(two, one)
 				_turn_carry[i].start(Carry.between(_out.turns[i], one), (drift * rate).limit_length(16.0), _span(turn_from[i]))
-		if (sources[1] == From.DASH) != (_sources[1] == From.DASH):
+		if _again or (sources[1] == From.DASH) != (_sources[1] == From.DASH):
 			var one: float = ago[sources[1]].yaw
 			var drift := angle_difference(_out_before.yaw, _out.yaw) - angle_difference(one, now[sources[1]].yaw)
 			_yaw_carry.start(Vector3(angle_difference(one, _out.yaw), 0, 0), Vector3(clampf(drift * rate, -20.0, 20.0), 0, 0), 0.10 if sources[1] == From.DASH else minf(_span(sources[1]), 0.12))
@@ -556,7 +573,7 @@ func _change_tread(to: Tread, at: Vector3, moved: Vector3, delta: float) -> void
 					_lift_off(i, _run_foot(i, at, _cycle)[0] - moved, _run_foot(i, at, _cycle)[1], moved, delta, 0.15)
 		Tread.DASH:
 			_dash_age = 0.0
-			var way := fighter.dodge_dir
+			var way := rush()
 			var reach_l := (_soles[0].ankle - at).dot(way) + (0.0 if _soles[0].planted else 0.12)
 			var reach_r := (_soles[1].ankle - at).dot(way) + (0.0 if _soles[1].planted else 0.12)
 			_dash_front = 0 if reach_l > reach_r else 1
@@ -628,7 +645,7 @@ func _touch(i: int, spot: Vector3) -> void:
 
 func _toe_yaw() -> float:
 	if _tread == Tread.DASH:
-		return _yaw_of(fighter.dodge_dir)
+		return _yaw_of(rush())
 	return _yaw_of(forward) + (_swivel if _tread == Tread.RUN else _hip_yaw)
 
 
@@ -660,8 +677,8 @@ func _run_feet(at: Vector3, moved: Vector3, delta: float) -> void:
 
 ## 冲刺时脚该在哪：前脚往前探再落地，后脚蹬完拖在身后。返回 [踝, 脚尖下压, 是否触地]。
 func _dash_foot(i: int, at: Vector3, age: float) -> Array:
-	var u := clampf(age / (fighter.def.dodge_ticks / 60.0), 0.0, 1.0)
-	var way := fighter.dodge_dir
+	var u := clampf(age / (rush_ticks() / 60.0), 0.0, 1.0)
+	var way := rush()
 	var side := way.cross(Vector3.UP) * _side(i) * 0.065
 	if i == _dash_front:
 		var x := lerpf(0.12, 0.40, smoothstep(0.0, 0.40, u))
