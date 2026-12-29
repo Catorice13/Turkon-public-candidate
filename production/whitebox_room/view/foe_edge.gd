@@ -79,7 +79,8 @@ static func dangerous(foe: Foe) -> bool:
 	if not foe.alive() or foe.state != Foe.State.ATTACK or foe.run == null:
 		return false
 	for strike in foe.run.def.strikes:
-		if strike.shape == Strike.Shape.SHOT and strike.beam == null:
+		# 弹和冲击波放出去以后，危险在它们自己身上，不在敌人身上。
+		if strike.shape == Strike.Shape.WAVE or (strike.shape == Strike.Shape.SHOT and strike.beam == null):
 			if _pending_shot(strike, foe.run.clock):
 				return true
 		elif foe.run.clock <= strike.close_tick:

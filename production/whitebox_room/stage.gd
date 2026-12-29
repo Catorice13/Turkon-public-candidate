@@ -15,6 +15,7 @@ const DUELS := {
 	"ice": preload("res://combat/content/ice.tres"),
 	"chocolate": preload("res://combat/content/chocolate.tres"),
 	"tea": preload("res://combat/content/tea.tres"),
+	"qingtuan": preload("res://combat/content/qingtuan.tres"),
 }
 const THICK := 0.4
 const TALL := 3.0
@@ -32,6 +33,8 @@ const STALLS := [
 	[Vector3(3.0, 0, -18.0), Vector3(3.4, 0.95, 1.1), 0.35], [Vector3(-5.5, 0, 11.0), Vector3(1.1, 0.95, 3.2), 0.0],
 	[Vector3(5.5, 0, 9.5), Vector3(3.0, 0.95, 1.1), -0.3], [Vector3(-4.0, 0, 18.5), Vector3(3.0, 0.95, 1.1), 0.0]]
 
+## 这次实际摆出来的摊台。首领要大范围跳压，它的对练房不摆。
+var stalls: Array = STALLS
 ## 供画面使用的墙段：起点、终点、是否远侧高墙。
 var walls: Array[Array] = []
 
@@ -45,12 +48,14 @@ func build(session: Session, duel := "") -> void:
 	if DUELS.has(duel):
 		for room in [north, south]:
 			room.waves = [[DUELS[duel]]] as Array[Array]
+		if DUELS[duel].rank == DUELS[duel].Rank.BOSS:
+			stalls = []
 		for i in session.start_points.size():
 			session.start_points[i] += Vector3(10, 0, -1)
 	_ring(session, NORTH, [NORTH_DOOR], true)
 	_ring(session, SOUTH, [SOUTH_DOOR], false)
 	_ring(session, HALL, [NORTH_DOOR, SOUTH_DOOR], false)
-	for stall in STALLS:
+	for stall in stalls:
 		_box(session, stall[0] + Vector3.UP * stall[1].y * 0.5, stall[1], stall[2])
 
 

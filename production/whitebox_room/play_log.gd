@@ -240,6 +240,12 @@ func step(events: Array, logic_ms: float) -> void:
 				_first("敌人 " + e.foe.def.label)
 			&"shed":
 				line("%s 甩面后 %.1f 血，余 %d 张" % [e.foe.def.label, e.hp, e.sheets])
+			&"broken":
+				line("%s 第 %d 次破韧，倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.nth, e.ticks / 60.0, e.foe.hp])
+			&"spent":
+				line("%s 打完一轮累瘫，剩 %.0f 血" % [e.foe.def.label, e.foe.hp])
+			&"wave":
+				_first("冲击波 " + e.wave.def.id)
 			&"fire":
 				_first("飞行物 " + e.shot.id)
 			&"commit":

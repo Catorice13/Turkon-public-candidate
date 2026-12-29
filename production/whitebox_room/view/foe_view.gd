@@ -9,6 +9,7 @@ const Chocolate = preload("foes/chocolate.gd")
 const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
 const Tea = preload("../../enemies/mall_four/tea/tea.gd")
+const Qingtuan = preload("foes/qingtuan.gd")
 const StandIn = preload("foes/stand_in.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
@@ -47,6 +48,8 @@ func setup(target: Foe) -> void:
 		_actor = Lasagna.new()
 	elif key == &"tea":
 		_actor = Tea.new()
+	elif key == &"qingtuan":
+		_actor = Qingtuan.new(foe.def)
 	elif key in [&"lasagna", &"ice"]:
 		push_warning("缺少 %s 模型，暂用动作替身。" % key)
 		_actor = StandIn.new(key)
@@ -91,6 +94,9 @@ func setup(target: Foe) -> void:
 	_warn = Models.part(plane, _paint)
 	_warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_warn)
+	if _actor is Qingtuan:
+		for mark in _actor.ground():
+			add_child(mark)
 
 
 ## 预热用：受击闪白和预警圈同时亮出来。
@@ -99,6 +105,8 @@ func show_off(with_frost := false) -> void:
 	edge.set_edge(Edge.WARNING)
 	_warn.visible = true
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
+	if _actor is Qingtuan:
+		_actor.show_off()
 	for mesh in _meshes:
 		mesh.material_overlay = _flash
 	if with_frost and _meshes.size() > 1:
@@ -185,7 +193,10 @@ func present(delta: float) -> void:
 
 
 func _show_warning(t: float, on: bool) -> void:
-	_warn.visible = on
+	# 一招好几跳，地上的提示由它自己画。
+	_warn.visible = on and not _actor is Qingtuan
+	if _actor is Qingtuan:
+		return
 	var strike := foe.run.def.strikes[0]
 	var facing := foe.facing
 	var turn := Basis(facing.cross(Vector3.UP), Vector3.UP, -facing)

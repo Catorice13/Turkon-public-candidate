@@ -1,0 +1,42 @@
+extends RefCounted
+## 一圈已经放出去的冲击波。中心从此固定，与放出者之后去哪无关。
+
+const WaveDef = preload("data/wave_def.gd")
+
+static var _next_id := 1
+
+var id := 0
+var def: WaveDef
+var team: StringName
+var at := Vector3.ZERO
+## 环中线离中心多远。判定和画面都只读它。
+var radius := 0.0
+var owner: Node3D
+var action_id := 0
+var source: StringName = &"melee"
+## 已经从谁身上过去了。打中、闪过都算，每人只算一次。
+var passed := {}
+var over := false
+
+
+func _init(definition: WaveDef) -> void:
+	id = _next_id
+	_next_id += 1
+	def = definition
+	radius = def.start
+
+
+## 往外走一步，返回走之前的半径。
+func grow() -> float:
+	var before := radius
+	radius += def.speed / 60.0
+	over = radius >= def.reach
+	return before
+
+
+## 从 before 走到现在的这一步里，环有没有扫过一个站在 point、半径 body 的人。
+func sweeps(before: float, point: Vector3, body: float) -> bool:
+	var away := point - at
+	away.y = 0.0
+	var distance := away.length()
+	return distance + body >= before - def.band * 0.5 and distance - body <= radius + def.band * 0.5

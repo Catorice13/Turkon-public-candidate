@@ -7,6 +7,7 @@ const Foe = preload("res://combat/foe.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
 const BeamDef = preload("res://combat/data/beam_def.gd")
+const WaveDef = preload("res://combat/data/wave_def.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const WeaponInstance = preload("res://combat/weapon_instance.gd")
 const ActorView = preload("view/actor_view.gd")
@@ -41,7 +42,7 @@ func gather(sources: Array) -> Array[Array]:
 			pearl.look = &"pearl"
 			sources.append(pearl)
 	# 酱随时可能换上，每个场景都带着它们一起预热。
-	var out := from_data(sources + [Sauces.ALL], {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot], BeamDef: ["光束", _beam]})
+	var out := from_data(sources + [Sauces.ALL], {FoeDef: ["敌人", _foe], ShotDef: ["飞行物", _shot], BeamDef: ["光束", _beam], WaveDef: ["冲击波", _wave]})
 	for look: ActorView.Look in ActorView.Look.values():
 		for weapon: Resource in _room.WEAPONS:
 			# 新旧两版都备好，按 V 切换时也不卡。
@@ -115,6 +116,15 @@ func _beam(shelf: Node3D, at: Vector3, def: BeamDef) -> void:
 	var from := shelf.global_position + at + Vector3.UP
 	view.aim(from, from + Vector3.RIGHT * 0.6, def.radius, def.look)
 	view.present(0.0)
+
+
+func _wave(shelf: Node3D, at: Vector3, _def: WaveDef) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("view/wave.gdshader")
+	paint.render_priority = 2
+	var plane := Models.part(PlaneMesh.new(), paint, at)
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shelf.add_child(plane)
 
 
 func _gate(shelf: Node3D, at: Vector3) -> void:

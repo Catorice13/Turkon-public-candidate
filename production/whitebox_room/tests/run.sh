@@ -10,6 +10,7 @@ one() {
 }
 one combat combat_test &
 one enemy enemy_test &
+one qingtuan qingtuan_test &
 one enemy-views enemy_view_test &
 for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &

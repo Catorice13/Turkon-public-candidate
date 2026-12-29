@@ -29,7 +29,7 @@ func setup(target: Session, stage: Stage) -> void:
 		var tall: float = 2.6 if item[2] else 0.42
 		_block((from + to) * 0.5 + Vector3.UP * tall * 0.5, Vector3(from.distance_to(to), tall, Stage.THICK), from, to, wall)
 		_block((from + to) * 0.5 + Vector3.UP * (tall + 0.04), Vector3(from.distance_to(to) + 0.08, 0.08, Stage.THICK + 0.1), from, to, cap)
-	for stall in Stage.STALLS:
+	for stall in stage.stalls:
 		_stall(stall)
 	for room in session.rooms:
 		for door in room.doors:

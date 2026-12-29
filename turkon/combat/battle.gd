@@ -6,6 +6,7 @@ const InputFrame = preload("input_frame.gd")
 const Fighter = preload("fighter.gd")
 const Foe = preload("foe.gd")
 const Shot = preload("shot.gd")
+const Wave = preload("wave.gd")
 const AttackRun = preload("attack_run.gd")
 const WeaponPath = preload("weapon_path.gd")
 const PartyFrame = preload("party_frame.gd")
@@ -13,6 +14,7 @@ const ActionDef = preload("data/action_def.gd")
 const StrikeDef = preload("data/strike_def.gd")
 const ShotDef = preload("data/shot_def.gd")
 const FoeDef = preload("data/foe_def.gd")
+const WaveDef = preload("data/wave_def.gd")
 const Pantry = preload("pantry.gd")
 const TriggerHub = preload("triggers/trigger_hub.gd")
 const Reporter = preload("triggers/reporter.gd")
@@ -30,6 +32,8 @@ const CELL := 2.0
 var fighters: Array[Fighter] = []
 var foes: Array[Foe] = []
 var shots: Array[Shot] = []
+## 正在往外走的冲击波，可以同时有好几圈。
+var waves: Array[Wave] = []
 var events: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var ticks := 0
@@ -106,15 +110,21 @@ func step(frames: Array) -> void:
 	_separate()
 	_reached.clear()
 	_step_shots()
+	_step_waves()
 	# 触发在清理死者之前结算完，道具打死的敌人当步就按死亡处理。
 	_reporter.close_step()
 	triggers.settle()
+	var fell := false
 	for foe: Foe in foes.duplicate():
-		if not foe.alive():
+		if not foe.alive() and foe.gives_in():
+			fell = true
 			foes.erase(foe)
 			foe.on_down()
 			note(&"foe_down", {"foe": foe, "at": foe.global_position})
 			foe.queue_free()
+	# 清场以后，还在路上的冲击波不再伤人。
+	if fell and enemies_left() == 0:
+		waves.clear()
 
 
 ## 一切事件的唯一出口：画面和触发系统看到的是同一件事。
@@ -129,6 +139,7 @@ func clear_foes() -> void:
 		foe.queue_free()
 	foes.clear()
 	shots.clear()
+	waves.clear()
 	beams.clear()
 	patches.clear()
 
@@ -359,8 +370,12 @@ func _targets(team: StringName) -> Array:
 ## 结算一次打击窗口的一步，返回顿帧。
 func strike(run: AttackRun, index: int) -> int:
 	var s := run.def.strikes[index]
-	if s.shape == StrikeDef.Shape.CONTACT:
-		# 接触在移动到新位置之后算。
+	if s.shape in [StrikeDef.Shape.CONTACT, StrikeDef.Shape.SWEEP]:
+		# 接触和身子扫过在移动到新位置之后算。
+		return 0
+	if s.shape == StrikeDef.Shape.WAVE:
+		if run.clock == s.open_tick:
+			launch_wave(s.wave, run.owner.team, run.owner.global_position, run)
 		return 0
 	if s.place != StrikeDef.Place.FRONT:
 		return _strike_away(run, index)
@@ -405,7 +420,7 @@ func _connect(run: AttackRun, index: int, target: Node3D, from: Vector3, facing:
 		"action": run.id, "strike": index, "weapon": run.weapon_id,
 		"source": run.source, "owner": run.owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
 		return 0
-	if target is Foe and not target.armored():
+	if target is Foe and target.jolts():
 		target.hold = s.hold_ticks
 	if s.back_shot != null:
 		var way := target.global_position - from
@@ -471,6 +486,24 @@ func contact(run: AttackRun, index: int) -> void:
 					"owner": run.owner, "safe_ticks": s.safe_ticks}):
 					record.y = ticks + s.every_ticks
 		run.struck[index][fighter] = record
+
+
+## 身子这一步盖住从 from 到 to 的一段，粗细按打击的 width，两头是圆的。画面画的也是这一段。
+## 一次打击对一个人最多打中一次。闪过去不算打中，还留在里面照样会挨。
+func sweep(run: AttackRun, index: int, from: Vector3, to: Vector3) -> void:
+	var s := run.def.strikes[index]
+	var origin := run.owner.global_position
+	var covers := func(at: Vector3, radius: float) -> bool:
+		return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= s.width * 0.5 + radius and clear_line(origin, at)
+	for target: Node3D in _targets(run.owner.team).duplicate():
+		if run.struck[index].has(target) or not covers.call(target.global_position, target.radius()):
+			continue
+		if deal(target, Geometry3D.get_closest_point_to_segment(target.global_position, from, to), s.damage * run.power, s.knockback, s.poise, {
+			"action": run.id, "strike": index, "weapon": run.weapon_id, "source": run.source,
+			"owner": run.owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
+			run.struck[index][target] = true
+	if run.owner.team == &"foes" and _dodge_open():
+		_graze(covers)
 
 
 ## 一切伤害的唯一出口。返回是否打中。
@@ -692,6 +725,35 @@ func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3, sh
 	shots.append(shot)
 	_shot_span = maxf(_shot_span, maxf(def.radius, def.span * 0.5) + def.speed * DT)
 	return shot
+
+
+## 在 at 放出一圈冲击波。中心就此固定，放出者可以马上接下一招。
+func launch_wave(def: WaveDef, team: StringName, at: Vector3, run: AttackRun = null) -> Wave:
+	var wave := Wave.new(def)
+	wave.team = team
+	wave.at = Vector3(at.x, 0.0, at.z)
+	if run != null:
+		wave.owner = run.owner
+		wave.action_id = run.id
+		wave.source = run.source
+	waves.append(wave)
+	note(&"wave", {"wave": wave, "at": wave.at})
+	return wave
+
+
+## 环扫到谁就结算谁，一圈对一个人只结算一次：打中，或被他用无敌时间穿过去。
+## 完美闪避只看人有没有真的碰到环，不看他刚离开的位置，否则一路往外逃也会算。
+func _step_waves() -> void:
+	for wave in waves:
+		var before := wave.grow()
+		for target: Node3D in _targets(wave.team).duplicate():
+			if wave.passed.has(target) or not wave.sweeps(before, target.global_position, target.radius()) or not clear_line(wave.at, target.global_position):
+				continue
+			wave.passed[target] = true
+			deal(target, wave.at, wave.def.damage, wave.def.knockback, 0.0, {
+				"action": wave.action_id, "strike": -1, "weapon": 0, "source": wave.source,
+				"owner": wave.owner, "wave": wave.id, "safe_ticks": wave.def.safe_ticks})
+	waves = waves.filter(func(wave: Wave) -> bool: return not wave.over)
 
 
 func _step_shots() -> void:

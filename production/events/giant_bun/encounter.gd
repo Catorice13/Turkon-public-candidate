@@ -250,6 +250,8 @@ func _spawn_wave() -> void:
 	def.rank = FoeDef.Rank.ELITE
 	def.radius = draw.diameter * 0.42
 	def.weight = 5.0
+	# 精英改成打空韧性条才破韧、一破就倒几秒。沿用普通敌人的 3 点会两下就倒，先给一个占位值。
+	def.poise = 20.0
 	def.max_hp = 96.0 + 36.0 * (fighters.size() - 1)
 	def.attack_range = 6.5
 	def.keep_range = Vector2(1.85, 2.5)

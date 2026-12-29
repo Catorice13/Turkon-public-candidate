@@ -1,0 +1,343 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/wave_def.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/foes/qingtuan.gd" id="qingtuan"]
+
+[sub_resource type="Resource" id="ripple"]
+script = ExtResource("wave")
+id = &"ripple"
+start = 0.85
+reach = 9.0
+speed = 6.0
+band = 0.35
+damage = 12.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="one_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 85
+close_tick = 87
+damage = 16.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.35
+cuts_shots = false
+
+[sub_resource type="Resource" id="one_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 94
+close_tick = 94
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("ripple")
+
+[sub_resource type="Resource" id="one_squash"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="one_air"]
+script = ExtResource("segment")
+from_tick = 37
+gesture = "slam"
+lift = 2.6
+
+[sub_resource type="Resource" id="one_land"]
+script = ExtResource("segment")
+from_tick = 85
+gesture = "slam"
+
+[sub_resource type="Resource" id="qingtuan_hop"]
+script = ExtResource("action")
+id = &"qingtuan_hop"
+label = "跳跃碾压 · 单跳"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("one_slam"), SubResource("one_wave")])
+segments = Array[ExtResource("segment")]([SubResource("one_squash"), SubResource("one_air"), SubResource("one_land")])
+commit_tick = 37
+total_ticks = 118
+chain_tick = 118
+cancel_tick = 118
+lunge = 0.0
+aim_reach = 7.0
+
+[sub_resource type="Resource" id="low_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 71
+close_tick = 73
+damage = 14.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.35
+cuts_shots = false
+
+[sub_resource type="Resource" id="mid_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 134
+close_tick = 136
+damage = 14.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.35
+cuts_shots = false
+
+[sub_resource type="Resource" id="high_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 217
+close_tick = 219
+damage = 20.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.6
+cuts_shots = false
+
+[sub_resource type="Resource" id="high_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 226
+close_tick = 226
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("ripple")
+
+[sub_resource type="Resource" id="low_squash"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="low_air"]
+script = ExtResource("segment")
+from_tick = 31
+gesture = "slam"
+lift = 2.0
+
+[sub_resource type="Resource" id="low_land"]
+script = ExtResource("segment")
+from_tick = 71
+gesture = "slam"
+
+[sub_resource type="Resource" id="mid_squash"]
+script = ExtResource("segment")
+from_tick = 80
+gesture = "slam"
+
+[sub_resource type="Resource" id="mid_air"]
+script = ExtResource("segment")
+from_tick = 94
+gesture = "slam"
+lift = 2.0
+
+[sub_resource type="Resource" id="mid_land"]
+script = ExtResource("segment")
+from_tick = 134
+gesture = "slam"
+
+[sub_resource type="Resource" id="high_squash"]
+script = ExtResource("segment")
+from_tick = 143
+gesture = "slam"
+
+[sub_resource type="Resource" id="high_air"]
+script = ExtResource("segment")
+from_tick = 163
+gesture = "slam"
+lift = 3.6
+
+[sub_resource type="Resource" id="high_land"]
+script = ExtResource("segment")
+from_tick = 217
+gesture = "slam"
+
+[sub_resource type="Resource" id="qingtuan_triple"]
+script = ExtResource("action")
+id = &"qingtuan_triple"
+label = "跳跃碾压 · 三连跳"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("low_slam"), SubResource("mid_slam"), SubResource("high_slam"), SubResource("high_wave")])
+segments = Array[ExtResource("segment")]([SubResource("low_squash"), SubResource("low_air"), SubResource("low_land"), SubResource("mid_squash"), SubResource("mid_air"), SubResource("mid_land"), SubResource("high_squash"), SubResource("high_air"), SubResource("high_land")])
+commit_tick = 31
+total_ticks = 250
+chain_tick = 250
+cancel_tick = 250
+lunge = 0.0
+aim_reach = 7.0
+
+[sub_resource type="Resource" id="snap1"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 51
+close_tick = 61
+damage = 14.0
+knockback = 0.6
+width = 1.2
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="aim1"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "lob"
+
+[sub_resource type="Resource" id="taut1"]
+script = ExtResource("segment")
+from_tick = 19
+gesture = "draw"
+
+[sub_resource type="Resource" id="fly1"]
+script = ExtResource("segment")
+from_tick = 51
+gesture = "thrust"
+
+[sub_resource type="Resource" id="stop1"]
+script = ExtResource("segment")
+from_tick = 62
+gesture = "slam"
+
+[sub_resource type="Resource" id="snap2"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 116
+close_tick = 126
+damage = 14.0
+knockback = 0.6
+width = 1.2
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="aim2"]
+script = ExtResource("segment")
+from_tick = 74
+gesture = "lob"
+
+[sub_resource type="Resource" id="taut2"]
+script = ExtResource("segment")
+from_tick = 88
+gesture = "draw"
+
+[sub_resource type="Resource" id="fly2"]
+script = ExtResource("segment")
+from_tick = 116
+gesture = "thrust"
+
+[sub_resource type="Resource" id="stop2"]
+script = ExtResource("segment")
+from_tick = 127
+gesture = "slam"
+
+[sub_resource type="Resource" id="snap3"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 181
+close_tick = 191
+damage = 14.0
+knockback = 0.6
+width = 1.2
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="aim3"]
+script = ExtResource("segment")
+from_tick = 139
+gesture = "lob"
+
+[sub_resource type="Resource" id="taut3"]
+script = ExtResource("segment")
+from_tick = 153
+gesture = "draw"
+
+[sub_resource type="Resource" id="fly3"]
+script = ExtResource("segment")
+from_tick = 181
+gesture = "thrust"
+
+[sub_resource type="Resource" id="stop3"]
+script = ExtResource("segment")
+from_tick = 192
+gesture = "slam"
+
+[sub_resource type="Resource" id="qingtuan_sling"]
+script = ExtResource("action")
+id = &"qingtuan_sling"
+label = "拉丝弹射"
+gesture = "thrust"
+strikes = Array[ExtResource("strike")]([SubResource("snap1"), SubResource("snap2"), SubResource("snap3")])
+segments = Array[ExtResource("segment")]([SubResource("aim1"), SubResource("taut1"), SubResource("fly1"), SubResource("stop1"), SubResource("aim2"), SubResource("taut2"), SubResource("fly2"), SubResource("stop2"), SubResource("aim3"), SubResource("taut3"), SubResource("fly3"), SubResource("stop3")])
+commit_tick = 19
+total_ticks = 214
+chain_tick = 214
+cancel_tick = 214
+lunge = 0.0
+aim_reach = 10.0
+
+[sub_resource type="Resource" id="turn_one"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 45
+close_tick = 209
+damage = 16.0
+knockback = 0.7
+reach = 3.4
+width = 0.72
+arc_deg = 360.0
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="turn_back"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 234
+close_tick = 398
+damage = 16.0
+knockback = 0.7
+reach = 3.4
+width = 0.72
+arc_deg = 360.0
+side = -1
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="qingtuan_roll"]
+script = ExtResource("action")
+id = &"qingtuan_roll"
+label = "搓条横扫"
+gesture = "spin"
+strikes = Array[ExtResource("strike")]([SubResource("turn_one"), SubResource("turn_back")])
+commit_tick = 45
+total_ticks = 432
+chain_tick = 432
+cancel_tick = 432
+lunge = 0.0
+aim_reach = 3.4
+
+[resource]
+script = ExtResource("foe")
+id = &"qingtuan"
+label = "青团"
+description = "早市首领。糯米外皮的软团子，靠压扁和回弹出招。"
+effect = "跳跃碾压：起跳后落点锁死，回弹时放出一圈冲击波。拉丝弹射：沿着粘住的丝弹过去，连弹三次。搓条横扫：搓成长条转一圈，再反着转回来。打完一轮累瘫。韧性打空会破韧，期间受伤加五成。"
+rank = 2
+behavior = ExtResource("qingtuan")
+max_hp = 900.0
+radius = 0.85
+poise = 30.0
+weight = 12.0
+opener = SubResource("qingtuan_hop")
+attacks = Array[ExtResource("action")]([SubResource("qingtuan_triple"), SubResource("qingtuan_sling"), SubResource("qingtuan_roll")])
+attack_range = 100.0
+keep_range = Vector2(0, 100)
+rest_ticks = Vector2i(30, 30)
+look = &"qingtuan"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 150

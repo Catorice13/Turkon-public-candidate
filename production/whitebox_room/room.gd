@@ -393,6 +393,12 @@ func _react() -> void:
 					camera.shake(0.07)
 			&"reflect":
 				camera.shake(0.12)
+			&"slam":
+				camera.shake(0.09 if e.strike.reach < 1.5 else 0.15)
+			&"splat":
+				camera.shake(0.07)
+			&"broken":
+				camera.shake(0.12)
 			&"foe_down":
 				_drop(e.foe)
 			&"room_locked":

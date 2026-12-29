@@ -5,6 +5,8 @@ uniform vec3 tint : source_color = vec3(0.86, 0.20, 0.12);
 uniform float progress = 0.0;
 uniform float half_angle = 3.2;
 uniform bool lane = false;
+// 出现和消失时用来淡入淡出。
+uniform float presence = 1.0;
 
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
@@ -18,4 +20,5 @@ void fragment() {
 		float edge = smoothstep(.88, .96, max(abs(c.x), abs(c.y)));
 		ALPHA = edge * .7 + .12 + .2 * step(1.0 - UV.y, progress);
 	}
+	ALPHA *= presence;
 }

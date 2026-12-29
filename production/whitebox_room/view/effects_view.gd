@@ -10,6 +10,9 @@ const Lasagna = preload("foes/lasagna.gd")
 const Chocolate = preload("foes/chocolate.gd")
 const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const WARNING = preload("warning.gdshader")
+const WAVE = preload("wave.gdshader")
+const GroundSheet = preload("ground.gd")
+const WAVE_FADE := 0.16
 const SLIDE = preload("slide.gdshader")
 const PATCH_BATCH := 128 # 与 slide.gdshader 的 spots 容量一致。
 const MELT = preload("foes/ice_melt.gdshader")
@@ -45,6 +48,8 @@ var _marks: Array[MeshInstance3D] = []
 var _marked := 0
 ## 落点和已播放秒数。奶油只画在冰面上，不添加新的滑行判定。
 var _melts: Array[Vector4] = []
+## 冲击波编号 → {at, radius, band, speed, open, left}。规则里已经没了的，left 走完才收。
+var _waves := {}
 
 var _sparks := MultiMesh.new()
 var _next := 0
@@ -220,6 +225,7 @@ func show_off(at: Vector3) -> void:
 ## 收起所有还亮着的特效。
 func rest() -> void:
 	_melts.clear()
+	_waves.clear()
 	for mark in _marks:
 		mark.hide()
 	_life.fill(0.0)
@@ -253,7 +259,7 @@ func _mark(at: Vector3, basis: Basis, shader: Shader) -> ShaderMaterial:
 	var material := mark.material_override as ShaderMaterial
 	if material.shader != shader:
 		material.shader = shader
-		material.render_priority = 2 if shader == WARNING else (1 if shader == MELT else 0)
+		material.render_priority = 2 if shader in [WARNING, WAVE] else (1 if shader == MELT else 0)
 	return material
 
 
@@ -405,6 +411,9 @@ func present(delta: float) -> void:
 					_spill(e.run)
 			&"foe_down":
 				_burst(e.at + Vector3.UP * 0.5, 1.1, Color("f7efe2"), 0.34)
+			&"broken":
+				_burst(e.foe.global_position + Vector3.UP * 0.8, 1.6, Color("ffe08a"), 0.34)
+				numbers.word(e.foe.global_position, "破韧", NumbersView.Look.WORD)
 			&"converted":
 				_burst(e.at + Vector3.UP * 0.72, 0.44, Color("84ebcb"), 0.18)
 			&"perfect_dodge":
@@ -423,6 +432,7 @@ func present(delta: float) -> void:
 			_burst(beam.to + Vector3.UP * 0.9, beam.strike.beam.radius * (2.6 if beam.blocked else 1.8), Color("ffe9c4"), 0.14)
 			_splat(beam.from.lerp(beam.to, randf_range(0.25, 1.0)), beam.strike.beam.radius * 2.2, Color("ffeac5" if beam.strike.beam.look == &"milk" else "5c2110"))
 	_show_melts(delta)
+	_show_waves(delta)
 	for i in range(_marked, _marks.size()):
 		_marks[i].hide()
 	_show_sparks(delta)
@@ -445,6 +455,36 @@ func _show_melts(delta: float) -> void:
 		var at := Vector3(spot.x, spot.y, spot.z)
 		var sheet := Basis(Vector3.UP, at.x + at.z).scaled(Vector3(2.4, 1, 2.4))
 		_mark(at, sheet, MELT).set_shader_parameter("age", spot.w / MELT_SECONDS)
+
+
+## 冲击波。半径、环宽和圆心都直接读规则里的那一圈；墙后面打不到，也不画。
+func _show_waves(delta: float) -> void:
+	for wave in battle.waves:
+		if not _waves.has(wave.id):
+			_waves[wave.id] = {"at": wave.at, "band": wave.def.band, "speed": wave.def.speed, "open": GroundSheet.open_ways(battle, wave.at, wave.def.reach + 1.0)}
+		_waves[wave.id].radius = wave.radius
+		_waves[wave.id].left = WAVE_FADE
+		_waves[wave.id].live = battle.ticks
+	for id: int in _waves.keys():
+		var ring: Dictionary = _waves[id]
+		if ring.live != battle.ticks:
+			# 规则已经不算了，只是把画面收掉，不突然消失。
+			ring.left -= delta
+			ring.radius += ring.speed * delta
+			if ring.left <= 0.0:
+				_waves.erase(id)
+				continue
+		_draw_wave(ring.at, ring.radius, ring.band, ring.left / WAVE_FADE, ring.open)
+
+
+func _draw_wave(at: Vector3, radius: float, band: float, strength: float, open: PackedFloat32Array) -> void:
+	var half := radius + band + 0.1
+	var paint := _mark(at, Basis.from_scale(Vector3(half * 2.0, 1, half * 2.0)), WAVE)
+	paint.set_shader_parameter("half_size", half)
+	paint.set_shader_parameter("radius", radius)
+	paint.set_shader_parameter("band", band)
+	paint.set_shader_parameter("strength", strength)
+	paint.set_shader_parameter("open", open)
 
 
 func _glow(color: Color) -> StandardMaterial3D:

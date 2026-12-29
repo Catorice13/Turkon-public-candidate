@@ -1,7 +1,8 @@
 extends CharacterBody3D
 ## 敌人共用的移动、时间线和受击处理。特殊行为由定义选取子类。
 
-enum State { ENTER, ROAM, ATTACK, STAGGER }
+## BROKEN 是精英和首领被打空韧性，SPENT 是首领打完一轮自己累瘫。
+enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT }
 
 const FoeDef = preload("data/foe_def.gd")
 const AttackRun = preload("attack_run.gd")
@@ -17,6 +18,12 @@ var state := State.ENTER
 var state_ticks := 0
 var hp := 0.0
 var poise := 0.0
+## 普通敌人硬直过后，还有多少步不会再被打断。
+var steady := 0
+## 破过几次韧；这一次一共倒多久、还剩多久。
+var breaks := 0
+var broken_ticks := 0
+var broken_left := 0
 var facing := Vector3.FORWARD
 var run: AttackRun
 var target: Node3D
@@ -79,6 +86,11 @@ func freeze() -> void:
 	swept = Vector3.ZERO
 	last_motion = Vector3.ZERO
 	_glide = Vector3.ZERO
+	# 冻结只是把它冻住，破韧照样走完。
+	if state == State.BROKEN:
+		return
+	if state == State.STAGGER:
+		_brace()
 	_enter(State.ROAM)
 
 
@@ -86,6 +98,9 @@ func step() -> void:
 	if not alive():
 		return
 	flash = maxi(flash - 1, 0)
+	# 破韧自己走表：顿帧和冻结都不会让它停住或提前结束。
+	if state == State.BROKEN:
+		_mend()
 	if frozen > 0:
 		frozen -= 1
 		swept = Vector3.ZERO
@@ -93,12 +108,14 @@ func step() -> void:
 	state_ticks += 1
 	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
 	_quiet += 1
-	if _quiet > 90:
+	if _quiet > 90 and not tough():
 		poise = def.poise
 	var motion := Vector3.ZERO
 	if hold > 0:
 		hold -= 1
 	else:
+		# 顿帧时出招停着，稳住的时间也停着。
+		steady = maxi(steady - 1, 0)
 		match state:
 			State.ENTER:
 				if state_ticks >= ENTER_TICKS:
@@ -109,7 +126,10 @@ func step() -> void:
 				motion = _attack()
 			State.STAGGER:
 				if state_ticks >= def.stagger_ticks:
-					poise = def.poise
+					_brace()
+					_enter(State.ROAM)
+			State.SPENT:
+				if state_ticks >= def.spent_ticks:
 					_enter(State.ROAM)
 	var before := global_position
 	var slide: float = battle.floor_speed(before)
@@ -170,12 +190,28 @@ func armored() -> bool:
 	return false
 
 
+## 有韧性条的敌人：零碎攻击打不断，打空才破韧。
+func tough() -> bool:
+	return def.rank != FoeDef.Rank.NORMAL
+
+
+## 挨打时要不要跟着顿帧。首领不顿，否则人一多，它的出招节奏就被打乱了。
+func jolts() -> bool:
+	return not armored() and def.rank != FoeDef.Rank.BOSS
+
+
 func contact_active() -> bool:
 	return false
 
 
 func anchored() -> bool:
 	return def.rooted
+
+
+## 生命打空后由战斗世界问一次：真的倒下就返回 true。
+## 有下一阶段的首领在这里换血条、换形态，再返回 false 留在场上。
+func gives_in() -> bool:
+	return true
 
 
 func on_down() -> void:
@@ -217,8 +253,12 @@ func track(rate: float) -> void:
 
 func recover() -> void:
 	run = null
-	rest = battle.rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
+	_rest_up()
 	_enter(State.ROAM)
+
+
+func _rest_up() -> void:
+	rest = battle.rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
 
 
 func _face(direction: Vector3, rate: float) -> void:
@@ -226,18 +266,70 @@ func _face(direction: Vector3, rate: float) -> void:
 	facing = facing.rotated(Vector3.UP, clampf(angle, -rate * DT, rate * DT)).normalized()
 
 
-func hurt(amount: float, away: Vector3, knockback: float, impact: float, _info: Dictionary) -> bool:
+func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: Dictionary) -> bool:
 	if not vulnerable() or (run != null and run.safe()):
 		return false
+	if state == State.BROKEN:
+		amount *= def.break_damage
+		info["amount"] = amount
 	hp = maxf(hp - amount, 0.0)
 	flash = 6
 	if armored() or frozen > 0:
 		return true
-	_quiet = 0
-	poise -= impact
 	push += away * sqrt(2.0 * PUSH_FADE * knockback / def.weight)
-	if hp > 0.0 and poise <= 0.0 and state != State.STAGGER:
-		run = null
-		rest = maxi(rest, 20)
-		_enter(State.STAGGER)
+	_wear(impact)
 	return true
+
+
+# --- 韧性 ---------------------------------------------------------------
+
+## 削韧。韧性已经归零（被打断、破韧）或还在稳住的时候不累计。累瘫不在此列，照样能削。
+func _wear(impact: float) -> void:
+	_quiet = 0
+	if state == State.STAGGER or state == State.BROKEN or steady > 0:
+		return
+	poise = maxf(poise - impact, 0.0)
+	if hp <= 0.0 or poise > 0.0:
+		return
+	if tough():
+		_break()
+		return
+	run = null
+	# 被打断不算歇过，站稳以后照常歇完再出手。
+	_rest_up()
+	_enter(State.STAGGER)
+
+
+## 从硬直里站稳：韧性回满，一段时间内不再被打断。
+func _brace() -> void:
+	poise = def.poise
+	steady = def.steady_for()
+
+
+## 破韧。原来就倒着的话，直接从倒地接进来，那次倒地算已经用掉。
+func _break() -> void:
+	breaks += 1
+	broken_ticks = _break_length()
+	broken_left = broken_ticks
+	poise = 0.0
+	run = null
+	_enter(State.BROKEN)
+	battle.note(&"broken", {"foe": self, "nth": breaks, "ticks": broken_ticks})
+
+
+## 这次破韧一共倒多久。几个倒地窗口怎么叠加只写在这里：别的窗口剩多久，就加多久。
+func _break_length() -> int:
+	return def.break_for(breaks) + _down_left()
+
+
+## 不算破韧，本来还要在地上躺多久。累瘫、以后的破盾各记各的，在这里相加；它们都不妨碍削韧。
+func _down_left() -> int:
+	return maxi(def.spent_ticks - state_ticks, 0) if state == State.SPENT else 0
+
+
+## 韧性条从空慢慢长满，长满就醒。
+func _mend() -> void:
+	broken_left -= 1
+	poise = def.poise * (1.0 - float(broken_left) / broken_ticks)
+	if broken_left <= 0:
+		_enter(State.ROAM)

@@ -4,6 +4,8 @@ extends Control
 const Fighter = preload("res://combat/fighter.gd")
 const Session = preload("res://rooms/floor_session.gd")
 const Dots = preload("status_dots.gd")
+const PoiseBar = preload("poise_bar.gd")
+const FoeDef = preload("res://combat/data/foe_def.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
 const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
@@ -17,6 +19,7 @@ var note := ""
 ## 右上角的帧率，空着就不显示。
 var speed := ""
 var _note_left := 0.0
+var _clock := 0.0
 const SLOT_NAMES := ["头", "中", "尾"]
 const SHORT := {&"layers": "受伤前 10% 转移伤害", &"snow": "闪避 10% 冻结 · 250%",
 	&"chocolate": "完闪转弹 · 150% · 6 秒", &"pearl": "逐弹 13% 替换 · 150%"}
@@ -35,6 +38,7 @@ func say(text: String) -> void:
 
 
 func present(delta: float) -> void:
+	_clock += delta
 	_note_left -= delta
 	for key: Array in _lit.keys():
 		_lit[key] -= delta
@@ -78,12 +82,18 @@ func _draw() -> void:
 		_text(Vector2(x + 96, y + 43), "金币 %d" % fighter.gold, 14, Color("a8700f"), 104, false)
 		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
 		_over_head(fighter, tint)
+	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS)
+	for i in chiefs.size():
+		_chief(chiefs[i], i)
 	for foe in session.battle.foes:
-		if foe.hp < foe.def.max_hp and foe.state != foe.State.ENTER:
+		if foe.def.rank != FoeDef.Rank.BOSS and (foe.hp < foe.def.max_hp or foe.state == foe.State.BROKEN) and foe.state != foe.State.ENTER:
 			var at := camera.unproject_position(foe.global_position + Vector3.UP * 1.25 * maxf(foe.def.radius * 2.0, 1.0))
 			draw_rect(Rect2(at.x - 26, at.y, 52, 5), Color(0, 0, 0, 0.35))
 			draw_rect(Rect2(at.x - 26, at.y, 52 * foe.hp / foe.def.max_hp, 5), Color("cf4a35"))
-	if help_shown:
+			if foe.tough():
+				PoiseBar.draw(self, Rect2(at.x - 26, at.y + 7, 52, 2.5), foe, _clock)
+	# 打首领时上方让给血条。
+	if help_shown and chiefs.is_empty():
 		_text(Vector2(20, 26), title, 18, ink)
 		var row := 48.0
 		for line in help.split("\n"):
@@ -94,6 +104,25 @@ func _draw() -> void:
 		_text(Vector2(size.x - 206, 27), speed, 15, ink)
 	if _note_left > 0.0:
 		_text(Vector2(0, size.y * 0.20), note, 26, Color(ink, minf(_note_left * 2.0, 1.0)), size.x, true)
+
+
+## 首领：名字、血条，下面一条很细的韧性条。几个首领就往下排几组。
+func _chief(foe: Node3D, row: int) -> void:
+	var wide := clampf(size.x * 0.46, 320.0, 680.0)
+	var x := (size.x - wide) * 0.5
+	var y := 46.0 + 58.0 * row
+	var ink := Color("22343a")
+	draw_rect(Rect2(x - 12, y - 28, wide + 24, 56), Color(1, 1, 1, 0.55))
+	_text(Vector2(x, y - 8), foe.def.label, 18, ink)
+	if foe.state == foe.State.BROKEN:
+		_text(Vector2(x, y - 8), "破韧　伤害 ×%s" % String.num(foe.def.break_damage), 15, Color("a8700f"), wide, true)
+	# 登场时血条跟着它落下来一起涨满。
+	var shown: float = foe.hp / foe.def.max_hp
+	if foe.state == foe.State.ENTER:
+		shown *= smoothstep(0.0, 1.0, float(foe.state_ticks) / foe.ENTER_TICKS)
+	draw_rect(Rect2(x, y, wide, 13), Color(0, 0, 0, 0.22))
+	draw_rect(Rect2(x, y, wide * shown, 13), Color("cf4a35"))
+	PoiseBar.draw(self, Rect2(x, y + 17, wide, 4), foe, _clock)
 
 
 ## 武器上装的酱，每个槽一格。返回占了多高。
