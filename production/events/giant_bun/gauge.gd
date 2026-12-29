@@ -33,7 +33,7 @@ func _draw() -> void:
 			elif enemy.hp < enemy.def.max_hp:
 				_bar(camera.unproject_position(enemy.global_position+Vector3.UP*1.3)-Vector2(23,0),46,enemy.hp/enemy.def.max_hp,Color("e6583d"))
 	if draw.phase == Draw.PRIZE and draw.age >= 24:
-		var nearby := world.nearest_fighter(world.drop)
+		var nearby := world.battle.nearest_fighter(world.drop)
 		if nearby != null and nearby.global_position.distance_to(world.drop) <= Encounter.PICKUP:
 			var p := camera.unproject_position(world.drop + Vector3.UP * 1.54)
 			var points := PackedVector2Array([p-Vector2(7,0),p+Vector2(0,6),p+Vector2(7,0)])

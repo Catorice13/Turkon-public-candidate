@@ -108,6 +108,29 @@ class Mall:
 	extends "stage_view.gd"
 	var plot := 1
 
+	func _flagship(from: World) -> int:
+		# The docks share variant numbers 0-2 with the queues. Only count real
+		# mall frontage; a balcony or a gap behind the wall breaks a shop row.
+		var best := -1
+		var longest := 0.0
+		for room in from.plan.rooms:
+			if room.plot != plot or room.kind != Plan.Kind.FIGHT:
+				continue
+			if best < 0:
+				best = room.index
+			var fit := from.sheet.fittings[room.index]
+			for wall: Walls.Wall in from.sheet.walls[room.index]:
+				if wall.outward.y >= -.95 or (fit is Hall and fit.balcony == wall):
+					continue
+				var width := wall.from.distance_to(wall.to) / wall.behind.size()
+				var run := 0.0
+				for depth in wall.behind:
+					run = run + width if _step_of(depth) == TALLEST else 0.0
+					if run > longest:
+						longest = run
+						best = room.index
+		return best
+
 	func _raise(i: int) -> void:
 		if get_parent().belongs(self,i,plot):
 			super._raise(i)

@@ -30,8 +30,11 @@ class Seat:
 	var device := 0
 	## 两个物理步之间按下又松开的键也要算一次。
 	var tapped := {}
+	var wait_attack := false
+	var wait_interact := false
 
 var seats: Array[Seat] = []
+var allow_join := true
 ## 由视图提供：把鼠标位置换成世界水平面上的点。
 var pointer: Callable
 
@@ -42,7 +45,7 @@ func _init() -> void:
 
 
 func join(source: Source, device := 0) -> int:
-	if seats.size() >= MAX_SLOTS:
+	if not allow_join or seats.size() >= MAX_SLOTS:
 		return -1
 	for seat in seats:
 		if seat.source == source and seat.device == device:
@@ -73,16 +76,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.axis == JOY_AXIS_TRIGGER_LEFT:
 				seat.tapped["skill"] = true
 			seat.tapped["trigger%d" % event.axis] = true
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif event is InputEventKey and not event.echo:
 		for seat in seats:
 			if KEYS.has(seat.source):
 				for action: String in KEYS[seat.source]:
 					if KEYS[seat.source][action] == event.physical_keycode:
-						seat.tapped[action] = true
-	elif event is InputEventMouseButton and event.pressed and seats[0].source == Source.KEYBOARD_MOUSE:
+						if event.pressed:
+							seat.tapped[action] = true
+						elif action == "interact":
+							seat.wait_interact = false
+						elif action == "attack" and seat.wait_attack:
+							seat.wait_attack = seat.source == Source.KEYBOARD_MOUSE and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	elif event is InputEventMouseButton and seats[0].source == Source.KEYBOARD_MOUSE:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			seats[0].tapped["attack"] = true
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				seats[0].tapped["attack"] = true
+			elif not Input.is_physical_key_pressed(KEYS[Source.KEYBOARD_MOUSE].attack):
+				seats[0].wait_attack = false
+		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 			seats[0].tapped["skill"] = true
 
 
@@ -91,6 +102,18 @@ func _pad_seat(device: int) -> Seat:
 		if seat.source == Source.PAD and seat.device == device:
 			return seat
 	return null
+
+
+## On a control handoff, discard menu taps and require already held actions to be released.
+func release_actions() -> void:
+	for slot in seats.size():
+		var seat := seats[slot]
+		seat.tapped.clear()
+		seat.wait_attack = false
+		seat.wait_interact = false
+		var frame := read(slot, Vector3.ZERO)
+		seat.wait_attack = frame.attack_held
+		seat.wait_interact = frame.interact_held
 
 
 ## 每个物理步调用一次。
@@ -128,6 +151,13 @@ func read(slot: int, body_at: Vector3) -> InputFrame:
 		frame.set(action, seat.tapped.has(action))
 		seat.tapped.erase(action)
 	seat.tapped.erase("interact")
+	if seat.wait_attack:
+		seat.wait_attack = frame.attack_held
+		frame.attack_held = false
+		frame.attack = false
+	if seat.wait_interact:
+		seat.wait_interact = frame.interact_held
+		frame.interact_held = false
 	return frame
 
 

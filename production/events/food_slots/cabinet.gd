@@ -40,7 +40,7 @@ var _eject: Node3D
 var _reveal := -1
 
 
-func build() -> void:
+func build(trial := false) -> void:
 	var f := F.new()
 	f.box(E.at(0,0,0.06),Vector3(3.26,0.21,1.87),C.rubber,0.067)
 	f.box(E.at(0,0.15,0.06),Vector3(3.39,0.09,1.96),E.mint,0.028)
@@ -57,7 +57,7 @@ func build() -> void:
 	_marquee(f)
 	_controls(f)
 	_arm(f)
-	_menu(f)
+	_menu(f,trial)
 	E.attach(self,f)
 	_chase.shader = preload("chase.gdshader")
 	E.attach(self,_lanes).material_override = _chase
@@ -67,7 +67,7 @@ func _lens(t: Transform3D, phase: float, size: Vector3) -> void:
 	_lanes.ball(t,size,C.new(Color.WHITE,0.24,0,0,phase),12)
 
 
-func _menu(f: F) -> void:
+func _menu(f: F,trial: bool) -> void:
 	var base := E.at(-3.095,0.0,-0.06).rotated_local(Vector3.UP,0.208)
 	f.tube(base,0.521,0.478,0.109,E.ink,28,0.034)
 	f.tube(base*E.at(0,0.096,0),0.089,0.072,1.244,E.brass)
@@ -88,6 +88,9 @@ func _menu(f: F) -> void:
 		var chip := _menu_pose*E.at(-0.588+0.217*i,-0.813,0.024)
 		E.plate(f,chip,0.199,0.294,0.038,0.017,E.milk)
 		E.badge(f,(chip*E.at(0,0,0.02)).scaled_local(Vector3.ONE*0.329),M.SEVEN)
+	if trial:
+		f.words("头奖",0.211,_menu_pose*E.at(0.31,-0.806,0.033),E.gold,E.ink,0.01)
+		return
 	E.disc(f,_menu_pose*E.at(0.464,-0.815,0.028),0.111,0.025,E.gold)
 	E.disc(f,_menu_pose*E.at(0.464,-0.815,0.053),0.078,0.012,E.brass)
 	f.words("30",0.211,_menu_pose*E.at(0.162,-0.806,0.033),E.gold,E.ink,0.01)
@@ -304,6 +307,8 @@ func present(w: Room) -> void:
 	for i in 5:
 		lamps[i].visible = i < M.LIMIT-w.m.used+int(spinning)
 	price.text = "" if w.closed() else "%d金" % (w.m.used+1 if spinning else w.m.price())
+	if w.trial:
+		price.text = "" if w.closed() else "试抽"
 	var show := 2 if w.closing_age >= 13 else (1 if w.m.courtesy() and w.phase == Room.READY else 0)
 	if show != _sign:
 		_sign = show

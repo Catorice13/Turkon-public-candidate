@@ -8,14 +8,18 @@ var lit := Coat.lamp(Color("8dfbef"),1.55)
 
 
 func jobs(from: World) -> Array[Array]:
-	# Use the existing flagship wall once, with regular shop fronts in other halls.
-	for i in from.sheet.fittings.size():
-		if from.sheet.fittings[i] is Layout and from.sheet.fittings[i].variant < 3:
-			dining_room = i
-			break
+	dining_room = _flagship(from)
 	if dining_room < 0:
 		_breaks.setup(from,self,false)
 	return super.jobs(from)
+
+
+func _flagship(from: World) -> int:
+	# Use the existing flagship wall once, with regular shop fronts in other halls.
+	for i in from.sheet.fittings.size():
+		if from.sheet.fittings[i] is Layout and from.sheet.fittings[i].variant < 3:
+			return i
+	return -1
 
 
 static func pos(x: float,y: float,z: float,yaw := 0.0) -> Transform3D:

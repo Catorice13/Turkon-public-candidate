@@ -78,8 +78,12 @@ func _make_parts() -> void:
 	play_log = PlayLog.new()
 
 
+func _options() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+
 func _ready() -> void:
-	var options := OS.get_cmdline_user_args()
+	var options := _options()
 	session.battle.rng.seed = randi()
 	for option in options:
 		if option.begins_with("seed="):
@@ -137,7 +141,7 @@ func _crew(options: PackedStringArray) -> int:
 func _build_place() -> void:
 	var stage := Stage.new()
 	var duel := ""
-	for option in OS.get_cmdline_user_args():
+	for option in _options():
 		if option.begins_with("foe="):
 			duel = option.trim_prefix("foe=")
 	stage.build(session, duel)

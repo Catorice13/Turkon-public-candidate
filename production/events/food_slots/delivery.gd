@@ -111,7 +111,7 @@ func present(w: Room) -> void:
 			add_child(blast)
 			blast.setup(e.at,e.get("way",Vector3.ZERO),Room.Pet.BLAST_RADIUS if friendly else Room.DANGER,friendly)
 			bursts.append(blast)
-		elif e.kind == &"receipt" and w.m.refund():
+		elif e.kind == &"receipt" and not w.trial and w.m.refund():
 			_rain = 0
 			_count = w.m.refund()
 		elif e.kind == &"pull":
@@ -154,7 +154,7 @@ func present(w: Room) -> void:
 
 
 func _money(w: Room) -> void:
-	payment.visible = w.phase == Room.SPIN and w.age < 18
+	payment.visible = not w.trial and w.phase == Room.SPIN and w.age < 18
 	if payment.visible:
 		var p := smoothstep(0,13,w.age)
 		var insert := smoothstep(13,18,w.age)

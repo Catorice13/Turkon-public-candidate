@@ -1,5 +1,7 @@
 # Downloaded portable distributions and disposable evidence
 /production/.tools/
+# Local, internal-only copies of the frozen hall and escort pilots.
+/turkon/_journey_local/
 /production/staging/smoke-*/
 *.blend[0-9]
 *.aup3-wal

@@ -1,6 +1,7 @@
 extends SceneTree
 ## 过场、预热和换层。分段参数：
 ##   order    过场机制本身：盖住才动工，备齐才放行，准备慢就继续播
+##   race     仅宿主机显式运行：连续交接 4 万个立即返回的后台任务
 ##   floors   连续换十多层，节点数和内存不涨，旧的一层在幕布后面才拆
 ##   warm     自动玩家从起点打到下一层，途中出现的每种材质都预热过
 const FLOOR = preload("../floor.tscn")
@@ -40,9 +41,14 @@ class Blind:
 
 
 func _initialize() -> void:
+	var parts := OS.get_cmdline_user_args()
+	if "race" in parts and not preload("../../pressure_host.gd").allowed(false):
+		quit(2)
+		return
 	kit = Kit.new(self)
 	await process_frame
-	var parts := OS.get_cmdline_user_args()
+	if "race" in parts:
+		_race()
 	if parts.is_empty() or "order" in parts:
 		await _order()
 	if parts.is_empty() or "floors" in parts:
@@ -50,6 +56,24 @@ func _initialize() -> void:
 	if parts.is_empty() or "warm" in parts:
 		await _warm()
 	kit.finish("过场与换层")
+
+
+func _race() -> void:
+	# 计算足够快时，后台可能在 add_task 返回任务号之前就交付结果。
+	var received := []
+	var deadline := Time.get_ticks_msec() + 30000
+	for i in 40000:
+		var job := Crossing.in_background("快速交接", func() -> int: return i,
+			func(value: int) -> Array:
+				received.append(value)
+				return [["后续", Callable()]])
+		var result: Variant = job[1].call()
+		while result is int and result == Crossing.AGAIN and Time.get_ticks_msec() < deadline:
+			result = job[1].call()
+		if received.size() != i + 1 or received[i] != i or not result is Array or result.size() != 1:
+			kit.expect(false, "后台任务 %d 丢失、错序、超时或没有交回后续工作" % i)
+			return
+	kit.expect(true, "40000 个快速后台任务逐一交接，每个结果仅接收一次并返回后续工作")
 
 
 func _order() -> void:

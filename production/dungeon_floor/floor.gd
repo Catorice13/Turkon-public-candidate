@@ -61,7 +61,7 @@ func _crew(options: PackedStringArray) -> int:
 
 func _make_pilots(count: int) -> Array[Pilot]:
 	var style := FloorPilot.Style.RUSH
-	for option in OS.get_cmdline_user_args():
+	for option in _options():
 		if option == "demo=tour":
 			style = FloorPilot.Style.TOUR
 		elif option == "demo=secret":
@@ -170,15 +170,19 @@ func _enter() -> void:
 	scenery.cull(camera, camera.height)
 
 
+func _warm_sources() -> Array:
+	return [WEAPONS, Items.ALL, theme]
+
+
 ## 主题、武器、道具的数据里提到的一切，加上刚搭好的场景里每种材质，都先画一遍。以前画过的不再重复。
 func _warm_jobs() -> Array[Array]:
 	get_viewport().disable_3d = false
 	var jobs: Array[Array] = []
-	if not "cold" in OS.get_cmdline_user_args():
+	if not "cold" in _options():
 		# 场景先全部藏起来，光线、角色、敌人、墙地一样一样出现，免得第一帧要编译所有东西。
 		for piece in scenery.pieces:
 			piece.visible = false
-		var exhibits := warm.gather([WEAPONS, Items.ALL, theme])
+		var exhibits := warm.gather(_warm_sources())
 		exhibits.append_array(warm.from_scene(scenery))
 		for exhibit in scenery.exhibits():
 			if warm.once(exhibit[0]):

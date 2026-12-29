@@ -1,4 +1,4 @@
-extends "res://combat/battle.gd"
+extends "../activity.gd"
 ## Production adapter. All transfers, timer edges and hazard hits occur on a
 ## simulation step, including when the cabinet, camera and sound are absent.
 const M = preload("machine.gd")
@@ -24,10 +24,16 @@ var drinks := [0,0,0,0]
 var pets := {}
 var _held := [false,false,false,false]
 var closing_age := -1
+var trial := false
+
+
+func _preview_host() -> Host:
+	return preload("pet_battle.gd").new()
 
 
 func setup(room_seed: int) -> void:
-	rng.seed = room_seed
+	if standalone:
+		battle.rng.seed = room_seed
 	m = M.new(room_seed)
 	var pool := []
 	for item in FOODS:
@@ -103,7 +109,9 @@ func _use(f: Fighter) -> void:
 			note(&"sip",{"at":f.global_position})
 		return
 	if phase == TRAY and f == payer and age >= TRAY_TICKS:
-		if m.result == M.FOOD:
+		if trial:
+			_record()
+		elif m.result == M.FOOD:
 			if triggers.hold(f.slot,items[m.faces[0]]) == null:
 				return
 		else:
@@ -111,14 +119,20 @@ func _use(f: Fighter) -> void:
 		note(&"take")
 		_enter(SETTLE)
 	elif phase == READY and not closed() and foes.is_empty() and shots.is_empty():
-		var cost := m.price()
-		if f.gold < cost or not m.roll(menu(f.slot)):
+		var cost := 0 if trial else m.price()
+		if (not trial and f.gold < cost) or not m.roll(menu(f.slot)):
 			note(&"reject")
 			return
-		f.gold -= cost
+		if not trial:
+			f.gold -= cost
 		payer = f
 		_enter(SPIN)
 		note(&"pull")
+
+
+func _record() -> void:
+	note(&"claimed", {"at": mark, "slot": payer.slot, "pull": m.used, "result": m.result,
+			"food": items[m.faces[0]].id if m.result == M.FOOD else &""})
 
 
 func _show_result() -> void:
@@ -133,15 +147,22 @@ func _show_result() -> void:
 			if m.result == M.GOOD:
 				var side := 1 if mark.dot(PartyFrame.right()) < 0 else -1
 				var offset := point(side*1.19,0.44)
-				if clear_line(mark,mark+offset):
+				if battle.clear_line(mark,mark+offset):
 					mark += offset
 			_enter(FUSE if m.result == M.BAD else CHUTE)
 		_:
-			payer.gold += m.refund()
+			if not trial:
+				payer.gold += m.refund()
+			elif m.result != M.MISS:
+				_record()
 			_enter(SETTLE)
 
 
 func _deliver_pet() -> void:
+	if trial:
+		_record()
+		_enter(SETTLE)
+		return
 	if payer.slot in pets:
 		pets[payer.slot].fuses += 1
 	else:
@@ -170,7 +191,7 @@ func _advance() -> void:
 			if age == FUSE_TICKS:
 				note(&"detonate",{"at":mark})
 				if payer.alive() and payer.global_position.distance_to(mark) <= DANGER:
-					deal(payer,mark,payer.def.max_hp*0.30,0.28,0.0,{
+					battle.deal(payer,mark,payer.def.max_hp*0.30,0.28,0.0,{
 						"owner":null,"source":&"hazard","weapon":0,"action":0,"strike":-1})
 				_enter(SETTLE)
 		CHUTE:
@@ -183,9 +204,7 @@ func _advance() -> void:
 
 
 # This hook runs after movement, inside Battle's open damage / trigger window.
-func _separate() -> void:
-	super._separate()
-	_reached.clear()
+func after_motion() -> void:
 	for pet: Pet in pets.values():
 		pet.follow()
 	var before := phase
@@ -195,54 +214,3 @@ func _separate() -> void:
 		if down and not _held[f.slot] and before == phase:
 			_use(f)
 		_held[f.slot] = down
-
-
-func nearest_fighter(from: Vector3) -> Fighter:
-	var best := super.nearest_fighter(from)
-	for pet: Pet in pets.values():
-		if pet.alive() and (best == null or from.distance_to(pet.global_position) < from.distance_to(best.global_position)):
-			best = pet
-	return best
-
-
-func _targets(team: StringName) -> Array:
-	var targets := super._targets(team)
-	if team != &"crew":
-		_append_pets(targets)
-	return targets
-
-
-func _append_pets(targets: Array) -> void:
-	for pet: Pet in pets.values():
-		if pet.alive():
-			targets.append(pet)
-
-
-func _grid(bodies: Array) -> Dictionary:
-	# Only the crew projectile grid gets decoys, never the real player list.
-	if bodies.is_same_typed(fighters):
-		bodies = bodies.duplicate()
-		_append_pets(bodies)
-	return super._grid(bodies)
-
-
-func contact(run: AttackRun, index: int) -> void:
-	super.contact(run,index)
-	# Spin uses sustained contact, not _targets(). Keep its per-victim clock
-	# without putting helpers in the party, even temporarily.
-	var strike := run.def.strikes[index]
-	var at := run.owner.global_position
-	for pet: Pet in pets.values():
-		var record: Vector2i = run.struck[index].get(pet,Vector2i.ZERO)
-		var close := pet.alive() and at.distance_to(pet.global_position) <= strike.reach+pet.radius()
-		record.x = record.x+1 if close and clear_line(at,pet.global_position) else 0
-		if record.x >= strike.contact_ticks and ticks >= record.y:
-			if deal(pet,at,strike.damage,0,0,{}):
-				record.y = ticks+strike.every_ticks
-		run.struck[index][pet] = record
-
-
-func deal(target: Node3D, from: Vector3, amount: float, knockback: float, poise: float, info: Dictionary) -> bool:
-	if target is Pet:
-		return target.hurt(amount,Vector3.ZERO,knockback,poise,info)
-	return super.deal(target,from,amount,knockback,poise,info)

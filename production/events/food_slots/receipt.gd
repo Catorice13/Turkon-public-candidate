@@ -40,10 +40,11 @@ func _draw() -> void:
 		var x := 22.0+f.slot*minf(183,(size.x-32)/w.fighters.size())
 		var tint: Color = HUD.COLORS[f.slot]
 		_text(Vector2(x,34),"%dP" % (f.slot+1),18,PAPER)
-		draw_circle(Vector2(x+45,27),9,Color("794228"))
-		draw_circle(Vector2(x+45,27),7,COIN)
-		draw_circle(Vector2(x+45,27),4,Color("e89730"))
-		_text(Vector2(x+59,34),str(f.gold),19,COIN)
+		if not w.trial:
+			draw_circle(Vector2(x+45,27),9,Color("794228"))
+			draw_circle(Vector2(x+45,27),7,COIN)
+			draw_circle(Vector2(x+45,27),4,Color("e89730"))
+			_text(Vector2(x+59,34),str(f.gold),19,COIN)
 		if w.drinks[f.slot]:
 			_text(Vector2(x+97,34),"饮品×%d" % w.drinks[f.slot],15,Color("ffacc0"))
 		_bar(Vector2(x,45),133,f.hp/f.def.max_hp,tint)
@@ -59,7 +60,7 @@ func _draw() -> void:
 				if w.phase == Room.READY and not w.closed() and w.foes.is_empty() and w.shots.is_empty():
 					var ok := f.gold >= m.price() and not w.menu(f.slot).is_empty()
 					var cmd := "%s  投币" % key if ok else ("售罄" if f.gold >= m.price() else "余额不足")
-					_prompt(f,cmd)
+					_prompt(f,key+"  试抽" if w.trial else cmd)
 				elif w.phase == Room.TRAY and w.age >= Room.TRAY_TICKS and w.payer == f:
 					_prompt(f,key+"  取餐")
 			elif w.drinks[f.slot] > 0 and f.hp < f.def.max_hp:
@@ -75,7 +76,7 @@ func _draw() -> void:
 	match w.phase:
 		Room.READY:
 			if not w.closed() and w.foes.is_empty() and w.shots.is_empty():
-				status = "%d 金   ·   余 %d 次" % [m.price(),M.LIMIT-m.used]
+				status = "余 %d 次" % (M.LIMIT-m.used) if w.trial else "%d 金   ·   余 %d 次" % [m.price(),M.LIMIT-m.used]
 				if m.courtesy():
 					status = "收摊招待   ·   "+status
 		Room.TRAY:
@@ -88,8 +89,8 @@ func _draw() -> void:
 			status = "强化引信" if w.payer.slot in w.pets else "好炸弹"
 		Room.SETTLE:
 			match m.result:
-				M.PAIR_7,M.PAIR_T: status = "退回 %d 金" % m.refund()
-				M.JACKPOT: status = "头奖   +30 金"
+				M.PAIR_7,M.PAIR_T: status = "双连" if w.trial else "退回 %d 金" % m.refund()
+				M.JACKPOT: status = "头奖" if w.trial else "头奖   +30 金"
 				M.MISS: status = "谢谢惠顾"
 	if w.living().is_empty():
 		status = "全员倒下"
@@ -97,6 +98,8 @@ func _draw() -> void:
 		if w.phase == Room.READY:
 			if w.menu(0).is_empty():
 				status = "售罄"
+			elif w.trial:
+				status = "F  试抽   ·   "+status
 			elif w.fighters[0].gold < m.price():
 				status = "余额不足"
 			else:

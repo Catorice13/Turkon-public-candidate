@@ -76,7 +76,7 @@ Definition 是只读权威内容；Runtime State 持有可变状态；Effect Ins
 
 ### 14.3 木桩正式归属
 
-木桩的 DeathOccurred 为真，正式奖励与统计为假。仅监听正式 `KillCreditGranted` 的效果是否在木桩触发仍为设计者开放问题；建议默认不授予正式归属，只提供测试用来源追踪。
+按 [Q011](08_OPEN_QUESTIONS_AND_TEST_PLAN.md)，木桩的 `DeathOccurred` 为真，不授予正式 `KillCreditGranted`，不计正式奖励与统计；允许测试用来源追踪和非正式死亡效果。其他资源隔离见 Q004。
 
 ### 14.4 恢复提交序列
 

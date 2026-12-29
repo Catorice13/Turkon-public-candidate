@@ -933,6 +933,8 @@ func _mark_one_way() -> void:
 # --- 互动点和出口 -------------------------------------------------------
 
 func _place(spot: Spot) -> void:
+	if spot.kind == &"activity":
+		return
 	var looks: Array[Node3D] = []
 	for used: bool in [false, true]:
 		var solid := Forge.new()

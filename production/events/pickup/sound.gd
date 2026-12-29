@@ -69,7 +69,7 @@ func _make(key: String,r: RandomNumberGenerator) -> AudioStreamWAV:
 
 
 func present(w: W) -> void:
-	pool.frame(w)
+	pool.frame(w.battle)
 	for e in w.events:
 		match e.kind:
 			&"ring": pool.play("bell",e.at,-5.5,1.07)

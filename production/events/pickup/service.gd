@@ -1,4 +1,4 @@
-extends "res://combat/battle.gd"
+extends "../activity.gd"
 ## One physical step moves the line 5 cm. +x is screen right, +z is the apron.
 enum { WAIT, RUN, RESULT, TAKEN }
 enum { QUEUED, BELT, SENT, DONE }
@@ -71,7 +71,7 @@ static func track(tick: float) -> Vector2:
 
 
 func setup(order: Card) -> void:
-	shared_view = false
+	battle.shared_view = false
 	card = order
 	direction = card.direction
 	for i in card.food.size():
@@ -228,36 +228,31 @@ func push(d: Dish, slot: int, action: int) -> bool:
 	return true
 
 
+func accepts_input(_owner: Fighter) -> bool:
+	return phase == RUN
+
+
 # Trays aren't foes. Test the same swept blade as Battle without producing a Hit.
-func strike(run: AttackRun,index: int) -> int:
-	var hold := super.strike(run,index)
-	var s := run.def.strikes[index]
-	if phase != RUN or not run.committed or not run.owner is Fighter or _spent.has(run.id):
-		return hold
-	if s.shape in [StrikeDef.Shape.SHOT,StrikeDef.Shape.CONTACT] or s.beam != null:
-		return hold
-	var origin := run.owner.global_position
+func blade(run: AttackRun,index: int) -> void:
+	if phase != RUN or _spent.has(run.id):
+		return
 	for d in dishes:
 		if d.state != BELT or d.pos.y != 0:
 			continue
-		if WeaponPath.touches(origin,run.owner.facing,s,WeaponPath.phase(s,run.clock-1),
-				WeaponPath.phase(s,run.clock),point(d.pos.x,0),TRAY):
+		if touches(run,index,point(d.pos.x,0),TRAY):
 			if push(d,run.owner.slot,run.id):
 				break
-	return hold
 
 
-func _step_shots() -> void:
+func before_shots() -> void:
 	if phase == RUN:
 		for shot in shots:
-			if shot.over or shot.cause != null or shot.deed == null or not shot.owner is Fighter \
-					or shot.warning > 0 or shot.def.arc_height > 0 or _spent.has(shot.action_id):
+			if not direct_shot(shot) or _spent.has(shot.action_id):
 				continue
 			for d in dishes:
 				if d.state != BELT or d.pos.y != 0:
 					continue
-				if _in_way(shot,shot.at,shot.at+shot.flight*DT,point(d.pos.x,0),TRAY):
+				if Host._in_way(shot,shot.at,shot.at+shot.flight*DT,point(d.pos.x,0),TRAY):
 					push(d,shot.owner.slot,shot.action_id)
 					shot.over = true
 					break
-	super._step_shots()

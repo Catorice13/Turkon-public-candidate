@@ -50,7 +50,7 @@ func pose(foe, time: float, gait: float) -> void:
 		var run = foe.run
 		var age: float = run.clock
 		var release: int = run.def.first_open()
-		if run.def.gesture == "lob":
+		if run.gesture() == "lob":
 			lean = smoothstep(0, release - 6, age) * (1.0 - smoothstep(release - 5, release + 5, age))
 			pitch = -0.227 * lean + 0.26 * sin(PI * clampf((age - release + 4) / 18.0, 0, 1))
 			show_ball = age > 9 and age < release

@@ -1,4 +1,4 @@
-extends "res://combat/battle.gd"
+extends "../activity.gd"
 const Scale = preload("../../rewards/morning_scale/encounter.gd")
 const Twin = preload("twin.gd")
 const START := Vector2i(0,2)
@@ -67,7 +67,7 @@ func pair_up(order: Array) -> void:
 	taken_at = [-1,-1]
 	extent = Vector2(8.5,3.5)*UNIT
 	# The fixed event camera already includes both ends of this wider board.
-	shared_view = false
+	battle.shared_view = false
 
 
 func tile(index: Vector2i) -> Vector2:

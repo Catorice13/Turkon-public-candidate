@@ -107,14 +107,16 @@ static func _note(table: Array, label: String, ms: float) -> void:
 ## 把一件纯计算放到别的线程，算完把结果交给 receive。receive 可以返回后续工作。
 static func in_background(label: String, compute: Callable, receive: Callable) -> Array:
 	var box := {}
+	# 后台可能比 add_task 返回得更早。任务号只由主线程写，结果单独存，等待完成后才读。
+	var made := [null]
 	return [label, func() -> Variant:
 		if not box.has("task"):
-			box.task = WorkerThreadPool.add_task(func() -> void: box.result = compute.call(), true, label)
+			box.task = WorkerThreadPool.add_task(func() -> void: made[0] = compute.call(), true, label)
 			return AGAIN
 		if not WorkerThreadPool.is_task_completed(box.task):
 			return AGAIN
 		WorkerThreadPool.wait_for_task_completion(box.task)
-		return receive.call(box.result)]
+		return receive.call(made[0])]
 
 
 ## 分帧释放一整棵树：每次放掉一个子节点，最后放掉根。

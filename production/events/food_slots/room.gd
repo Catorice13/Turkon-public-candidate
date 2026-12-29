@@ -1,42 +1,22 @@
-extends Node3D
+extends "view.gd"
 ## Standalone production preview. The guided tour uses normal seeds and inputs.
-const Room = preload("encounter.gd")
-const Cabinet = preload("cabinet.gd")
-const Court = preload("court.gd")
-const Delivery = preload("delivery.gd")
-const Receipt = preload("receipt.gd")
-const Sound = preload("sound.gd")
-const Theatre = preload("theatre.gd")
-const Devices = preload("res://players/device_input.gd")
-const Camera = preload("res://players/party_camera.gd")
-const Actor = preload("../../whitebox_room/view/actor_view.gd")
-const FoeView = preload("../../whitebox_room/view/foe_view.gd")
-const Effects = preload("../../whitebox_room/view/effects_view.gd")
 const Weapon = preload("res://combat/weapon_instance.gd")
 const BODY = preload("res://combat/content/fighter_default.tres")
 const BREAD = preload("res://combat/content/baguette.tres")
 const CHOCOLATE = preload("res://combat/content/chocolate.tres")
 const LASAGNA = preload("res://combat/content/lasagna.tres")
-const DT := 1.0/60
 const SEEDS := [-1,313128,0,14,146,17]
 static var selection := -1
-var live := DisplayServer.get_name() != "headless"
-var world := Room.new()
-var camera := Camera.new()
-var devices := Devices.new()
-var actors: Array[Actor] = []
-var views := {}
-var sound := Sound.new()
-var cabinet: Cabinet
-var delivery: Delivery
-var theatre: Theatre
-var effects: Effects
-var receipt: Receipt
 var demo := false
 var _duet := false
 var _outro := 0
 var _end := 0
-var _zoom := 0.0
+
+
+func _init() -> void:
+	world = Room.new()
+	camera = Camera.new()
+	devices = Devices.new()
 
 
 func _ready() -> void:
@@ -55,9 +35,6 @@ func _ready() -> void:
 	world.setup(s)
 	if (demo and s == 313128) or selection == 1:
 		world.set_menu([&"snow",&"layers",&"pearl"])
-	var court := Court.new()
-	add_child(court)
-	court.build(live)
 	add_child(camera)
 	camera.make_current()
 	add_child(devices)
@@ -66,33 +43,7 @@ func _ready() -> void:
 	_join(0)
 	if "duo" in args or _duet:
 		devices.join(Devices.Source.KEYBOARD_ARROWS)
-	camera.members = world.fighters
-	camera.advance(DT)
-	if live:
-		get_viewport().msaa_3d = Viewport.MSAA_4X
-		cabinet = Cabinet.new()
-		add_child(cabinet)
-		cabinet.rotation.y = Room.PartyFrame.YAW
-		cabinet.build()
-		delivery = Delivery.new()
-		add_child(delivery)
-		delivery.build()
-		theatre = Theatre.new()
-		add_child(theatre)
-		theatre.build(court)
-		effects = Effects.new()
-		add_child(effects)
-		effects.setup(world)
-		var overlay := CanvasLayer.new()
-		add_child(overlay)
-		receipt = Receipt.new()
-		overlay.add_child(receipt)
-		receipt.world = world
-		receipt.camera = camera
-		receipt.devices = devices
-		sound.setup(self,actors)
-		cabinet.present(world)
-		delivery.present(world)
+	build()
 	print("Food slots: seed=",s," guided=",demo," menu=",world.items.map(func(row): return row.id))
 
 
@@ -212,50 +163,3 @@ func _physics_process(_delta: float) -> void:
 			print("End: plays=",world.m.used," hp=",world.fighters[0].hp," pets=",world.pets.size()," end=",_end)
 			sound.pool.reset()
 			_outro = 12
-
-
-func _present() -> void:
-	camera.fighting = not world.foes.is_empty() or not world.shots.is_empty() or world.phase == Room.FUSE
-	camera.advance(DT)
-	var near := 1.0
-	for f in world.fighters:
-		near = minf(near,1.0-smoothstep(2.8,5.7,f.global_position.length()))
-	var focus := near*(1.0-camera.mix)
-	_zoom = move_toward(_zoom,1.0 if world.phase == Room.SPIN else 0.0,0.031)
-	var aim := camera.to_local(Vector3.UP*(1.78+_zoom*0.15))
-	camera.h_offset += aim.x*focus
-	camera.v_offset += aim.y*focus
-	camera.size *= 1.0-(0.074+0.108*smoothstep(0,1,_zoom))*focus
-	if world.phase == Room.CHUTE:
-		var frame := smoothstep(0,33,world.age)*(1.0-smoothstep(88,120,world.age))*focus
-		camera.h_offset += world.mark.dot(Room.PartyFrame.right())*0.46*frame
-		camera.v_offset -= 0.28*frame
-		camera.size *= 1.0-0.145*frame
-	cabinet.present(world)
-	delivery.present(world)
-	theatre.present(world,camera,delivery.good)
-	sound.present(world)
-	for e in world.events:
-		match e.kind:
-			&"afterimage": actors[e.fighter.slot].afterimage(e.at.direction_to(e.to))
-			&"hit":
-				if e.dealt and e.target is Room.Fighter:
-					actors[e.target.slot].performer.flinch()
-			&"detonate": camera.shake(0.16)
-			&"puff": camera.shake(0.056)
-			&"foe_down":
-				if views.has(e.foe):
-					views[e.foe].queue_free()
-					views.erase(e.foe)
-	for f in world.fighters:
-		actors[f.slot].present(DT,camera.global_basis.z)
-		sound.pool.foot(f.global_position,f.last_motion.length(),f.slot,"")
-	for enemy in world.foes:
-		if not views.has(enemy):
-			var view := FoeView.new()
-			add_child(view)
-			view.setup(enemy)
-			views[enemy] = view
-		views[enemy].present(DT)
-	effects.present(DT)
-	receipt.queue_redraw()

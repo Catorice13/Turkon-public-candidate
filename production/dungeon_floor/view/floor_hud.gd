@@ -5,12 +5,13 @@ const Dungeon = preload("res://floors/dungeon_session.gd")
 const BattleRoom = preload("res://rooms/battle_room.gd")
 const MiniMap = preload("mini_map.gd")
 const INK := Color("22343a")
-const PROMPTS := {&"stove": "喝汤回血", &"chest": "打开宝箱", &"shrine": "抽一支签"}
+const PROMPTS := {&"stove": "喝汤回血", &"chest": "打开宝箱", &"shrine": "抽一支签", &"activity": "赴约"}
 const FLOOR_HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援和互动\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援和互动\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援和互动）· 1/2 换武器 · C 换角色 · T 测试道具 · G 格挡\nM 放大地图 · R 从本层起点重来 · N 直接换下一层 · F1 隐藏提示 · F3 帧率 · F4 觉得不对劲时按一下，会记进日志"
 
 var dungeon: Dungeon
 var map := MiniMap.new()
 var floor_line := ""
+var interact_label := "按住 F（手柄 X）"
 
 
 func _init() -> void:
@@ -57,9 +58,11 @@ func _prompts() -> void:
 		if not close:
 			continue
 		var at := camera.unproject_position(spot.at + Vector3.UP * 1.7)
+		if spot.kind == &"activity":
+			at = camera.unproject_position(spot.at + Vector3.UP * 2.13)
 		# 可疑的墙不写提示，按住之后才看得到进度。
 		if PROMPTS.has(spot.kind):
-			_text(at - Vector2(130, 0), "按住 F（手柄 X）%s" % PROMPTS[spot.kind], 16, INK, 260, true)
+			_text(at - Vector2(130, 0), interact_label + PROMPTS[spot.kind], 16, INK, 260, true)
 		var held := 0
 		for slot: int in spot.held:
 			held = maxi(held, spot.held[slot])

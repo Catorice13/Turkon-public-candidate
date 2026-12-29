@@ -127,7 +127,7 @@ func _enter() -> void:
 	var link := world.plan.secret()
 	print("TRANSFER ",stops.plot_themes," rooms=",link.a,"/",link.b," seed=",floor_seed)
 	if dungeon.depth==1:
-		var args := OS.get_cmdline_user_args()
+		var args := _options()
 		if "focus=first" in args or "focus=second" in args:
 			stops.place_party(link.a if "focus=first" in args else link.b)
 		elif "focus=outward" in args:

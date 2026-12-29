@@ -144,12 +144,16 @@ class PreviewSession:
 			world.resolve_props(battle)
 
 
+func _new_session() -> PreviewSession:
+	return PreviewSession.new()
+
+
 func _make_parts() -> void:
-	theme = HallTheme if "mall" in OS.get_cmdline_user_args() else DockTheme
+	theme = HallTheme if "mall" in _options() else DockTheme
 	if theme == HallTheme:
 		# The mall shaders disable cutaways for cameras that see the probe-only ceiling.
 		camera.cull_mask &= ~QueueHall.SeeThrough.MIRROR_LAYER
-	dungeon = PreviewSession.new()
+	dungeon = _new_session()
 	session = dungeon
 	hud = FloorHud.new()
 	hud.dungeon = dungeon
@@ -248,7 +252,7 @@ func _enter() -> void:
 					room.index+1,title,room.links.size(),count])
 	if dungeon.depth != 1 or dungeon.battle.fighters.size() != 1:
 		return
-	for arg in OS.get_cmdline_user_args():
+	for arg in _options():
 		if arg.begins_with("focus=") and arg.trim_prefix("focus=") in FOCUS:
 			var i := find_room(FOCUS.find(arg.trim_prefix("focus=")))
 			if i >= 0:

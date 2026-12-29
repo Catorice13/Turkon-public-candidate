@@ -89,11 +89,11 @@ func _pcm(key: String, rng: RandomNumberGenerator) -> AudioStreamWAV:
 
 
 func present(w: Room) -> void:
-	pool.frame(w)
+	pool.frame(w.battle)
 	var center := Room.point(0,1.18)
 	for e in w.events:
 		match e.kind:
-			&"pull": pool.play("coin",center,-6.0)
+			&"pull": pool.play("latch" if w.trial else "coin",center,-6.0)
 			&"stop": pool.play("glass",Room.point(e.wheel-1,1.13),-4.6,0.91+e.wheel*0.106)
 			&"shut": pool.play("latch",center,-6.0,0.72)
 			&"reject": pool.play("spring",center,-8.0,0.57)
@@ -118,7 +118,7 @@ func present(w: Room) -> void:
 			if t == 26:
 				pool.play("ice" if w.m.result == M.HEARTS else "bell",center,-4.5)
 		Room.SETTLE:
-			if w.m.refund() and t >= 5 and t%5 == 0 and t <= mini(w.m.refund()*5,55):
+			if not w.trial and w.m.refund() and t >= 5 and t%5 == 0 and t <= mini(w.m.refund()*5,55):
 				pool.play("coin",Room.point(0.71,1.3),-5.7,1.16+0.17*sin(t))
 			if w.m.result == M.JACKPOT and t == 6:
 				pool.play("bell",center,-3.0)

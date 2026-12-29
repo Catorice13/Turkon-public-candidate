@@ -546,6 +546,8 @@ func _arrows(root: Node3D, link: Plan.Link, reach: float) -> void:
 # --- 互动点和出口 -------------------------------------------------------
 
 func _place(spot: Spot) -> void:
+	if spot.kind == &"activity":
+		return
 	var name_of: Dictionary = {&"stove": &"stove", &"chest": &"chest"}
 	var key: StringName = name_of.get(spot.kind, &"shrine")
 	var looks: Array[Node3D] = []

@@ -12,6 +12,7 @@ var camera: Camera3D
 var title := "白盒战斗房 · 早市底板"
 var help := HELP
 var help_shown := true
+var show_trial_keys := true
 var note := ""
 ## 右上角的帧率，空着就不显示。
 var speed := ""
@@ -117,7 +118,8 @@ func _sauces(fighter: Fighter, at: Vector2) -> float:
 	for i in weapon.sauces.size():
 		var sauce := weapon.sauces[i]
 		if sauce == null:
-			_text(Vector2(at.x + 16, row), "%s　空%s" % [SLOT_NAMES[i], "（按 %d 换酱）" % (i + 3) if full else ""], 13, Color(ink, 0.6))
+			var tip := "（按 %d 换酱）" % (i + 3) if full and show_trial_keys else ""
+			_text(Vector2(at.x + 16, row), "%s　空%s" % [SLOT_NAMES[i], tip], 13, Color(ink, 0.6))
 			row += 18.0
 			continue
 		var cell := sauce.cell_for(weapon.base.id)

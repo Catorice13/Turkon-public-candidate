@@ -1,6 +1,9 @@
 extends Node3D
 
-enum Mode { WALK, APPROACH, WATCH, TURN, WITHDRAW }
+signal prepare_requested
+
+enum Mode { WALK, APPROACH, WATCH, TURN, WITHDRAW, TOUCH }
+const COURT := 3
 const NAMES := ["灶间大厅", "战斗测试房", "图鉴画展", "启程之庭", "行商铺"]
 const DIRECTIONS := [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 const Sets = preload("sets.gd")
@@ -9,7 +12,12 @@ const CENTER := Vector3(0, 1.7, .012)
 const EYE := Vector3(0, 1.7, 4.23)
 
 var stages := Sets.new()
-var hero := preload("walker.gd").new()
+## An optional walking actor owns collision and touch. The standalone hall keeps its walker.
+var avatar: PackedScene
+var hero: Node3D
+var _paper: Marker3D
+var _return_at: Vector3
+var _body_meshes: Array[MeshInstance3D] = []
 var traces := preload("traces.gd").new()
 var cam := Camera3D.new()
 var effect := ShaderMaterial.new()
@@ -44,8 +52,11 @@ var painted := Vector2i(-1,-1)
 
 func _ready() -> void:
 	add_child(stages)
+	hero = avatar.instantiate() if avatar else preload("walker.gd").new()
 	add_child(hero)
 	hero.position = Vector3(-.32,.01,5.08)
+	if avatar:
+		_setup_visitor()
 	add_child(cam)
 	add_child(traces)
 	cam.make_current()
@@ -77,7 +88,63 @@ func set_room(index: int) -> void:
 
 
 func in_range() -> bool:
-	return absf(hero.position.x) < 1.28 and hero.position.z <= 3.38
+	return absf(hero.position.x) < 1.28 and hero.position.z <= 3.38 and (not avatar or hero.can_touch(_paper))
+
+
+func _setup_visitor() -> void:
+	hero.rotation.y = PI
+	hero.dusk(.46)
+	_body_meshes.assign(hero.find_children("*", "MeshInstance3D", true, false))
+	for mesh in _body_meshes:
+		mesh.layers = Sets.SHARED
+	_paper = Marker3D.new()
+	add_child(_paper)
+	_paper.position = Vector3(0, 1.40, CENTER.z + .005)
+	hero.touched.connect(_on_touch)
+	hero.finished.connect(_on_finished)
+	# Same T-shaped aisle as walk(), with clearance for the actor's capsule.
+	var ground := StaticBody3D.new()
+	add_child(ground)
+	_box(ground, Vector3(0,-.10,3.2), Vector3(9,.2,7))
+	_box(ground, Vector3(0,1,.10), Vector3(9,2,.20))
+	_box(ground, Vector3(0,1,6.52), Vector3(9,2,.2))
+	for side in [-1, 1]:
+		_box(ground, Vector3(side*2.85,1,2.55), Vector3(2.8,2,5.2))
+		_box(ground, Vector3(side*4.3,1,3.2), Vector3(.2,2,7))
+
+
+func _box(parent: StaticBody3D, at: Vector3, extent: Vector3) -> void:
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = extent
+	collider.shape = shape
+	collider.position = at
+	parent.add_child(collider)
+
+
+func _on_touch(_surface: Node3D, _point: Vector3) -> void:
+	if mode == Mode.TOUCH:
+		mode = Mode.APPROACH
+
+
+func _on_finished(_touched: bool) -> void:
+	if mode == Mode.TOUCH:
+		mode = Mode.WALK
+
+
+func _observe() -> void:
+	naming = -1.
+	preview = room
+	if not avatar:
+		mode = Mode.APPROACH
+	elif hero.interact(_paper):
+		_return_at = hero.position
+		hero.drive(Vector3.ZERO)
+		mode = Mode.TOUCH
+
+
+func _at_court() -> bool:
+	return room == COURT and prepare_requested.has_connections()
 
 
 func setup_titles() -> void:
@@ -128,13 +195,20 @@ func pointer_dir(uv: Vector2) -> Vector2:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: int = event.keycode
-		if key == KEY_ESCAPE:
+		if key in [KEY_ESCAPE, KEY_HOME] and mode == Mode.WALK and _at_court() and in_range():
+			_observe()
+		elif key == KEY_ESCAPE:
+			cancel()
+		elif mode == Mode.TOUCH and input_axis(key) != Vector2.ZERO:
 			cancel()
 		elif key in [KEY_F,KEY_ENTER]:
 			if mode == Mode.WALK and in_range():
-				naming = -1.
-				preview = room
-				mode = Mode.APPROACH
+				if _at_court():
+					if avatar:
+						hero.drive(Vector3.ZERO)
+					prepare_requested.emit()
+				else:
+					_observe()
 			elif mode == Mode.WATCH:
 				leave(true)
 		elif mode == Mode.WATCH:
@@ -176,7 +250,9 @@ func _notification(what: int) -> void:
 
 func cancel() -> void:
 	pressed = false
-	if mode == Mode.TURN:
+	if mode == Mode.TOUCH:
+		hero.cancel()
+	elif mode == Mode.TURN:
 		settle(false)
 	elif mode == Mode.WATCH and preview != room:
 		start_turn(-axis,false)
@@ -227,6 +303,12 @@ func advance(delta: float) -> void:
 
 func leave(commit: bool) -> void:
 	pressed = false
+	if avatar:
+		if mode == Mode.WATCH:
+			hero.position = _return_at
+			hero.reset_pose()
+		else:
+			hero.cancel()
 	landed = commit and preview!=room
 	if landed:
 		set_room(preview)
@@ -242,6 +324,9 @@ func walk(delta: float) -> void:
 	for key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT,KEY_DOWN,KEY_UP]:
 		if Input.is_key_pressed(key):
 			v += input_axis(key)
+	if avatar:
+		hero.drive(Vector3(v.x,0,v.y))
+		return
 	var pos := hero.position + Vector3(v.x,0,v.y).limit_length()*minf(delta,.045)*3.2
 	pos.z = clampf(pos.z,1.63,6.21)
 	if pos.z < 5.36 and absf(hero.position.x)>1.24:
@@ -274,9 +359,15 @@ func _process(delta: float) -> void:
 					landed = false
 				if focus <= 0.:
 					mode = Mode.WALK
-	if mode != Mode.WALK:
+	if avatar:
+		var fade := smoothstep(.34,.62,focus)
+		for mesh in _body_meshes:
+			mesh.transparency = fade
+		hero.visible = fade < .999
+	elif mode != Mode.WALK:
 		hero.rotation.y = rotate_toward(hero.rotation.y,PI,delta*11.)
-	hero.pose(delta,hero.position.distance_to(previous),smoothstep(.34,.62,focus))
+	if not avatar:
+		hero.pose(delta,hero.position.distance_to(previous),smoothstep(.34,.62,focus))
 	idle = idle+delta if mode==Mode.WATCH and not pressed else 0.
 	compose(delta)
 	titles(delta)
@@ -295,6 +386,7 @@ func titles(delta: float) -> void:
 	caption.visible=naming>=0. and caption.modulate.a>.001
 	prompt.visible=mode==Mode.WALK and in_range() and naming<0.
 	if prompt.visible:
+		prompt.text = "F  备行" if _at_court() else "F  观画"
 		prompt.position=cam.unproject_position(Vector3(0,1.52,.21))-prompt.size*.5
 	hint.visible = idle>.75 and preview!=room
 	if hint.visible:
@@ -308,6 +400,11 @@ func compose(delta: float) -> void:
 	var p := hero.position
 	var follow := Vector3(p.x*.73+.46,2.82,p.z+4.85)
 	var aim := Vector3(p.x*.55,1.23,p.z-2.51)
+	if avatar:
+		# Open a sightline between the sleeve and the paper; fold back to the shared eye.
+		var reach := 1. if mode == Mode.APPROACH else smoothstep(.0, .94, hero.reach)
+		follow = follow.lerp(Vector3(2.36, 2.05, 3.52), reach)
+		aim = aim.lerp(_paper.position + Vector3(-.12, -.06, .16), reach)
 	# Keep the closest edge of each side set outside wide frames while changing rooms.
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var half_height := (EYE.z-CENTER.z)*tan(deg_to_rad(22.5))
@@ -317,7 +414,7 @@ func compose(delta: float) -> void:
 	cam.look_at(aim.lerp(CENTER,t))
 	cam.fov=lerpf(43.5,rad_to_deg(2.*atan(half_height/(eye.z-CENTER.z))),t)
 	stages.shadow.position=Vector3(p.x,.023,p.z)
-	stages.shadow.visible=focus<.51
+	stages.shadow.visible=not avatar and focus<.51
 	var pair:=Vector2i(preview,next_room)
 	if painted!=pair:
 		painted=pair

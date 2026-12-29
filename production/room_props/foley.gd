@@ -266,7 +266,8 @@ func _commit(run: Battle.AttackRun) -> void:
 	var muye: bool = fighter.slot < actors.size() and actors[fighter.slot].look == Actor.Look.MUYE
 	var corn := fighter.weapon.base.id == &"corn"
 	var heavy := run.kind == &"charge" or run.deed.peak
-	var thrust := run.def.gesture == "thrust"
+	var gesture := run.gesture()
+	var thrust := gesture == "thrust"
 	# 飞行中换武器也沿用原出手。仅保留最近一批动作的值，不持有角色或事件。
 	if _contacts.size() >= 128:
 		_contacts.erase(_contacts.keys()[0])
@@ -282,7 +283,7 @@ func _commit(run: Battle.AttackRun) -> void:
 		play("cannon", at, -6.0, 0.86)
 	elif run.kind == &"skill":
 		play("cannon" if corn else ("whirl" if muye else "skill"), at, -5.0)
-	elif run.def.gesture not in ["fire", "lob"]:
+	elif gesture not in ["fire", "lob"]:
 		var speed := 0.81 if heavy else (1.30 if thrust else 1.0)
 		play("gust" if muye else "swing", at, -9.0 if muye else -12.0, speed)
 

@@ -1,4 +1,4 @@
-extends "res://combat/battle.gd"
+extends "../activity.gd"
 const Scale = preload("../../rewards/morning_scale/encounter.gd")
 const Chase = preload("chase.gd")
 enum { SHADE, DUSK, CATCH }
@@ -146,7 +146,7 @@ func setup(which: int,seats: int,route := 0,hard := false) -> void:
 	mode = which
 	challenge = hard and which!=CATCH
 	count = seats
-	shared_view = false
+	battle.shared_view = false
 	prize = EXIT if mode==DUSK else Vector2.ZERO
 	if mode==SHADE:
 		for sign_y: float in [-1,1]:
@@ -266,7 +266,9 @@ func step(frames: Array) -> void:
 		saves = 0
 		faults = 0
 		if mode==CATCH:
-			pattern = (pattern+5)%14
+			if standalone:
+				pattern = (pattern+5)%14
+			forget_attacks()
 			hunt = Chase.new(count,pattern)
 		_enter(WAIT)
 		note(&"reset_pad",{"at":point(pad)})
@@ -550,19 +552,32 @@ func _knock(slot: int,action: int,basket: int,p: Vector3) -> void:
 
 
 # The stall is a prop. A swing uses the live blade arc but never reports battle damage.
-func strike(run: AttackRun,index: int) -> int:
-	var hold := super.strike(run,index)
-	if mode!=CATCH or phase!=PLAY or not hunt.open() or not run.committed or not run.owner is Fighter:
-		return hold
-	var s := run.def.strikes[index]
-	if s.shape in [StrikeDef.Shape.SHOT,StrikeDef.Shape.CONTACT] or s.beam!=null:
-		return hold
+func blade(run: AttackRun,index: int) -> void:
+	if not accepts_input(run.owner) or hunt.spent.has(run.id):
+		return
 	for basket in 1+hunt.decoys.size():
 		if not hunt.available(basket):
 			continue
 		var p := point(hunt.at(basket))
-		if WeaponPath.touches(run.owner.global_position,run.owner.facing,s,WeaponPath.phase(s,run.clock-1),
-				WeaponPath.phase(s,run.clock),p,Chase.RADIUS):
+		if touches(run,index,p,Chase.RADIUS):
 			_knock(run.owner.slot,run.id,basket,p)
 			break
-	return hold
+
+
+func accepts_input(_owner: Fighter) -> bool:
+	return mode == CATCH and phase == PLAY and hunt.open()
+
+
+func before_shots() -> void:
+	if mode != CATCH or phase != PLAY or not hunt.open():
+		forget_attacks()
+		return
+	for shot in shots:
+		if not direct_shot(shot) or hunt.spent.has(shot.action_id):
+			continue
+		for basket in 1 + hunt.decoys.size():
+			var p := point(hunt.at(basket))
+			if hunt.available(basket) and Host._in_way(shot, shot.at, shot.at + shot.flight * DT, p, Chase.RADIUS):
+				_knock(shot.owner.slot, shot.action_id, basket, p)
+				shot.over = true
+				break

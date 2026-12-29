@@ -1,4 +1,4 @@
-extends "res://combat/battle.gd"
+extends "../../events/activity.gd"
 const Layout = preload("layout.gd")
 const DELAY := 120
 const HOLD := 30
@@ -67,8 +67,14 @@ func add_fighter(fighter: Fighter, at: Vector3) -> void:
 	if solved():
 		return
 	layout.arrange(fighters.size())
+	clear_tape()
+
+
+func clear_tape() -> void:
+	# Only physical contact is transient. A locked pair or pending box survives a visit.
 	hold.fill(0)
 	weight = 0
+	_held.fill(false)
 	_history.clear()
 	past.clear()
 
@@ -97,7 +103,7 @@ func step(frames: Array) -> void:
 		if pressed and age >= DELIVERY and claimant < 0 and f.state == Fighter.State.FREE and f.rescue_target == null:
 			var at := point(layout.landing)
 			var lip := at.move_toward(f.global_position,0.58)
-			if f.global_position.distance_to(at) <= REACH and clear_line(f.global_position,lip):
+			if f.global_position.distance_to(at) <= REACH and battle.clear_line(f.global_position,lip):
 				claimant = f.slot
 				taken = 0
 				note(&"claimed",{"slot":claimant,"at":at})

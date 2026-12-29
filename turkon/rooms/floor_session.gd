@@ -8,15 +8,18 @@ const BattleRoom = preload("battle_room.gd")
 const RoomGate = preload("room_gate.gd")
 const WIPE_TICKS := 150
 
-var battle := Battle.new()
+var battle: Battle
 var rooms: Array[BattleRoom] = []
 var gate := RoomGate.new()
 var current: BattleRoom
 var start_points: Array[Vector3] = []
 var wiped_ticks := -1
+## Standalone trials restart here. A run owner can instead take the party home.
+var on_wipe: Callable
 
 
-func _init() -> void:
+func _init(host: Battle = null) -> void:
+	battle = host if host else Battle.new()
 	add_child(battle)
 
 
@@ -32,9 +35,7 @@ func add_room(room: BattleRoom) -> void:
 func step(frames: Array) -> void:
 	battle.step(frames)
 	if wiped_ticks >= 0:
-		wiped_ticks += 1
-		if wiped_ticks >= WIPE_TICKS:
-			restart()
+		check_wipe()
 		return
 	if current == null:
 		_watch_doors()
@@ -43,7 +44,18 @@ func step(frames: Array) -> void:
 		if current.phase == BattleRoom.Phase.CLEARED:
 			current = null
 			gate.reset()
-	if not battle.fighters.is_empty() and battle.living().is_empty():
+	check_wipe()
+
+
+func check_wipe() -> void:
+	if wiped_ticks >= 0:
+		wiped_ticks += 1
+		if wiped_ticks == WIPE_TICKS:
+			if on_wipe.is_valid():
+				on_wipe.call()
+			else:
+				restart()
+	elif not battle.fighters.is_empty() and battle.living().is_empty():
 		wiped_ticks = 0
 		battle.note(&"wiped")
 

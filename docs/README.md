@@ -2,7 +2,7 @@
 
 本目录是从 v0.4 设计契约迁移形成的统一正式文档结构，供 Astra 6.2 最终审查。
 
-**2026-12-28 整合入口**：[INT-02 总交接、代码地图与回归](handoff/2026-12-28-整合总交接.md) · [TODO、验收与冲突](handoff/2026-12-28-整合TODO.md) · [事件房](handoff/2026-12-28-事件房整合交接.md) · [双主题与暗门](../production/fog_ferry/INTEGRATION.md)。新近裁决见 [decisions](decisions/)，与历史试样分开阅读。
+**2026-12-29 整合入口**：[现状、Claude 分工与复现种子](handoff/2026-12-29-现有内容整合交接.md) · [TODO 与验收](handoff/2026-12-28-整合TODO.md) · [设计者复核单](handoff/2026-12-29-设计复核单.md) · [事件与奖励](handoff/2026-12-28-事件房整合交接.md) · [双主题与暗门](../production/fog_ferry/INTEGRATION.md)。新近裁决见 [decisions](decisions/)，与历史试样分开阅读。
 
 ## 文档目录
 

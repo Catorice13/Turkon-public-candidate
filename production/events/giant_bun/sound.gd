@@ -2,6 +2,7 @@ extends RefCounted
 ## Short, original material sounds. Bake PCM once; playback uses the room voice
 ## limit, spatial mix, random variation, shared early reflections and limiter.
 const Draw = preload("draw.gd")
+const Encounter = preload("encounter.gd")
 const Foley = preload("../../room_props/foley.gd")
 const RATE := 24000
 const LENGTHS := {"dough":0.38,"pick":0.23,"paper":0.33,"snort":0.24,"undertow":1.47,"ink":1.02,"drop":0.26,"wash":0.62}
@@ -84,8 +85,8 @@ func _render(key: String, rng: RandomNumberGenerator) -> AudioStreamWAV:
 	return wav
 
 
-func present(world: Foley.Battle) -> void:
-	pool.frame(world)
+func present(world: Encounter) -> void:
+	pool.frame(world.battle)
 	var draw: Draw = world.draw
 	for e in world.events:
 		match e.kind:

@@ -1,5 +1,4 @@
-extends "res://combat/battle.gd"
-## Isolated event adapter. No single-use map gate, no second ticking battle.
+extends "../activity.gd"
 const Draw = preload("draw.gd")
 const BUN = preload("res://combat/content/bun.tres")
 const JIAO = preload("res://combat/content/jiao.tres")
@@ -17,7 +16,7 @@ class Idol extends Foe:
 		pass
 
 	func hurt(_amount: float, _away: Vector3, _knockback: float, _impact: float, info: Dictionary) -> bool:
-		battle.knock(info)
+		battle.activity.knock(info)
 		# It isn't a hit for damage, trigger chains or rewards.
 		return false
 
@@ -46,7 +45,7 @@ class Champion extends Foe:
 		if run.clock < lift - 8:
 			track(10.0)
 			if target != null:
-				landing = battle.inside_arena(start + (target.global_position - start).limit_length(4.6), radius())
+				landing = battle.activity.inside_arena(start + (target.global_position - start).limit_length(4.6), radius())
 		run.advance(battle)
 		var at := start.lerp(landing, smoothstep(lift, open - 1, run.clock))
 		if run.finished():
@@ -72,13 +71,13 @@ var below := false
 var drop := Vector3.ZERO
 var last_down := ARENA
 var review := ""
-var _fresh := {}
 var _held := [false, false, false, false]
 var _intent := [false, false, false, false]
 
 
 func setup(room_seed: int, route: String) -> void:
-	rng.seed = room_seed
+	if standalone:
+		battle.rng.seed = room_seed
 	draw = Draw.new(room_seed)
 	half = draw.diameter * 0.5 + 1.9
 	review = route
@@ -112,22 +111,15 @@ func ready_in_pool(f: Fighter) -> bool:
 		and f.standing() and f.state == Fighter.State.FREE and f.rescue_target == null
 
 
-func note(kind: StringName, data := {}) -> void:
-	if kind == &"commit" and draw != null and draw.phase == Draw.READY:
-		var action: AttackRun = data.run
-		if action.owner is Fighter and action.kind in [&"combo", &"charge"] and _intent[action.owner.slot]:
-			if on_island(action.owner.global_position):
-				_fresh[action.id] = action.deed
-	super.note(kind, data)
+func accepts_input(hero: Fighter) -> bool:
+	return draw.phase == Draw.READY and _intent[hero.slot] and on_island(hero.global_position)
 
 
 func knock(info: Dictionary) -> void:
-	if draw.phase != Draw.READY or info.get("by", &"") != &"":
+	if draw.phase != Draw.READY or not direct_hit(info):
 		return
 	var owner := info.get("owner") as Fighter
 	if owner == null or not owner.alive() or not on_island(owner.global_position):
-		return
-	if info.get("deed") == null or _fresh.get(info.get("action")) != info.deed:
 		return
 	var ticket := -1
 	match review:
@@ -135,7 +127,7 @@ func knock(info: Dictionary) -> void:
 		"battle": ticket = 95
 		"gifts": ticket = 75 if draw.used == 1 else 0
 	if draw.hit(ticket):
-		_fresh.clear()
+		forget_attacks()
 		var side := 1.0 if owner.global_position.dot(PartyFrame.right()) > 0.0 else -1.0
 		drop = (-PartyFrame.ahead() * 0.92 + PartyFrame.right() * side * 0.39) * (half - 0.88)
 		note(&"knock", {"at": owner.global_position})
@@ -184,7 +176,7 @@ func advance(frames: Array) -> void:
 		# The insert follows the five playable seconds; no combat input carries through.
 		if draw.age == 0:
 			shots.clear()
-			beams.clear()
+			battle.beams.clear()
 		super.step(fighters.map(func(_f): return InputFrame.new()))
 		return
 	if draw.phase == Draw.FIGHT and draw.age == ARRIVAL:
@@ -195,18 +187,6 @@ func advance(frames: Array) -> void:
 		if frames[f.slot].attack:
 			_intent[f.slot] = draw.phase == Draw.READY and on_island(f.global_position)
 	super.step(frames)
-	# Keep only active actions and travelling projectiles. Misses must not retain
-	# attack records for the lifetime of an unplayed island.
-	if not _fresh.is_empty():
-		var active := {}
-		for f in fighters:
-			if f.run != null:
-				active[f.run.id] = true
-		for shot in shots:
-			active[shot.action_id] = true
-		for key in _fresh.keys():
-			if not active.has(key):
-				_fresh.erase(key)
 	var interacted := false
 	for f in fighters:
 		var pressed: bool = f.input.interact_held and not _held[f.slot]
@@ -217,7 +197,7 @@ func advance(frames: Array) -> void:
 			interacted = true
 			if draw.take():
 				_intent.fill(false)
-				note(&"claimed", {"at": drop})
+				note(&"claimed", {"at": drop, "slot": f.slot, "ticket": draw.used, "result": draw.outcome})
 			else:
 				note(&"opened", {"at": drop})
 	if draw.waiting():
@@ -243,8 +223,8 @@ func _retire() -> void:
 		idol.queue_free()
 		idol = null
 	shots.clear()
-	beams.clear()
-	patches.clear()
+	battle.beams.clear()
+	battle.patches.clear()
 
 
 func arrive(spots: Array[Vector3]) -> void:

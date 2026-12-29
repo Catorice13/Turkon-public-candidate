@@ -53,7 +53,7 @@ func _bake(key: String, rng: RandomNumberGenerator) -> AudioStreamWAV:
 
 
 func present(w: Room) -> void:
-	pool.frame(w)
+	pool.frame(w.battle)
 	for f in w.fighters:
 		pool.foot(f.global_position,f.last_motion.length(),f.slot,"")
 	for e in w.events:
