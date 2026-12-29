@@ -18,8 +18,8 @@ const SETTLE := 18.0
 ## 长条直的那一段占多少顶点，剩下的给两头的圆头。
 const STRAIGHT := 0.6
 
-## 离地、高矮、摊平、前后倾、左右晃、搓成长条、拖成水滴、整个身子往前挪多少米。
-enum { UP, TALL, SAG, TILT, SWAY, ROLL, DART, PUSH, CHANNELS }
+## 离地、高矮、摊平、前后倾、左右晃、搓成长条、拖成水滴、整个身子往前挪多少米、整个鼓大几成、裂缝有多亮。
+enum { UP, TALL, SAG, TILT, SWAY, ROLL, DART, PUSH, SWELL, GLOW, CHANNELS }
 ## 模型自带的整体形变 → 由哪条通道带动。以后加形状：写一个形状函数，加一条通道，登记在这里。
 const SHAPES := {&"sag": SAG, &"roll": ROLL, &"dart": DART}
 ## 长条两头各再伸长一米。跟着判定的 arms 走，不另编动作。
@@ -58,6 +58,7 @@ var _jelly := 0.0
 var _jelly_speed := 0.0
 var _hops := {}
 var _curves := {}
+var _paint: StandardMaterial3D
 
 
 func _init(def: FoeDef) -> void:
@@ -70,7 +71,7 @@ func _init(def: FoeDef) -> void:
 				_long = strike.reach
 				_thick = strike.width * 0.5
 			else:
-				_slim = strike.width * 0.5
+				_slim = strike.width_at(0.0) * 0.5
 	_arms = Vector2(_long, _long)
 
 
@@ -95,6 +96,13 @@ func build() -> Node3D:
 	paint.rim_enabled = true
 	paint.rim = 0.35
 	paint.rim_tint = 0.6
+	# 裂缝一直贴着，平时不亮；转换阶段时只调亮度，不换材质。
+	paint.emission_enabled = true
+	paint.emission = Color("ffb04a")
+	paint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	paint.emission_texture = _cracks()
+	paint.emission_energy_multiplier = 0.0
+	_paint = paint
 	dough.material_override = paint
 	body.add_child(dough)
 	return body
@@ -145,8 +153,9 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	var facing := foe.facing
 	# 搓成长条以后长短只听判定的，不跟着压扁拉长。
 	body.transform = Transform3D(
-		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(lerpf(wide, 1.0, rolled), tall, wide)),
+		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(lerpf(wide, 1.0, rolled), tall, wide) * (1.0 + shown[SWELL])),
 		Vector3.UP * shown[UP] + facing * shown[PUSH])
+	_paint.emission_energy_multiplier = 3.2 * maxf(shown[GLOW], 0.0)
 	for shape: StringName in SHAPES:
 		dough.set_blend_shape_value(dough.find_blend_shape_by_name(shape), shown[SHAPES[shape]])
 	if foe.rolling() and foe.run.clock > 0:
@@ -184,6 +193,13 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 			out[SAG] = _along(fall + [[last - 38, 1.0], [last - 13, -0.10], [last, 0.0]], t)
 			out[TALL] = _along([[0, 1.0], [last - 34, 1.0], [last - 12, 1.10], [last, 1.0]], t) + 0.03 * out[SAG] * sin(t * 0.16)
 			out[SWAY] = 0.09 * out[SAG] * sin(t * 0.11)
+		Foe.State.CHANGING:
+			# 先缩一下稳住，一下比一下鼓得大，裂缝跟着亮，最后绷到最满。
+			var last := float(foe.def.change_ticks)
+			var t := foe.state_ticks
+			out[SWELL] = _along([[0, 0.0], [last * 0.2, -0.08], [last * 0.36, 0.12], [last * 0.46, 0.05], [last * 0.62, 0.24], [last * 0.72, 0.16], [last * 0.93, 0.46], [last, 0.5]], t)
+			out[GLOW] = _along([[0, 0.0], [last * 0.2, 0.0], [last * 0.36, 0.3], [last * 0.46, 0.18], [last * 0.62, 0.6], [last * 0.72, 0.45], [last, 1.0]], t)
+			out[SWAY] = 0.05 * smoothstep(0.2, 1.0, t / last) * sin(t * 0.3)
 		_:
 			out[TALL] = 1.0 + 0.015 * sin(clock * 3.0)
 	return out
@@ -252,7 +268,7 @@ func _hop_curves(def: ActionDef) -> Dictionary:
 			[hop.land - 3, 1.24], [hop.land - 1, 1.22], [hop.land + 2, flat], [hop.land + 9, 1.16 + 0.02 * hop.lift]]
 		tilt += [[ready, -0.10], [hop.takeoff - 4, -0.12], [hop.takeoff + 4, 0.16], [top, 0.04], [hop.land - 2, -0.06], [hop.land + 4, 0.0]]
 	var end: float = tall[-1][0]
-	tall += [[end + 7, 0.95], [end + 14, 1.02], [end + 21, 1.0]]
+	tall += [[end + 6, 0.95], [end + 12, 1.02], [end + 18, 1.0]]
 	return {TALL: tall, TILT: tilt}
 
 
@@ -288,19 +304,15 @@ func _sling_curves(def: ActionDef) -> Dictionary:
 	return {TALL: tall, TILT: tilt, DART: dart, PUSH: push}
 
 
-## 来回搓三下，越搓越长；转的时候一点不变形，和判定对得上；中间顿一下时鼓一鼓；转完两头卷回来，又是一团。
+## 来回搓三下，越搓越长；转的时候一点不变形，和判定对得上；刹住以后两头卷回来，又是一团。
 func _roll_curves(def: ActionDef) -> Dictionary:
 	var open := float(def.strikes[0].open_tick)
 	var tall := [[0, 1.0], [open * 0.22, 0.9], [open * 0.34, 1.03], [open * 0.55, 0.92], [open * 0.67, 1.03], [open * 0.86, 0.95], [open - 1, 1.0]]
 	var tilt := [[0, 0.0], [open * 0.18, 0.13], [open * 0.36, -0.13], [open * 0.54, 0.12], [open * 0.72, -0.10], [open * 0.9, 0.0]]
 	var roll := [[0, 0.0], [open * 0.22, 0.27], [open * 0.34, 0.23], [open * 0.55, 0.62], [open * 0.67, 0.58], [open * 0.88, 1.04], [open - 1, 1.0]]
-	for i in range(1, def.strikes.size()):
-		var a := float(def.strikes[i - 1].close_tick)
-		var b := float(def.strikes[i].open_tick)
-		tall += [[a, 1.0], [lerpf(a, b, 0.35), 0.86], [lerpf(a, b, 0.72), 1.08], [b - 1, 1.0]]
 	var last := float(def.strikes[-1].close_tick)
-	tall += [[last, 1.0], [last + 8, 0.9], [last + 20, 1.12], [last + 28, 0.97], [last + 34, 1.0]]
-	roll += [[last, 1.0], [last + 22, -0.05], [last + 30, 0.0]]
+	tall += [[last, 1.0], [last + 7, 0.9], [last + 18, 1.12], [last + 25, 0.98], [last + 30, 1.0]]
+	roll += [[last, 1.0], [last + 20, -0.05], [last + 28, 0.0]]
 	return {TALL: tall, TILT: tilt, ROLL: roll}
 
 
@@ -377,6 +389,22 @@ func _shape(key: StringName, way: Vector3) -> Vector3:
 	return _rest(way) * _radius
 
 
+## 裂缝：细胞噪声里挨近边界的地方，其余全黑。
+static func _cracks() -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	noise.frequency = 0.035
+	var image := noise.get_seamless_image(128, 64)
+	for x in image.get_width():
+		for y in image.get_height():
+			var edge := smoothstep(0.13, 0.05, image.get_pixel(x, y).r)
+			image.set_pixel(x, y, Color(edge, edge, edge))
+	return ImageTexture.create_from_image(image)
+
+
 func _mesh() -> ArrayMesh:
 	var indices := PackedInt32Array()
 	var row := AROUND + 1
@@ -392,6 +420,11 @@ func _mesh() -> ArrayMesh:
 			tint.append(Color("86ab7c").lerp(Color("4f7a55"), 0.75 if grain > 0.93 else 0.18 * grain))
 	var arrays := _surface(&"", indices)
 	arrays[Mesh.ARRAY_COLOR] = tint
+	var uv := PackedVector2Array()
+	for i in RINGS + 1:
+		for j in row:
+			uv.append(Vector2(float(j) / AROUND, float(i) / RINGS))
+	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED

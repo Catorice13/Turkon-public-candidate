@@ -242,6 +242,8 @@ func step(events: Array, logic_ms: float) -> void:
 				line("%s 甩面后 %.1f 血，余 %d 张" % [e.foe.def.label, e.hp, e.sheets])
 			&"broken":
 				line("%s 第 %d 次破韧，倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.nth, e.ticks / 60.0, e.foe.hp])
+			&"changing":
+				line("%s 血条打空，锁在 1 滴，进入转换 %.1f 秒（第二阶段还没做，演完就倒下）" % [e.foe.def.label, e.ticks / 60.0])
 			&"spent":
 				line("%s 打完一轮累瘫，剩 %.0f 血" % [e.foe.def.label, e.foe.hp])
 			&"wave":

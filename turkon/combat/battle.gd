@@ -14,7 +14,7 @@ const ActionDef = preload("data/action_def.gd")
 const StrikeDef = preload("data/strike_def.gd")
 const ShotDef = preload("data/shot_def.gd")
 const FoeDef = preload("data/foe_def.gd")
-const WaveDef = preload("data/wave_def.gd")
+const ShockwaveDef = preload("data/shockwave_def.gd")
 const Pantry = preload("pantry.gd")
 const TriggerHub = preload("triggers/trigger_hub.gd")
 const Reporter = preload("triggers/reporter.gd")
@@ -116,7 +116,7 @@ func step(frames: Array) -> void:
 	triggers.settle()
 	var fell := false
 	for foe: Foe in foes.duplicate():
-		if not foe.alive() and foe.gives_in():
+		if not foe.alive():
 			fell = true
 			foes.erase(foe)
 			foe.on_down()
@@ -488,20 +488,24 @@ func contact(run: AttackRun, index: int) -> void:
 		run.struck[index][fighter] = record
 
 
-## 身子这一步盖住从 from 到 to 的一段，粗细按打击的 width，两头是圆的。画面画的也是这一段。
-## 一次打击对一个人最多打中一次。闪过去不算打中，还留在里面照样会挨。
-func sweep(run: AttackRun, index: int, from: Vector3, to: Vector3) -> void:
+## 身子这一步盖住从 from 到 to 的一段，两头是圆的，wide 是两头各有多宽。画面画的也是这一段。
+## 一次打击对一个人最多打中一次；写了 again_ticks 的，隔够那么多步可以再打中。闪过去不算打中，还留在里面照样会挨。
+func sweep(run: AttackRun, index: int, from: Vector3, to: Vector3, wide: Vector2) -> void:
 	var s := run.def.strikes[index]
 	var origin := run.owner.global_position
+	var long := maxf(from.distance_to(to), 0.0001)
 	var covers := func(at: Vector3, radius: float) -> bool:
-		return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= s.width * 0.5 + radius and clear_line(origin, at)
+		var near := Geometry3D.get_closest_point_to_segment(at, from, to)
+		return near.distance_to(at) <= lerpf(wide.x, wide.y, from.distance_to(near) / long) * 0.5 + radius and clear_line(origin, at)
 	for target: Node3D in _targets(run.owner.team).duplicate():
-		if run.struck[index].has(target) or not covers.call(target.global_position, target.radius()):
+		if run.struck[index].has(target) and (s.again_ticks <= 0 or ticks - run.struck[index][target] < s.again_ticks):
+			continue
+		if not covers.call(target.global_position, target.radius()):
 			continue
 		if deal(target, Geometry3D.get_closest_point_to_segment(target.global_position, from, to), s.damage * run.power, s.knockback, s.poise, {
 			"action": run.id, "strike": index, "weapon": run.weapon_id, "source": run.source,
 			"owner": run.owner, "deed": run.deed, "safe_ticks": s.safe_ticks}):
-			run.struck[index][target] = true
+			run.struck[index][target] = ticks
 	if run.owner.team == &"foes" and _dodge_open():
 		_graze(covers)
 
@@ -728,7 +732,7 @@ func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3, sh
 
 
 ## 在 at 放出一圈冲击波。中心就此固定，放出者可以马上接下一招。
-func launch_wave(def: WaveDef, team: StringName, at: Vector3, run: AttackRun = null) -> Wave:
+func launch_wave(def: ShockwaveDef, team: StringName, at: Vector3, run: AttackRun = null) -> Wave:
 	var wave := Wave.new(def)
 	wave.team = team
 	wave.at = Vector3(at.x, 0.0, at.z)

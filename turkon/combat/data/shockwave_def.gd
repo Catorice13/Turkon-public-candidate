@@ -1,4 +1,4 @@
-class_name WaveDef
+class_name ShockwaveDef
 extends Resource
 ## 冲击波：一圈往外走的薄环，环里和环外都安全。时间单位为 60 Hz 物理步，长度为米。
 

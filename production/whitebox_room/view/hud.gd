@@ -116,6 +116,8 @@ func _chief(foe: Node3D, row: int) -> void:
 	_text(Vector2(x, y - 8), foe.def.label, 18, ink)
 	if foe.state == foe.State.BROKEN:
 		_text(Vector2(x, y - 8), "破韧　伤害 ×%s" % String.num(foe.def.break_damage), 15, Color("a8700f"), wide, true)
+	elif foe.state == foe.State.CHANGING:
+		_text(Vector2(x, y - 8), "转换阶段", 15, Color("a8700f"), wide, true)
 	# 登场时血条跟着它落下来一起涨满。
 	var shown: float = foe.hp / foe.def.max_hp
 	if foe.state == foe.State.ENTER:

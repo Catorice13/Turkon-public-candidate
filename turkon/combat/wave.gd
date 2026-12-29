@@ -1,12 +1,12 @@
 extends RefCounted
 ## 一圈已经放出去的冲击波。中心从此固定，与放出者之后去哪无关。
 
-const WaveDef = preload("data/wave_def.gd")
+const ShockwaveDef = preload("data/shockwave_def.gd")
 
 static var _next_id := 1
 
 var id := 0
-var def: WaveDef
+var def: ShockwaveDef
 var team: StringName
 var at := Vector3.ZERO
 ## 环中线离中心多远。判定和画面都只读它。
@@ -19,7 +19,7 @@ var passed := {}
 var over := false
 
 
-func _init(definition: WaveDef) -> void:
+func _init(definition: ShockwaveDef) -> void:
 	id = _next_id
 	_next_id += 1
 	def = definition

@@ -5,7 +5,7 @@ const Kit = preload("kit.gd")
 const Battle = Kit.Battle
 const FoeDef = Kit.FoeDef
 const Foe = preload("res://combat/foe.gd")
-const WaveDef = preload("res://combat/data/wave_def.gd")
+const ShockwaveDef = preload("res://combat/data/shockwave_def.gd")
 const Fighter = Kit.Fighter
 const FoeView = preload("../view/foe_view.gd")
 const Effects = preload("../view/effects_view.gd")
@@ -29,15 +29,19 @@ func _initialize() -> void:
 	_ring_and_dodge()
 	_order()
 	_hop_locks()
-	_first_hop_is_walkable()
+	_hop_leads()
+	_hop_wave_hits()
 	_takes_turns()
 	_boss_keeps_time()
 	_sling_follows_the_thread()
 	_sling_folds()
+	_sling_reads()
+	_roll_speeds_up()
 	_roll_sweeps()
-	_roll_center_is_easier()
+	_roll_hunts()
 	_roll_and_dodge()
-	_gives_in()
+	_last_drop()
+	_changes_from_anywhere()
 	_wave_paint()
 	_dough_is_whole()
 	_pose_flows()
@@ -254,8 +258,8 @@ func _spent_then_broken() -> void:
 
 # --- 冲击波 -------------------------------------------------------------
 
-func ring(speed := 6.0) -> WaveDef:
-	var def := WaveDef.new()
+func ring(speed := 6.0) -> ShockwaveDef:
+	var def := ShockwaveDef.new()
 	def.start = 1.0
 	def.reach = 9.0
 	def.speed = speed
@@ -403,6 +407,7 @@ func _hop_locks() -> void:
 	var drifted := false
 	var shoved := false
 	var landed := Vector3.INF
+	var ahead := 0.0
 	while landed == Vector3.INF:
 		var before: Vector3 = foe.landing
 		b.step([kit.frame(Vector3.RIGHT)])
@@ -413,10 +418,12 @@ func _hop_locks() -> void:
 			poke(b, foe, 0.0)
 			b.deal(foe, foe.global_position + Vector3.LEFT, 1.0, 3.0, 0.0, {"action": 0, "strike": 0, "weapon": b.fighters[0].weapon.id, "source": &"melee", "owner": b.fighters[0], "deed": null})
 		elif foe.hopping():
-			followed = followed or (before != foe.landing and foe.landing.distance_to(b.fighters[0].global_position) < 0.1)
+			# 落点总在人的前方，越到起跳越靠前。
+			ahead = foe.landing.x - b.fighters[0].global_position.x
+			followed = followed or before != foe.landing
 		if not noted(b, &"slam").is_empty():
 			landed = noted(b, &"slam")[0].at
-	kit.expect(followed, "压扁时落点跟着人走")
+	kit.expect(followed and ahead > 1.0, "压扁时落点跟着人走，起跳那一刻已经领先他 %.1f 米" % ahead)
 	kit.expect(not drifted and locked != Vector3.INF, "离地后落点锁死")
 	kit.expect(landed.distance_to(locked) < 0.02, "空中挨了重击也砸在锁定处，偏差 %.3f 米" % landed.distance_to(locked))
 	var stood: Vector3 = foe.global_position
@@ -426,18 +433,80 @@ func _hop_locks() -> void:
 	b.free()
 
 
-func _first_hop_is_walkable() -> void:
-	for distance: float in [2.0, 4.0, 6.5]:
-		var b := boss(distance)
-		var man := b.fighters[0]
-		var hurt := 0
-		var slammed := false
-		while not slammed or b.foes[0].run.clock <= 88:
-			b.step([kit.frame(Vector3.RIGHT)])
-			slammed = slammed or not noted(b, &"slam").is_empty()
-			hurt += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
-		kit.expect(hurt == 0, "离 %.1f 米一直横走，走得出第一跳的落点" % distance)
-		b.free()
+## 走路或跑步的人在离它 gap 米的地方开始挨这一跳，离地后照 after 换方向，返回挨没挨砸。
+## after 里 x 是右、z 是后；dash 是离地后隔几步冲刺，负数不冲。
+func _jumped(gap: Vector3, go: Vector3, running: bool, after := Vector3.INF, dash := -1) -> bool:
+	var b := boss(30.0)
+	var foe: Foe = b.foes[0]
+	var man := b.fighters[0]
+	foe.rest = 1000000
+	steps(b, 200 if running else 60, [kit.frame(go)])
+	man.hp = 1e6
+	foe.global_position = man.global_position - gap
+	foe.rest = 0
+	var struck := false
+	var aloft := 0
+	while foe.run == null or foe.run.clock <= foe.run.def.strikes[0].close_tick:
+		aloft += 1 if foe.airborne() else 0
+		var f := kit.frame(go if aloft < 2 or after == Vector3.INF else after)
+		f.dodge = dash >= 0 and aloft == 2 + dash
+		b.step([f])
+		struck = struck or not noted(b, &"hit").is_empty()
+	b.free()
+	return struck
+
+
+## 这一招的承诺：照原来的方向一直走、一直跑、站着不动都会挨砸；离地后换方向或冲刺都躲得开。
+func _hop_leads() -> void:
+	var ways: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3(1, 0, 1).normalized()]
+	for running: bool in [false, true]:
+		var who := "跑" if running else "走"
+		var hit := 0
+		var turned := 0
+		var dashed := 0
+		var tried := 0
+		for gap: float in [2.0, 4.0, 6.5]:
+			for way in ways:
+				tried += 1
+				var from := Vector3.BACK * gap
+				hit += 1 if _jumped(from, way, running) else 0
+				turned += 1 if _jumped(from, way, running, -way) else 0
+				turned += 1 if _jumped(from, way, running, way.cross(Vector3.UP)) else 0
+				dashed += 1 if _jumped(from, way, running, way, 0) else 0
+				dashed += 1 if _jumped(from, way, running, way.cross(Vector3.UP), 12) else 0
+		kit.expect(hit == tried, "一直朝一个方向%s：%d 种站位和方向，砸中 %d 次" % [who, tried, hit])
+		kit.expect(turned == 0, "%s着，离地后掉头或拐直角，%d 次里挨砸 %d 次" % [who, tried * 2, turned])
+		kit.expect(dashed == 0, "%s着，离地后往前冲或晚一拍往旁边冲，%d 次里挨砸 %d 次" % [who, tried * 2, dashed])
+	kit.expect(_jumped(Vector3.BACK * 4.0, Vector3.ZERO, false) and not _jumped(Vector3.BACK * 4.0, Vector3.ZERO, false, Vector3.RIGHT, 0), "站着不动会挨砸，冲开就没事")
+	# 三连跳每一跳都重新预判。
+	var b := boss(5.0)
+	var foe := only(b, [named(&"qingtuan_triple")])
+	var leads := []
+	while leads.size() < 3:
+		b.step([kit.frame(Vector3.RIGHT)])
+		if foe.airborne() and foe.run.segment_clock() == 1:
+			leads.append(snappedf(foe.landing.x - b.fighters[0].global_position.x, 0.1))
+	kit.expect(leads.min() > 0.9, "三连跳每一跳都提前量：%s 米" % [leads])
+	b.free()
+
+
+## 用真的单跳放一圈波，打中站在外面的人，再走过站在里面的人。
+func _hop_wave_hits() -> void:
+	var b := boss(4.0, 2)
+	var foe: Foe = b.foes[0]
+	while noted(b, &"wave").is_empty():
+		b.step([])
+	var wave: RefCounted = b.waves[0]
+	kit.expect(wave.def != null and wave.def.damage > 0.0 and wave.owner == foe, "单跳砸地后真的放出一圈有伤害的波")
+	# 被砸的那个人一出波就在环上，换另一个站远的来量。
+	var center: Vector3 = wave.at
+	var hits := []
+	while not b.waves.is_empty():
+		pin(b.fighters[1], center + Vector3.RIGHT * 5.0)
+		b.step([])
+		hits += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.has("wave") and e.dealt and e.target == b.fighters[1])
+	kit.expect(hits.size() == 1 and hits[0].target == b.fighters[1] and hits[0].amount == wave.def.damage, "五米外的人挨了这圈波一下，%d 点" % (hits[0].amount if hits.size() else 0))
+	b.free()
 
 
 func _takes_turns() -> void:
@@ -510,7 +579,7 @@ func _sling_follows_the_thread() -> void:
 	var tried := 0
 	var most := 0
 	for along: float in [-0.12, 0.0, 0.35, 0.7, 1.0, 1.1]:
-		for off: float in [0.0, 0.5, 0.82, 0.86, 0.9, 0.94, 1.6]:
+		for off: float in [0.0, 0.6, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.9]:
 			var b := boss(5.0)
 			var foe := only(b, [named(&"qingtuan_sling")])
 			var man := b.fighters[0]
@@ -528,10 +597,12 @@ func _sling_follows_the_thread() -> void:
 				b.step([])
 				locked = locked and foe.lane()[0] == lane[0] and foe.lane()[1] == lane[1]
 				hits += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
-			var distance := Geometry3D.get_closest_point_to_segment(at, lane[0], lane[1]).distance_to(at)
+			var near := Geometry3D.get_closest_point_to_segment(at, lane[0], lane[1])
+			var half := lerpf(0.7, 0.95, lane[0].distance_to(near) / lane[0].distance_to(lane[1]))
 			tried += 1
 			most = maxi(most, hits)
-			if (hits > 0) != (distance <= 0.6 + man.radius()):
+			# 正好压在边上的不算。
+			if absf(near.distance_to(at) - half - man.radius()) > 0.012 and (hits > 0) != (near.distance_to(at) <= half + man.radius()):
 				wrong.append([along, off, hits])
 			b.free()
 	kit.expect(followed, "瞄准时粘点跟着人走，总在人身后")
@@ -541,25 +612,6 @@ func _sling_follows_the_thread() -> void:
 
 
 func _sling_folds() -> void:
-	# 看见丝绷起来就往线的侧面走，不用闪避。
-	for distance: float in [2.0, 4.0, 7.0]:
-		var b := boss(distance)
-		var foe := only(b, [named(&"qingtuan_sling")])
-		var man := b.fighters[0]
-		var ends := []
-		var hurt := 0
-		while foe.state != S.SPENT:
-			var away := Vector3.ZERO
-			if foe.slinging() in ["draw", "thrust"]:
-				var lane: PackedVector3Array = foe.lane()
-				var side := lane[0].direction_to(lane[1]).cross(Vector3.UP)
-				away = side * (1.0 if side.dot(man.global_position - lane[0]) >= 0.0 else -1.0)
-			b.step([kit.frame(away)])
-			hurt += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
-			for e in noted(b, &"splat"):
-				ends.append(e.at)
-		kit.expect(ends.size() == 3 and hurt == 0, "离 %.1f 米，丝绷起来再往线的侧面走，三次都躲得开" % distance)
-		b.free()
 	var c := boss(5.0)
 	var foe := only(c, [named(&"qingtuan_sling")])
 	var spots: Array[Vector3] = [foe.global_position]
@@ -595,70 +647,168 @@ func _turns(spots: Array[Vector3]) -> Array:
 	return out
 
 
+## 丝绷着的时候照 plan 应对，数三次弹射一共挨几下。walk 一直横走，side 看见丝就往线的侧面走，dash 看见丝往侧面冲。
+func _slung(distance: float, plan: String) -> int:
+	var b := boss(distance)
+	var foe := only(b, [named(&"qingtuan_sling")])
+	var man := b.fighters[0]
+	var hurt := 0
+	while foe.state != S.SPENT:
+		var f := kit.frame(Vector3.RIGHT if plan == "walk" else Vector3.ZERO)
+		if plan != "walk" and foe.slinging() in ["draw", "thrust"]:
+			var lane: PackedVector3Array = foe.lane()
+			var side := lane[0].direction_to(lane[1]).cross(Vector3.UP)
+			f.move = side * (1.0 if side.dot(man.global_position - lane[0]) >= 0.0 else -1.0)
+			f.dodge = plan == "dash" and foe.slinging() == "draw" and foe.run.segment_clock() == 12
+		b.step([f])
+		hurt += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
+	b.free()
+	return hurt
+
+
+## 走着路不理它会挨打；看见丝以后离开那条线就躲得开。
+func _sling_reads() -> void:
+	var gaps: Array[float] = [2.0, 4.0, 7.0]
+	var walk := gaps.map(func(d: float) -> int: return _slung(d, "walk"))
+	var side := gaps.map(func(d: float) -> int: return _slung(d, "side"))
+	var dash := gaps.map(func(d: float) -> int: return _slung(d, "dash"))
+	kit.expect(walk.min() >= 1, "一直横着走不理它，三次弹射挨 %s 下" % [walk])
+	kit.expect(dash == [0, 0, 0], "看见丝过两成秒再往侧面冲，三次都躲得开")
+	print("    只往侧面走、不冲刺，挨 %s 下" % [side])
+
+
 # --- 搓条横扫 -----------------------------------------------------------
 
-## 四周各站一个人，远近不同。谁挨打都得是长条正好扫到他，每个方向每人最多一次。
-func _roll_sweeps() -> void:
-	var b := boss(5.0, 4)
+## 从慢到快，一直往同一边转，最后收住；一边转一边往人那边去。
+func _roll_speeds_up() -> void:
+	var b := boss(8.0)
 	var foe := only(b, [named(&"qingtuan_roll")])
-	var center := foe.global_position
-	var spots := []
-	for i in 4:
-		spots.append(center + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 4 + 0.2) * (2.2 if i % 2 else 3.2))
-	var when := [{}, {}]
-	var twice := false
-	var honest := true
-	var worst := 0
-	var turned := [0.0, 0.0]
+	var man := b.fighters[0]
+	var whirl: Resource = named(&"qingtuan_roll").strikes[0].whirl
+	var spins := []
+	var fastest := 0.0
+	var began := 0
 	while foe.state != S.SPENT:
-		for i in 4:
-			pin(b.fighters[i], spots[i])
+		began += 1
+		# 人一直在前面一样远的地方，看它最快能追多快。
+		pin(man, foe.global_position + Vector3.BACK * 8.0)
 		var was := foe.facing
 		b.step([])
-		if foe.run == null:
-			continue
-		var turn := 0 if foe.run.clock <= foe.run.def.strikes[0].close_tick else 1
-		turned[turn] += was.signed_angle_to(foe.facing, Vector3.UP) if foe.run.clock >= foe.run.def.strikes[0].open_tick else 0.0
-		var now := noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target is Fighter and e.dealt)
-		worst = maxi(worst, now.size())
-		for e in now:
-			twice = twice or when[turn].has(e.target.slot)
-			when[turn][e.target.slot] = foe.run.clock
-			var bar: PackedVector3Array = foe.bar()
-			honest = honest and Geometry3D.get_closest_point_to_segment(spots[e.target.slot], bar[0], bar[1]).distance_to(spots[e.target.slot]) <= 0.36 + e.target.radius() + 0.001
-	kit.expect(when[0].size() == 4 and when[1].size() == 4 and not twice, "正着反着各转一圈，每个方向每人正好挨一次")
-	kit.expect(honest, "挨打的那一刻，长条确实压在他身上")
-	kit.expect(worst <= 2, "一步里最多扫到两头各一个人，不是整圈一起")
-	kit.expect(range(2).all(func(i: int) -> bool: return absi(when[0].get(i, 0) - when[0].get(i + 2, 99)) <= 1), "两头都算：正对面的两个人同时挨打")
-	var order: Array = when[0].values()
-	kit.expect(order.max() - order.min() > 25, "先后差了 %d 步" % (order.max() - order.min()))
-	kit.expect(absf(rad_to_deg(turned[0]) - 360.0) < 1.0 and absf(rad_to_deg(turned[1]) + 360.0) < 1.0, "先转一圈，再反着转回来：%d、%d 度" % [roundi(rad_to_deg(turned[0])), roundi(rad_to_deg(turned[1]))])
+		if foe.run != null and foe.run.clock >= foe.run.def.first_open() and foe.run.clock <= foe.run.def.last_close():
+			spins.append(rad_to_deg(was.signed_angle_to(foe.facing, Vector3.UP)) * 60.0)
+			fastest = maxf(fastest, foe.last_motion.length() * 60.0)
+	var rising := true
+	for i in range(1, int(whirl.ramp_ticks)):
+		rising = rising and spins[i] >= spins[i - 1] - 0.01
+	kit.expect(rising and spins[0] < 70.0 and absf(spins.max() - whirl.spin_to) < 1.0 and spins.min() >= -0.01, "从每秒 %d 度一路加到 %d 度，不反转" % [spins[0], spins.max()])
+	kit.expect(spins[-1] < 5.0, "收尾时已经停稳：每秒 %d 度" % spins[-1])
+	var man_def: Resource = Kit.BODY
+	kit.expect(fastest > man_def.walk + 0.3 and fastest < man_def.walk * (1.0 + man_def.run_bonus) - 0.3, "追人最快 %.2f 米/秒，比走快、比跑慢" % fastest)
+	var length: float = named(&"qingtuan_roll").total_ticks / 60.0
+	kit.expect(length >= 4.0 and length <= 5.0, "整招 %.1f 秒" % length)
 	b.free()
 
 
-## 跟着长条转：贴着中心走得赢它，站在外圈走不赢。停顿时原地等，它往回转了再跟上。
-func _roll_center_is_easier() -> void:
-	var hurt := []
-	for radius: float in [1.15, 3.0]:
-		var b := boss(4.0)
-		var foe := only(b, [named(&"qingtuan_roll")])
-		var man := b.fighters[0]
-		var hits := 0
-		pin(man, foe.global_position + Vector3.BACK * radius)
-		while foe.state != S.SPENT:
-			var out := man.global_position - foe.global_position
-			var clock: int = foe.run.clock if foe.run != null else 0
-			var strikes: Array = foe.run.def.strikes if foe.run != null else []
-			var side := 0.0
-			if foe.run != null and clock >= strikes[0].open_tick:
-				side = 1.0 if clock <= strikes[0].close_tick else (-1.0 if clock >= strikes[1].open_tick else 0.0)
-			# 沿着圆走，离远了就往里收。
-			var way := Vector3.UP.cross(out.normalized()) * side + out.normalized() * (radius - out.length()) * 4.0
-			b.step([kit.frame(way.normalized() if side != 0.0 else Vector3.ZERO)])
-			hits += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
-		hurt.append(hits)
-		b.free()
-	kit.expect(hurt[0] == 0 and hurt[1] > 0, "跟着它转：贴着中心挨 %d 下，站外圈挨 %d 下" % hurt)
+## 四周各站一个人。谁挨打都得是长条正好扫到他，同一个人两次之间隔够步数。
+func _roll_sweeps() -> void:
+	var b := boss(5.0, 4)
+	var foe := only(b, [named(&"qingtuan_roll")])
+	var times := [[], [], [], []]
+	var honest := true
+	while foe.state != S.SPENT:
+		for i in 4:
+			pin(b.fighters[i], foe.global_position + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 4 + 0.2) * (2.2 if i % 2 else 3.2))
+		b.step([])
+		for e in noted(b, &"hit"):
+			if not (e.target is Fighter and e.dealt):
+				continue
+			times[e.target.slot].append(b.ticks)
+			var bar: PackedVector3Array = foe.bar()
+			honest = honest and Geometry3D.get_closest_point_to_segment(e.at, bar[0], bar[1]).distance_to(e.at) <= 0.36 + e.target.radius() + 0.001
+	kit.expect(honest, "挨打的那一刻，长条确实压在他身上")
+	var least := 999
+	for each: Array in times:
+		for i in range(1, each.size()):
+			least = mini(least, each[i] - each[i - 1])
+	var safe: int = Kit.BODY.hurt_safe_ticks
+	kit.expect(times.all(func(each: Array) -> bool: return each.size() >= 2 and each.size() <= 4) and least >= named(&"qingtuan_roll").strikes[0].again_ticks, "保护时间关掉也不会连着扣：各挨 %s 下，最近隔 %d 步" % [times.map(func(each: Array) -> int: return each.size()), least])
+	kit.expect(named(&"qingtuan_roll").strikes[0].again_ticks > safe, "两次之间比玩家受伤后的保护时间长：%d 对 %d 步" % [named(&"qingtuan_roll").strikes[0].again_ticks, safe])
+	b.free()
+
+
+## 照 plan 应对一整次横扫，返回挨几下。
+func _rolled(gap: float, plan: String) -> int:
+	var b := boss(gap)
+	var foe := only(b, [named(&"qingtuan_roll")])
+	var man := b.fighters[0]
+	if plan.begins_with("run"):
+		foe.rest = 1000000
+		steps(b, 200, [kit.frame(Vector3.BACK)])
+		foe.global_position = man.global_position + Vector3.FORWARD * gap
+		foe.rest = 0
+	if plan == "center":
+		pin(man, foe.global_position + Vector3.BACK * 0.05)
+	var way := Vector3.BACK
+	var hits := 0
+	while foe.state != S.SPENT:
+		var out := man.global_position - foe.global_position
+		out.y = 0.0
+		match plan:
+			"center":
+				way = Vector3.ZERO
+			"hug":
+				# 贴着身子跟它转，离远了就往里收。
+				way = (Vector3.UP.cross(out.normalized()) + out.normalized() * (1.1 - out.length()) * 4.0).normalized()
+		b.step([kit.frame(way)])
+		hits += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
+	b.free()
+	return hits
+
+
+## 贴身躲不开，走着直线甩不掉，跑着能甩掉，急转弯也能甩掉。
+func _roll_hunts() -> void:
+	var center := _rolled(4.0, "center")
+	var hug := _rolled(1.2, "hug")
+	kit.expect(center >= 2 and hug >= 2, "站在正中心挨 %d 下，贴着身子跟它转挨 %d 下" % [center, hug])
+	var walk := [_rolled(3.0, "walk"), _rolled(3.5, "walk")]
+	kit.expect(walk.min() >= 1, "从三米、三米半外直着走开，还是被追上：挨 %s 下" % [walk])
+	var run := [_rolled(3.0, "run"), _rolled(4.0, "run")]
+	kit.expect(run.max() == 0, "已经跑起来的人直着跑得掉：挨 %s 下" % [run])
+	# 急转弯：它有惯性，会冲过头。
+	kit.expect(_shaken(4.5, 60.0, false)[0] == 0 and _shaken(5.0, 60.0, false)[0] == 0, "追到四五米时跑着拐个弯，扫不到")
+	var whirl: Resource = named(&"qingtuan_roll").strikes[0].whirl
+	var kept := [whirl.chase_grip, whirl.lag_ticks]
+	var real := [_shaken(4.0, 90.0, true), _shaken(4.5, 90.0, true), _shaken(5.0, 90.0, true)]
+	whirl.chase_grip = 1000.0
+	whirl.lag_ticks = 0
+	var sharp := [_shaken(4.0, 90.0, true), _shaken(4.5, 90.0, true), _shaken(5.0, 90.0, true)]
+	whirl.chase_grip = kept[0]
+	whirl.lag_ticks = kept[1]
+	kit.expect(range(3).all(func(i: int) -> bool: return real[i][0] == 0 and real[i][1] > sharp[i][1] + 0.6), "直角急转加一次冲刺甩得开：之后相隔 %s 米，没有惯性的话只有 %s 米" % [real.map(func(e: Array) -> float: return e[1]), sharp.map(func(e: Array) -> float: return e[1])])
+	print("    只跑不冲、直角急转：相隔 4、4.5、5、5.5 米时挨 %s 下" % [[4.0, 4.5, 5.0, 5.5].map(func(g: float) -> int: return _shaken(g, 90.0, false)[0])])
+
+
+## 它转得正快、追在身后 gap 米时，跑着的人拐 deg 度。返回之后一秒多里挨几下、最后相隔几米。
+func _shaken(gap: float, deg: float, dash: bool) -> Array:
+	var b := boss(30.0)
+	var foe := only(b, [named(&"qingtuan_roll")])
+	var man := b.fighters[0]
+	foe.rest = 1000000
+	steps(b, 200, [kit.frame(Vector3.BACK)])
+	foe.global_position = man.global_position + Vector3.FORWARD * 6.0
+	foe.rest = 0
+	while foe.run == null or foe.run.clock < 120:
+		b.step([kit.frame(Vector3.BACK)])
+	foe.global_position = man.global_position + Vector3.FORWARD * gap
+	var hits := 0
+	for t in 100:
+		var f := kit.frame(Vector3.BACK.rotated(Vector3.UP, deg_to_rad(deg)))
+		f.dodge = dash and t == 0
+		b.step([f])
+		hits += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target == man and e.dealt).size()
+	var apart := snappedf(man.global_position.distance_to(foe.global_position), 0.1)
+	b.free()
+	return [hits, apart]
 
 
 func _roll_and_dodge() -> void:
@@ -688,27 +838,102 @@ func _roll_and_dodge() -> void:
 	b.free()
 
 
-## 血条打空后的收尾可以被接管，以后阶段转换从这里接。
-func _gives_in() -> void:
+# --- 转换阶段 -----------------------------------------------------------
+
+## 数击杀信号。
+func _count_kills(b: Battle) -> Array:
+	b.triggers.add_effect(&"none", false, func(_r: Kit.Rule, _f: RefCounted, _s: int) -> void: pass)
+	return [b.triggers.hold(0, Kit.Rule.make({"id": &"boom", "on": &"kill", "effect": &"none"})),
+		b.triggers.hold(0, Kit.Rule.make({"id": &"coin", "on": &"kill_reward", "effect": &"gold", "value": 5.0}))]
+
+
+## 血条最低锁在 1 滴：不算击杀，转换时打不动，演完才真正倒下，只算一次击杀。
+func _last_drop() -> void:
 	var b := boss(4.0)
 	var foe: Foe = b.foes[0]
+	var kills := _count_kills(b)
 	while b.waves.is_empty():
 		b.step([])
 	poke(b, foe, 0.0, 1e6)
+	kit.expect(foe.hp == 1.0 and foe.state == S.CHANGING and foe.run == null and noted(b, &"changing").size() == 1, "一下打掉一百万，也停在 1 滴，马上进入转换")
+	kit.expect(b.waves.is_empty(), "还在路上的冲击波当场收掉")
 	b.step([])
-	kit.expect(b.foes.is_empty() and noted(b, &"foe_down").size() == 1 and b.waves.is_empty(), "生命打空就倒下，还在路上的波一起清掉")
+	kit.expect(b.foes.has(foe) and noted(b, &"foe_down").is_empty() and kills[0].fired == 0 and kills[1].fired == 0, "不算击杀，击杀和击杀奖励都没触发")
+	var lost := 0.0
+	var harmed := 0
+	var steady := true
+	var count := 1
+	var at := foe.global_position
+	while not b.foes.is_empty() and count < 1000:
+		if foe.state == S.CHANGING:
+			lost += poke(b, foe, 99.0, 1e6)
+			steady = steady and foe.global_position == at and not foe.vulnerable()
+		pin(b.fighters[0], at + Vector3.RIGHT * 1.2)
+		b.step([])
+		count += 1
+		harmed += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target is Fighter).size()
+	kit.expect(lost == 0.0 and steady and harmed == 0, "转换期间打不动，也不伤人")
+	kit.expect(count == QINGTUAN.change_ticks and noted(b, &"foe_down").size() == 1, "演满 %d 步才倒下" % count)
+	kit.expect(kills[0].fired == 1 and kills[1].fired == 1, "真正倒下时，击杀和奖励各算一次")
 	b.free()
+	# 没写转换时长的首领和普通敌人照旧一下打倒。
 	var c := boss(4.0)
-	var stubborn := preload("qingtuan_phase_stub.gd").new()
-	stubborn.setup(QINGTUAN, c.rng)
-	stubborn.battle = c
-	c.foes.append(stubborn)
-	c.add_child(stubborn)
-	stubborn.state = S.ROAM
-	poke(c, stubborn, 0.0, 1e6)
+	var plain := only(c, QINGTUAN.attacks)
+	plain.def.change_ticks = 0
+	poke(c, plain, 0.0, 1e6)
 	c.step([])
-	kit.expect(c.foes.has(stubborn) and stubborn.alive() and noted(c, &"foe_down").is_empty(), "gives_in 返回 false 就能换血条留在场上")
+	kit.expect(c.foes.is_empty() and noted(c, &"foe_down").size() == 1, "没有下一阶段的照旧直接倒下")
 	c.free()
+
+
+## 正在破韧、累瘫、空中、弹射、横扫时血条打空，都直接接进转换，不先醒来，姿势也不跳。
+func _changes_from_anywhere() -> void:
+	for where: String in ["破韧", "累瘫", "空中", "弹射", "横扫"]:
+		var b := boss(5.0)
+		var id: StringName = {"弹射": &"qingtuan_sling", "横扫": &"qingtuan_roll"}.get(where, &"qingtuan_hop")
+		var foe := only(b, [named(id)])
+		var pair := watch(b)
+		var actor: RefCounted = pair[0]._actor
+		var there := func() -> bool:
+			match where:
+				"破韧":
+					return foe.state == S.BROKEN and foe.broken_left == 120
+				"累瘫":
+					return foe.state == S.SPENT and foe.state_ticks == 70
+				"空中":
+					return foe.airborne() and foe.run.segment_clock() == 20
+				"弹射":
+					return foe.slinging() == "thrust" and foe.run.segment_clock() == 5
+			return foe.heat() > 0.95
+		for t in 1000:
+			if there.call():
+				break
+			if where == "破韧" and t == 20:
+				poke(b, foe, 99.0)
+			b.step([])
+			pair[0].present(STEP)
+		var ready: bool = there.call()
+		var before: PackedFloat32Array = actor.shown.duplicate()
+		poke(b, foe, 0.0, 1e6)
+		var worst := 0.0
+		var states := {}
+		var up := 0.0
+		var glow := 0.0
+		while b.foes.has(foe):
+			b.step([])
+			if not b.foes.has(foe):
+				break
+			states[foe.state] = true
+			pair[0].present(STEP)
+			for i in [actor.TALL, actor.SAG, actor.TILT, actor.SWAY, actor.ROLL, actor.SWELL, actor.GLOW]:
+				worst = maxf(worst, absf(actor.shown[i] - before[i]))
+			before = actor.shown.duplicate()
+			up = maxf(up, actor.shown[actor.SWELL])
+			glow = maxf(glow, actor.shown[actor.GLOW])
+		var ended: float = maxf(actor.shown[actor.ROLL], actor.shown[actor.UP])
+		kit.expect(ready and states.keys() == [S.CHANGING] and worst < 0.2, "%s时打空，直接接进转换，姿势一步最多变 %.2f" % [where, worst])
+		kit.expect(up > 0.4 and glow > 0.9 and ended < 0.02, "%s接进来以后，照样鼓到最大、裂缝亮满" % where)
+		b.free()
 
 
 # --- 完整场地 -----------------------------------------------------------
@@ -754,16 +979,18 @@ func _walls() -> void:
 	foe.target = man
 	man.global_position = Vector3(-4, 0, -14)
 	var outside := false
+	var buried := false
 	var least := 9.0
 	var longest := 0.0
-	while foe.state == S.ATTACK and foe.run.clock <= foe.run.def.strikes[1].close_tick:
+	while foe.state == S.ATTACK and foe.run.clock <= foe.run.def.strikes[0].close_tick:
 		b.step([])
-		if foe.run.clock >= 45:
+		buried = buried or not room.spot_is_clear(foe.global_position, QINGTUAN.radius - 0.1)
+		if foe.run.clock >= 38:
 			for end: Vector3 in foe.bar():
 				outside = outside or not room.contains(end)
 			least = minf(least, minf(foe.arms.x, foe.arms.y))
 			longest = maxf(longest, maxf(foe.arms.x, foe.arms.y))
-	kit.expect(not outside and least < 2.6 and is_equal_approx(longest, 3.4), "贴墙横扫时伸到墙为止：最短 %.1f 米，最长 %.1f 米" % [least, longest])
+	kit.expect(not outside and not buried and least < 2.6 and is_equal_approx(longest, 3.4), "贴墙追着人横扫，身子不进墙，长条伸到墙为止：最短 %.1f 米，最长 %.1f 米" % [least, longest])
 	man.hp = 1e6
 	b.clear_foes()
 	# 环隔着墙打不到，画面上墙后面那一段也不画。
@@ -836,17 +1063,17 @@ func watch(b: Battle) -> Array:
 
 ## 一步一步看它的姿势：开场、出招、累瘫、空中破韧、醒来，都不许一帧跳变。
 func _pose_flows() -> void:
-	# 每一步都允许的最大变化：离地、高矮、摊平、前后倾、左右晃、搓长、拖成水滴、往前挪。
+	# 每一步都允许的最大变化：离地、高矮、摊平、前后倾、左右晃、搓长、拖成水滴、往前挪、鼓大、裂缝亮度。
 	# 起跳、落地和弹出去本来就快，其余都该慢。
-	var limit := [0.42, 0.42, 0.22, 0.06, 0.03, 0.16, 0.30, 0.16]
+	var limit := [0.42, 0.42, 0.22, 0.06, 0.03, 0.16, 0.30, 0.16, 0.05, 0.05]
 	var most := []
 	var where := []
 	for i in limit.size():
 		most.append(0.0)
 		where.append("")
 	var ground := true
-	# 分别在单跳、三次弹射、搓长、正转、停顿、反转、卷回和累瘫时打断。
-	for cut: int in [-1, 20, 45, 60, 88, 150, 176, 200, 300, 350, 420, 510, 600, 660, 720]:
+	# 70 步以后打断，分别落在单跳、三次弹射、搓长、刚转起来、转得最快、刹住、卷回和累瘫时。
+	for cut: int in [-1, 1, 20, 62, 110, 165, 235, 262, 320, 400, 450, 470, 490, 560, 650]:
 		var b := boss(4.0)
 		var foe: Foe = b.foes[0]
 		foe.state = S.ENTER
@@ -938,19 +1165,19 @@ func _line_and_bar_meet_rules() -> void:
 		if part == "draw" and foe.run.segment_clock() == foe.run.segment_ticks() or part == "thrust":
 			var lane: PackedVector3Array = foe.lane()
 			worst[0] = maxf(worst[0], maxf(_flat(middle, from).distance_to(_level(lane[0])), _flat(middle, to).distance_to(_level(lane[1]))))
-			worst[1] = maxf(worst[1], absf(paint.get_shader_parameter("half_width") - 0.6))
+			worst[1] = maxf(worst[1], (paint.get_shader_parameter("half_widths") - Vector2(0.7, 0.95)).length())
 			worst[2] = maxf(worst[2], _level(marks.blob.global_position).distance_to(_level(foe.landing)))
 			shown = shown and marks.strip.visible and marks.blob.visible and paint.get_shader_parameter("progress") == 1.0
 			red = red and pair[0].edge.current == FoeView.Edge.WARNING
 		if part == "thrust" and foe.run.segment_clock() >= 5:
 			slim = slim and actor.shown[actor.DART] > 0.98
 		if foe.rolling():
-			var strike: Resource = foe.run.def.strikes[0 if foe.run.clock <= foe.run.def.strikes[0].close_tick else 1]
+			var strike: Resource = foe.run.def.strikes[0]
 			tidy = tidy and not marks.strand.visible and not marks.spot.visible
 			if foe.run.clock >= strike.open_tick and foe.run.clock <= strike.close_tick:
 				var bar: PackedVector3Array = foe.bar()
 				worst[0] = maxf(worst[0], maxf(_flat(middle, from).distance_to(_level(bar[0])), _flat(middle, to).distance_to(_level(bar[1]))))
-				worst[1] = maxf(worst[1], absf(paint.get_shader_parameter("half_width") - 0.36))
+				worst[1] = maxf(worst[1], (paint.get_shader_parameter("half_widths") - Vector2.ONE * 0.36).length())
 				# 身子自己：长条右端顶点落在哪里。
 				var tip: Vector3 = actor.body.global_transform * Vector3(actor._long * actor.shown[actor.ROLL], 0, 0)
 				worst[3] = maxf(worst[3], maxf(_level(tip).distance_to(_level(bar[0] + foe.global_position.direction_to(bar[0]) * 0.36)), absf(actor.shown[actor.TALL] - 1.0)))
@@ -997,7 +1224,7 @@ func _wave_paint() -> void:
 	var names: Array = Effects.WAVE.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
 	kit.expect(names.has("open") and ("open[%d]" % Effects.GroundSheet.RAYS) in Effects.WAVE.code, "冲击波着色器语法有效，量墙的份数两边一致")
 	var marks := preload("../view/foes/qingtuan_marks.gd")
-	for pair: Array in [[marks.SPAN, "half_width"], [marks.SWEEP, "lead"], [marks.STRAND, "sag"]]:
+	for pair: Array in [[marks.SPAN, "half_widths"], [marks.SWEEP, "lead"], [marks.STRAND, "sag"]]:
 		kit.expect(pair[0].get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == pair[1]), pair[0].resource_path.get_file() + " 语法有效")
 	kit.expect(("open[%d]" % Effects.GroundSheet.RAYS) in marks.SWEEP.code, "横扫范围量墙的份数两边一致")
 	kit.expect(Effects.WARNING.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == "presence"), "预警圈着色器语法有效")
@@ -1095,6 +1322,11 @@ func _whole_room() -> void:
 	var last: Foe = s.battle.foes.filter(func(foe: Foe) -> bool: return foe.def == QINGTUAN)[0]
 	poke(s.battle, last, 0.0, 1e6)
 	for t in 60:
+		room.advance()
+		if t % 20 == 0:
+			await process_frame
+	kit.expect(s.rooms[0].phase != s.rooms[0].Phase.CLEARED and last.state == S.CHANGING and last.hp == 1.0, "血条打空后先演转换，门还没开")
+	for t in QINGTUAN.change_ticks:
 		room.advance()
 		if t % 20 == 0:
 			await process_frame

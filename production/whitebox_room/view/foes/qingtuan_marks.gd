@@ -16,7 +16,7 @@ const FADE := 1.0 / 7.0
 ## 跟人时的拖尾，约四分之一秒贴准。
 const CATCH_UP := 16.0
 ## 糯米从甩出去到粘在地上要几步。
-const TOSS := 9
+const TOSS := 7
 const DOUGH := Color("b9cf9f")
 
 var spot: MeshInstance3D
@@ -36,7 +36,8 @@ var _here := Vector3.ZERO
 ## 丝和长条底下那条的两端，丝自己的两端，都是场地坐标。淡出时留在原地。
 var _span := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _line := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-var _half := 0.6
+## 两端各自的半宽。
+var _half := Vector2(0.6, 0.6)
 var _tight := 0.0
 var _middle := Vector3.ZERO
 var _rolling := 0
@@ -153,7 +154,7 @@ func _sling(foe: Foe, front: Vector3) -> bool:
 	var lane: PackedVector3Array = foe.lane()
 	_span[0] = lane[0]
 	_span[1] = _follow(lane[1], [foe.run.id, foe.run.segment_index() - step])
-	_half = foe.lane_width() * 0.5
+	_half = foe.lane_widths() * 0.5
 	_paint_strip([0.0, clampf(float(clock) / ticks, 0.0, 1.0), 1.0][step])
 	if step == 0:
 		return true
@@ -172,7 +173,7 @@ func _paint_strip(progress: float, from_middle := false) -> void:
 
 # --- 搓条横扫 -----------------------------------------------------------
 
-## 长条底下那条就是判定，两头伸到哪里就画到哪里。外面一圈细线是够得到的范围，扇形指出下一下往哪边扫。
+## 长条底下那条就是判定，两头伸到哪里就画到哪里。外面一圈跟着它走，是够得到的范围；转得越快，残影越长、圈越红。
 func _roll(foe: Foe) -> bool:
 	var on: bool = foe.rolling() and foe.run.clock > 0
 	var strikes: Array = foe.run.def.strikes if on else []
@@ -187,13 +188,12 @@ func _roll(foe: Foe) -> bool:
 		return false
 	var clock := foe.run.clock
 	var strike: Resource = strikes[_rolling]
-	var before: int = strikes[_rolling - 1].close_tick if _rolling > 0 else 0
-	var ready := clampf(float(clock - before) / (strike.open_tick - before), 0.0, 1.0)
+	var ready := clampf(float(clock) / strike.open_tick, 0.0, 1.0)
 	_span = foe.bar()
-	_half = strike.width * 0.5
+	_half = Vector2.ONE * strike.width * 0.5
 	_paint_strip(ready, true)
 	var paint: ShaderMaterial = fan.material_override
-	if clock == 1 or _middle.distance_to(foe.global_position) > 0.05:
+	if clock == 1 or _middle.distance_to(foe.global_position) > 0.2:
 		_middle = foe.global_position
 		paint.set_shader_parameter("open", Ground.open_ways(foe.battle, _middle, strike.reach + 1.0))
 	var arm := Vector3.UP.cross(foe.facing)
@@ -202,7 +202,9 @@ func _roll(foe: Foe) -> bool:
 	paint.set_shader_parameter("heading", atan2(arm.z, arm.x))
 	# 场地里绕着竖轴往正方向转，地面平面上的角度是变小的。
 	paint.set_shader_parameter("turn", -float(strike.side))
-	paint.set_shader_parameter("lead", 0.95 * smoothstep(0.0, 1.0, ready) * clampf(float(strike.close_tick - clock) / 14.0, 0.0, 1.0))
+	paint.set_shader_parameter("lead", 0.95 * smoothstep(0.0, 1.0, ready) * clampf(1.0 - float(clock - strike.open_tick) / 20.0, 0.0, 1.0))
+	paint.set_shader_parameter("trail", minf(deg_to_rad(foe.spin) * 9.0 * DT, 2.4))
+	paint.set_shader_parameter("heat", foe.heat())
 	fan.transform = Transform3D(Basis.from_scale(Vector3(2, 0, 2) * (strike.reach + 0.3) + Vector3.UP), Vector3.UP * 0.03)
 	return true
 
@@ -215,13 +217,13 @@ func _lay(foe: Foe) -> void:
 		fan.position += _here - foe.global_position
 	if strip.visible:
 		var center := (_span[0] + _span[1]) * 0.5
-		var half := (_span[1] - _span[0]).abs() * 0.5 + Vector3.ONE * (_half + 0.1)
+		var half := (_span[1] - _span[0]).abs() * 0.5 + Vector3.ONE * (maxf(_half.x, _half.y) + 0.1)
 		var paint: ShaderMaterial = strip.material_override
 		strip.transform = Transform3D(Basis.from_scale(Vector3(half.x * 2.0, 1, half.z * 2.0)), center - foe.global_position + Vector3.UP * 0.034)
 		paint.set_shader_parameter("half_size", Vector2(half.x, half.z))
 		paint.set_shader_parameter("from", Vector2(_span[0].x - center.x, _span[0].z - center.z))
 		paint.set_shader_parameter("to", Vector2(_span[1].x - center.x, _span[1].z - center.z))
-		paint.set_shader_parameter("half_width", _half)
+		paint.set_shader_parameter("half_widths", _half)
 	if blob.visible:
 		blob.transform = Transform3D(Basis.from_scale(Vector3(1.25, 0.6, 1.25) * _glow[blob]), _line[1] - foe.global_position)
 	if strand.visible:

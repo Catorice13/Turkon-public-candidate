@@ -34,6 +34,8 @@ const SegmentDef = preload("segment_def.gd")
 ## 只给“打在瞄准处”和“冲向瞄准处或敌人”的招用：看多远、偏离瞄准方向多少度以内。
 @export var aim_reach := 8.0
 @export_range(0.0, 180.0, 1.0) var aim_cone_deg := 30.0
+## 只给首领的跳和弹射用：按目标现在的走向和速度预判多少。0 是瞄着他现在站的地方，1 是正好瞄在他照这样走会到的地方。
+@export_range(0.0, 1.5, 0.05) var lead := 0.0
 ## 瞄准方向上没有敌人时，落在身前多远。
 @export var aim_empty := 4.0
 

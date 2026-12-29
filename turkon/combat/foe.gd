@@ -1,8 +1,8 @@
 extends CharacterBody3D
 ## 敌人共用的移动、时间线和受击处理。特殊行为由定义选取子类。
 
-## BROKEN 是精英和首领被打空韧性，SPENT 是首领打完一轮自己累瘫。
-enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT }
+## BROKEN 是精英和首领被打空韧性，SPENT 是首领打完一轮自己累瘫，CHANGING 是首领血条打空后转换阶段。
+enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT, CHANGING }
 
 const FoeDef = preload("data/foe_def.gd")
 const AttackRun = preload("attack_run.gd")
@@ -208,10 +208,9 @@ func anchored() -> bool:
 	return def.rooted
 
 
-## 生命打空后由战斗世界问一次：真的倒下就返回 true。
-## 有下一阶段的首领在这里换血条、换形态，再返回 false 留在场上。
-func gives_in() -> bool:
-	return true
+## 挨打最低掉到几滴血。还有下一阶段的首领锁在 1。
+func last_hp() -> float:
+	return 0.0
 
 
 func on_down() -> void:
@@ -272,7 +271,7 @@ func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: D
 	if state == State.BROKEN:
 		amount *= def.break_damage
 		info["amount"] = amount
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - amount, last_hp())
 	flash = 6
 	if armored() or frozen > 0:
 		return true
@@ -289,7 +288,7 @@ func _wear(impact: float) -> void:
 	if state == State.STAGGER or state == State.BROKEN or steady > 0:
 		return
 	poise = maxf(poise - impact, 0.0)
-	if hp <= 0.0 or poise > 0.0:
+	if hp <= last_hp() or poise > 0.0:
 		return
 	if tough():
 		_break()

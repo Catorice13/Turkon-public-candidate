@@ -45,6 +45,8 @@ enum Rank { NORMAL, ELITE, BOSS }
 @export var opener: ActionDef
 ## 打完一轮招后自己累瘫多久。
 @export var spent_ticks := 150
+## 血条打空后，转换到下一阶段要演多久。大于 0 时血条最低锁在 1 滴，不算击杀，接着强制进入转换。
+@export var change_ticks := 0
 
 @export_group("Dummy")
 ## 木桩：照常挨打、死亡、触发战斗效果，但不给任何带得走的好处，也不影响清场。

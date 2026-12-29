@@ -8,6 +8,7 @@ one() {
 	timeout 100 "$godot" --headless --fixed-fps 60 --path turkon --script "../production/whitebox_room/tests/$script.gd" -- "$@" > "$logs/$name.log" 2>&1
 	echo $? > "$logs/$name.code"
 }
+one names class_names_test &
 one combat combat_test &
 one enemy enemy_test &
 one qingtuan qingtuan_test &
