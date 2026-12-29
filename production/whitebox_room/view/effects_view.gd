@@ -8,6 +8,7 @@ const Models = preload("models.gd")
 const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
 const Chocolate = preload("foes/chocolate.gd")
+const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const WARNING = preload("warning.gdshader")
 const SLIDE = preload("slide.gdshader")
 const PATCH_BATCH := 128 # 与 slide.gdshader 的 spots 容量一致。
@@ -132,8 +133,9 @@ func _make(look: StringName, radius: float) -> Node3D:
 		&"phantom", &"ally_phantom":
 			return Chocolate.ghosts(look == &"ally_phantom")
 		&"pearl":
-			var pearl := Models.part(Models.ball(radius), Models.paint(Color("281a15"), 0.12))
-			pearl.add_child(Models.part(Models.ball(radius * 0.44), Models.paint(Color("fcd49b"),0.2,0.8), Vector3.BACK * radius))
+			var pearl := Tea.projectile(radius)
+			if pearl == null:
+				return Models.part(Models.ball(radius), Models.paint(Color("281a15"), 0.12))
 			return pearl
 		&"pasta", &"bean_skin":
 			if look == &"pasta" and Lasagna.available():
@@ -307,6 +309,10 @@ func _show_shots() -> void:
 		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look in TUMBLE else 0.0)
 		var aim := Basis.looking_at(shot.flight.normalized()) if not shot.flight.is_zero_approx() else Basis.IDENTITY
 		var height := shot.height()
+		if shot.def.id == &"pearl" and shot.team == &"foes":
+			# 离开吸管才放大；玩家真珠只有相同的 look，不改变判定或预警宽度。
+			var grow := smoothstep(0.0, 3.0, shot.def.life_ticks - shot.life)
+			aim = aim.scaled(Vector3.ONE * lerpf(1.0, Tea.FLIGHT_SCALE, grow))
 		if shot.def.arc_height > 0 and shot.team == &"foes":
 			var mark := _mark(shot.landing, Basis.from_scale(Vector3.ONE * 2 * shot.def.blast_radius), WARNING)
 			mark.set_shader_parameter("lane", false)

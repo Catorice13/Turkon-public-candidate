@@ -12,6 +12,7 @@ func _initialize() -> void:
 	await physics_frame
 	_ice_batches()
 	_edge_priority()
+	_tea()
 	await _blocked()
 	for key in Kit.Stage.DUELS:
 		var battle := kit.field([Kit.CORN])
@@ -52,6 +53,106 @@ func _initialize() -> void:
 		battle.free()
 	Models.forget()
 	kit.finish("敌人表现")
+
+
+func _tea() -> void:
+	var battle := kit.field([Kit.CORN])
+	var foe := battle.add_foe(Kit.Stage.DUELS.tea, Vector3.FORWARD * 5.0)
+	foe.state = foe.State.ROAM
+	foe.rest = 0
+	var view := View.new()
+	var effects := Effects.new()
+	battle.add_child(view)
+	battle.add_child(effects)
+	effects.setup(battle)
+	var ammo := foe.def.attacks[0].strikes[0].shot
+	var stock := effects.stock(ammo, 1)
+	effects.put_back(ammo, stock)
+	view.setup(foe)
+	var tip := view.body.find_child("SOCKET_tip", true, false) as Node3D
+	var loaded := view.body.find_child("Loaded", true, false) as MeshInstance3D
+	var water := view.body.find_child("Meniscus", true, false) as MeshInstance3D
+	var pearl := view.body.find_child("Pearl17", true, false) as MeshInstance3D
+	var ready := tip != null and loaded != null and water != null and pearl != null
+	kit.expect(ready, "奶茶 R2 有吸管、预装珠、液面和杯内珍珠，不能退回替身")
+	if not ready:
+		battle.free()
+		return
+	var syrup := water.material_override as ShaderMaterial
+	var variant := ammo.duplicate()
+	variant.id = &"test_pellet"
+	var friendly := effects.stock(variant, 1)
+	var painted: MeshInstance3D = friendly[0].get_child(0)
+	kit.expect(painted.material_override.shader == preload("../view/true_pearl.gdshader")
+			and stock[0].get_child(0).mesh == loaded.mesh, "先预热敌弹，玩家真珠仍使用独立外观")
+	effects.put_back(variant, friendly)
+	var fired := []
+	var directions := []
+	var max_error := 0.0
+	var peak := 0.0
+	var sizes := []
+	var in_tube := 0.0
+	var same_mesh := true
+	var staged := true
+	for tick in 225:
+		var was_loaded := loaded.visible
+		if was_loaded:
+			in_tube = maxf(in_tube, loaded.get_aabb().size.x * loaded.scale.x)
+		battle.step([kit.frame(Vector3.RIGHT if tick % 80 < 40 else Vector3.LEFT)])
+		view.present(Kit.Battle.DT)
+		effects.present(Kit.Battle.DT)
+		peak = maxf(peak, syrup.get_shader_parameter("flow").z)
+		for active in battle.shots:
+			if active.def == ammo and active.life == ammo.life_ticks - 3:
+				var ball: MeshInstance3D = effects._shots[active.id][0].get_child(0)
+				sizes.append(ball.get_aabb().size.x * ball.global_basis.x.length())
+		for e in battle.events:
+			if e.kind != &"fire" or e.owner != foe:
+				continue
+			fired.append(foe.run.clock)
+			directions.append(e.facing)
+			max_error = maxf(max_error, tip.global_position.distance_to(e.at + Vector3.UP * .72))
+			staged = staged and was_loaded and not loaded.visible and tip.global_basis.y.angle_to(e.facing) < .001
+			var shot := battle.shots.back() as Kit.Battle.Shot
+			var flying: MeshInstance3D = effects._shots[shot.id][0].get_child(0)
+			same_mesh = same_mesh and flying.mesh == loaded.mesh and is_equal_approx(shot.def.radius, .06)
+	kit.expect(fired == [44,80,116,152,188] and directions[0] != directions[1] and staged, "五发重新跟瞄、预装和出膛：" + str(fired))
+	kit.expect(max_error < .015 and same_mesh, "飞弹沿用预装珠，碰撞不变，最大管口误差 %.5f m" % max_error)
+	kit.expect(in_tube > .13 and in_tube < .16 and sizes.size() == 5
+			and sizes.all(func(d): return absf(d - .36) < .01),
+			"管内保留原径，五枚敌弹离管三步后均放大且复用不累乘：" + str(sizes))
+	foe.rest = 100
+	for tick in 90:
+		battle.step([])
+		view.present(Kit.Battle.DT)
+	kit.expect(peak > .25 and syrup.get_shader_parameter("flow").length() < .01, "鞠躬时糖浆翻涌，收招后回稳")
+	foe.rest = 0
+	for tick in 60:
+		battle.step([])
+		view.present(Kit.Battle.DT)
+		if loaded.visible:
+			break
+	var armed := loaded.visible and view.edge.current == Edge.WARNING
+	foe.hurt(1, Vector3.RIGHT, 0, 10, {})
+	view.present(Kit.Battle.DT)
+	kit.expect(armed and not loaded.visible and view.edge.current != Edge.WARNING and water.material_overlay == null,
+			"打断时撤下预装珠和红边，闪白不盖住液面")
+	var other := View.new()
+	battle.add_child(other)
+	other.setup(battle.add_foe(Kit.Stage.DUELS.tea, Vector3.RIGHT * 5.0))
+	var second := other.body.find_child("Meniscus", true, false) as MeshInstance3D
+	kit.expect(water.material_override != second.material_override, "两杯的液面独立")
+	foe.freeze()
+	for tick in 6:
+		battle.step([])
+	view.present(Kit.Battle.DT)
+	var wall := view.body.find_child("Wall", true, false) as MeshInstance3D
+	kit.expect(wall.material_overlay != null and water.material_overlay == null and pearl.material_overlay == null,
+			"冻结只覆盖外部，不露出整块液面或杯内珠子")
+	foe.hp = 0
+	view.present(Kit.Battle.DT)
+	kit.expect(view.edge.current == Edge.NONE, "奶茶倒下退边")
+	battle.free()
 
 
 func _edge_priority() -> void:

@@ -1,6 +1,6 @@
 # INT-02 · 启程、事件、奖励与归厅
 
-2026-12-29，基于 `integration/v0.0.5` 的 `f52f9b4`。这是可返回、可重开的单人整合试玩，待设计者验收。不是发行主入口，不是完整一层的通关验收。
+2026-12-29，收尾基线 `integration/v0.0.5` 的 `db63d7f`。这是可返回、可重开的单人整合试玩，待设计者验收。不是发行主入口，不是完整一层的通关验收。
 
 ## 怎么玩
 
@@ -30,7 +30,7 @@
 | [便当](../../turkon/journey/departure.gd) | 追画人、武器、食材、酱四个稳定 ID。`begin/change` 只改草案，`submit` 锁定一次，首层揭幕后 `arrived` 才写 `user://journey_bento.cfg`。失效格需补选，取消不发物。不是局次快照、永久进度或解锁池。 |
 | [启程](journey.gd) | 暂用纸本菜单、实时预览和蒸笼遮幕代替正式庭院、越框递盒与变身。默认木叶，织丝者仅为试型外观；法棍、紫糯玉米、百货四件食材、四种酱头槽可选。常规为占位，未做难度、独立角色技能和多人选择。 |
 | [局内](floor.gd) | 复用 `connected.gd`、`DungeonSession`、`DeviceInput` 和原 60 Hz 规则。`Pantry.fit` 与 `triggers.hold` 仅开局一次。银龙只跟随，不占席、不发弹、不结算；特殊过场暂隐，落点重聚。未接自动战斗、跨障碍寻路与正式同行演出。木叶三招粗版和白盒快捷键不开放。 |
-| [普通战斗](encounters.gd) | 按实际图纸种子与地块主题轮换试用阵容，不消耗战斗随机数，不改样板资源。早市肉包、水饺、豆浆、油条、鲜奶；百货巧克力、冰淇淋、奶茶、千层面。按实际层内敌人预热。九种可入池，不保证单局全见，非最终难度或掉落表。 |
+| [普通战斗](encounters.gd) | 按实际图纸种子与地块主题轮换试用阵容，不消耗战斗随机数，不改样板资源。早市肉包、水饺、豆浆、油条、鲜奶；百货巧克力、冰淇淋、[猪猪奶茶 R2](../enemies/mall_four/tea/tea.gd)、千层面。按实际层内敌人预热。九种可入池，不保证单局全见，非最终难度或掉落表。 |
 | 关卡与退出 | 首层奇数种子早市在前、百货电梯回井，偶数反序、早市雾渡回船厅。后续层暂沿用主题顺序。旧热汤、宝箱和两波队长仍占位。沿用首领清场出口换层；地牢和事件共用 `FloorSession.check_wipe`，`on_wipe` 只在整合局接管归厅，老样板照常重启。 |
 | [显示偏好](../../turkon/journey/display.gd) | `user://journey_display.cfg` 独立存不限、60、90、144、240、300 与垂直同步；同步开启时还可能受刷新率限制。未改规则时钟，非实测帧率承诺。 |
 
@@ -51,8 +51,13 @@ Godot 4.7.2、Forward+ / D3D12、RTX 5080 Laptop。仓库根目录运行，`rout
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/journey/tests/event_rules.gd
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/journey/tests/catalog.gd
 ../Godot_v4.7.2-stable_win64_console.exe --path turkon --fixed-fps 60 --resolution 1600x900 --disable-vsync --quit-after 36000 -s ../production/journey/tests/events.gd
+../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/whitebox_room/tests/enemy_view_test.gd
+../Godot_v4.7.2-stable_win64_console.exe --path turkon --resolution 1280x720 --fixed-fps 60 --disable-vsync --quit-after 2500 -s ../production/mall_room/tests/tea_film.gd -- shots=tea cold seed=3 out=E:/Turkon/production/reviews/journey_i1/
 ```
 
+- 12 月 29 日收尾：图纸 136、事件规则 26、敌人规则 44、敌人表现 48、百货道具 47；1600×900 不留帧回放大厅路线 88、整合事件 109，合计 498 项通过。与下方留帧版的差异是存图断言。图形退出仍报 7 个 Texture RID。未做多人性能或发行包验收。
+- 奶茶 R2：[表现用例](../whitebox_room/tests/enemy_view_test.gd)核对五发管口、预热、敌弹离管放大 2.4 倍、打断、闪白、冻结、退边、液面独立及糖浆回稳；[百货实景](../mall_room/tests/tea_film.gd)在指定位置调用正常生成与飞弹池，留 0、42、49、50、54、188、219 步七帧。没有替换试镜实例或改血量。仅用于检查表现，不代表随机层一定在奶茶店旁刷出它。
+- 宿主机仓外 `production/reviews/journey_i1/pearl_bright/tea_r2.mp4`：上方录帧命令将 `shots=tea` 换为 `shots=edges`，在 `--` 前加 `--write-movie <仓外路径>.avi`。从 `TEA START` 起第 39 帧淡墨、55 帧可达白边、102 帧蓄力转红、290 帧第五发离手退红。录制结束时另见 2 个 ObjectDB 实例回收提示，随 F06 跟踪。
 - 12 月 29 日接入复核：[图纸覆盖](tests/catalog.gd) 136/136，[事件与奖励实机](tests/events.gd) 127/127，[大厅路线](tests/route.gd) 102/102。实机均 1600×900，追加 `-- shots=E:/Turkon/production/reviews/journey_i1`，断言数含留帧。新增同一食盒未完成退回、运送暂停、待领再进、领完去重与跨层轮换。修前 33/78/122 均误选早市码头，修后精修店面均选百货房，前两张图另验证灯牌与炉火实例；不强求短墙放满所有店。[复现种子和边界](../../docs/handoff/2026-12-29-现有内容整合交接.md)。
 - 本轮另验 `event_rules` 26、`rewards/morning_scale/tests/flow.gd` 38、`party.gd` 无画面 8、`check.tscn` 不传送自动走取 6/6；`whitebox_room/tests/moves_test.gd` 48、`enemy_view_test.gd` 38、`room_layouts/tests/item_warm.gd -- mall seed=43` 9、`fog_ferry/tests/connection_test.gd` 64。用上列无画面脚本命令替换 `../production/` 下路径，`.tscn` 不带 `-s`。没有新作音频、真人多人、性能压测或发行包测试；两次最终图形回放退出仍报 7 个 Texture RID。
 - 12 月 29 日增量：`event_rules` 26 项；`events` 在同局早市在前的三层（手动换层输入种子 33、78、122）覆盖五间各两次进入、时钟、回访、资源释放及两种领箱，1600×900 含仓外留帧 89 项。`route` 同分辨率含留帧 100 项，新增玉米赴约、暂停返回、换层后事件内模拟致命伤归厅。`events` 与 `route` 可在 `--` 后加 `shots=<已存在的仓外目录>`。测试直接定位到事件点、目标和水镜终点；不代表从出生步行全通或所有分支人工验收。

@@ -8,6 +8,7 @@ const Market = preload("foes/market.gd")
 const Chocolate = preload("foes/chocolate.gd")
 const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
+const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const StandIn = preload("foes/stand_in.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
@@ -44,13 +45,19 @@ func setup(target: Foe) -> void:
 		_actor = Ice.new()
 	elif key == &"lasagna" and Lasagna.available():
 		_actor = Lasagna.new()
-	elif key in [&"tea", &"lasagna", &"ice"]:
+	elif key == &"tea":
+		_actor = Tea.new()
+	elif key in [&"lasagna", &"ice"]:
+		push_warning("缺少 %s 模型，暂用动作替身。" % key)
 		_actor = StandIn.new(key)
 	if key == &"milk":
 		_beam = Beam.new()
 		add_child(_beam)
 	if _actor != null:
 		body = _actor.build()
+		if body == null and key == &"tea":
+			_actor = StandIn.new(key)
+			body = _actor.build()
 	elif key == &"dummy":
 		body = Models.dummy(foe.def.radius)
 	elif key == &"bun":
@@ -72,7 +79,9 @@ func setup(target: Foe) -> void:
 	_frost.emission = Color("3485bd")
 	_frost.emission_energy_multiplier = 0.52
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		_meshes.append(mesh)
+		# 裁切液面等内部几何不能用未裁切的通用闪白和冰霜。
+		if not mesh.get_meta(&"skip_overlay", false):
+			_meshes.append(mesh)
 		if key != &"dummy":
 			edge.register_surface(mesh)
 	var plane := PlaneMesh.new()

@@ -1,0 +1,21 @@
+{
+  "asset": "CR_Tea",
+  "revision": 2,
+  "status": "approved_for_integration",
+  "approval": "../../../../docs/handoff/2026-12-29-设计复核单.md",
+  "decision": "P13",
+  "source": "制作母库 production/enemies/mall_four/tea/Tea_R2.blend",
+  "model": "Tea.glb",
+  "sha256": "7dcce8b30ffab9a631eb549e0b8dcf489733199ead06819cff920fe6087dbc28",
+  "units": "m",
+  "front": "Blender -Y, Godot +Z",
+  "triangles": 28840,
+  "pearl_diameter": 0.15,
+  "enemy_flight_scale": 2.4,
+  "enemy_flight_growth_ticks": 3,
+  "collision_diameter": 0.12,
+  "pearl_count": 18,
+  "texture": "Caramel sRGB embedded",
+  "animation": "tea.gd",
+  "inferred": ["syrup wash", "iris lighting", "pearl compression", "straw flare"]
+}
