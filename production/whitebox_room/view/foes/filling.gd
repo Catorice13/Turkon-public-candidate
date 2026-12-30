@@ -18,6 +18,10 @@ const SPIN := 0.32
 const GRAINS := 78
 const PALE := Color("f3e7cc")
 const DARK := Color("3a302a")
+## 馅比皮慢半拍的弹簧：多硬、多稳；皮猛地一停，中间鼓起来几成，最多几成。
+const SLOSH := Vector2(17.0, 0.20)
+const HEAVE := 0.16
+const MOST := 0.75
 ## 一个泡从冒头到破要几步，隔多少步冒下一个。
 const BUBBLE := 46
 const EVERY := 104
@@ -32,6 +36,12 @@ var grains := MultiMeshInstance3D.new()
 var _swirl := Node3D.new()
 var _paint := ShaderMaterial.new()
 var _age := 0
+## 中间比平时鼓了几成；往前后堆了多少。
+var _heave := 0.0
+var _heave_speed := 0.0
+var _slide := 0.0
+var _slide_speed := 0.0
+var _was := Vector2(INF, 0.0)
 
 
 func _init() -> void:
@@ -63,17 +73,33 @@ func _init() -> void:
 
 
 ## high 是液面边上离地多高，across 是那里碗里有多宽，slide 是碗往前后歪了多少，酱跟着堆过去。
-## age 是规则走过几步，停住时酱也不转。
-func present(age: int, high: float, across: float, slide: float) -> void:
+## age 是规则走过几步，停住时酱也不转。world 是液面离地面多高，算晃荡用。
+func present(age: int, high: float, across: float, slide: float, world: float) -> void:
+	if age != _age:
+		_swing(slide, world)
 	_age = age
-	transform = Transform3D(Basis(Vector3.RIGHT, slide * 0.34), Vector3(0, high, slide * 0.10))
-	_swirl.transform = Transform3D(Basis(Vector3.UP, _age * DT * SPIN) * Basis.from_scale(Vector3(across, 1.0, across)), Vector3.ZERO)
+	transform = Transform3D(Basis(Vector3.RIGHT, _slide * 0.34), Vector3(0, high, _slide * 0.10))
+	_swirl.transform = Transform3D(Basis(Vector3.UP, _age * DT * SPIN) * Basis.from_scale(Vector3(across, 1.0 + _heave, across)), Vector3.ZERO)
 	var t := _age % EVERY
 	var k := (_age / EVERY) as float
 	var grow := smoothstep(0.0, 1.0, float(t) / BUBBLE) if t < BUBBLE else 0.0
 	var turn := k * 2.4
 	var far := 0.28 + 0.34 * fposmod(k * 0.618, 1.0)
 	_paint.set_shader_parameter("bubble", Vector4(cos(turn) * far, sin(turn) * far, 0.07 + 0.09 * grow, 0.085 * grow))
+
+
+## 皮停了，酱还在走：往下砸时中间先凹，再鼓起来，晃几下才平。
+func _swing(slide: float, world: float) -> void:
+	if not is_finite(_was.x):
+		_was = Vector2(world, 0.0)
+		_slide = slide
+	var climb := (world - _was.x) / DT
+	_heave_speed -= clampf((climb - _was.y) * HEAVE * SLOSH.x, -14.0, 14.0)
+	_was = Vector2(world, climb)
+	_heave_speed -= (SLOSH.x * SLOSH.x * _heave + 2.0 * SLOSH.y * SLOSH.x * _heave_speed) * DT
+	_heave = clampf(_heave + _heave_speed * DT, -MOST, MOST)
+	_slide_speed += (SLOSH.x * SLOSH.x * (slide - _slide) - 2.0 * SLOSH.y * SLOSH.x * _slide_speed) * DT
+	_slide = clampf(_slide + _slide_speed * DT, -0.5, 0.7)
 
 
 # --- 模型 ---------------------------------------------------------------

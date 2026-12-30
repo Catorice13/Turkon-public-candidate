@@ -15,4 +15,7 @@ func _walk(s: Session, f: Fighter, frame: InputFrame) -> void:
 	var goal := BossStage.GATE + Vector3.FORWARD * 3.0
 	if here.z > BossStage.GATE.z + 0.4 and absf(here.x - BossStage.GATE.x) > 0.7:
 		goal = Vector3(BossStage.GATE.x, 0, here.z - 1.0)
+	elif here.z < BossStage.GATE.z - 1.6:
+		# 进了门就朝睡着的青团走，走近了才开打。
+		goal = BossStage.SEAT
 	frame.move = (goal - here).normalized()

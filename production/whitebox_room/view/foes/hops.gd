@@ -51,18 +51,24 @@ static func arc(t: float) -> float:
 	return 1.0 - pow(1.0 - t / 0.55, 2.0) if t < 0.55 else 1.0 - pow((t - 0.55) / 0.45, 2.2)
 
 
-## 高矮和前后倾两条曲线。跳得越高，压得越扁。
+## 高矮、前后倾、底下坠多少，三条曲线。跳得越高，压得越扁。
+## 快慢不靠把整个身子拉长：上升时底下收成一小撮，下坠时底下越来越宽越扁，落地摊成饼，弹回来冲过头再晃两三下。
 static func curves(hops: Array) -> Array:
 	var tall := [[0, 1.0]]
 	var tilt := [[0, 0.0]]
+	var low := [[0, 0.0]]
 	for hop: Hop in hops:
 		var deep := clampf(1.02 - 0.17 * hop.lift, 0.42, 0.75)
 		var flat := clampf(0.72 - 0.08 * hop.lift, 0.42, 0.6)
 		var ready := hop.squash - 1 + 0.62 * (hop.takeoff - hop.squash)
 		var top := hop.takeoff + 0.55 * (hop.land - hop.takeoff)
-		tall += [[ready, deep * 1.04], [hop.takeoff - 4, deep], [hop.takeoff + 3, 1.26 + 0.04 * hop.lift], [top, 0.96],
-			[hop.land - 3, 1.24], [hop.land - 1, 1.22], [hop.land + 2, flat], [hop.land + 9, 1.16 + 0.02 * hop.lift]]
+		var fall := 0.45 * hop.land + 0.55 * top
+		tall += [[ready, deep * 1.04], [hop.takeoff - 4, deep], [hop.takeoff + 4, 0.90], [top, 0.92],
+			[fall, 0.88], [hop.land - 1, 0.80], [hop.land + 2, flat], [hop.land + 9, 1.02]]
+		low += [[ready, 0.35], [hop.takeoff - 4, 0.45], [hop.takeoff + 4, -0.88], [top, -0.45],
+			[fall, 0.35], [hop.land - 1, 0.70], [hop.land + 2, 1.40], [hop.land + 9, -0.40]]
 		tilt += [[ready, -0.10], [hop.takeoff - 4, -0.12], [hop.takeoff + 4, 0.16], [top, 0.04], [hop.land - 2, -0.06], [hop.land + 4, 0.0]]
 	var end: float = tall[-1][0]
-	tall += [[end + 6, 0.95], [end + 12, 1.02], [end + 18, 1.0]]
-	return [tall, tilt]
+	tall += [[end + 6, 0.92], [end + 12, 1.0], [end + 18, 1.0]]
+	low += [[end + 6, 0.30], [end + 12, -0.12], [end + 18, 0.0]]
+	return [tall, tilt, low]

@@ -1021,7 +1021,8 @@ func _walls() -> void:
 			foe.run = foe.AttackRun.new(QINGTUAN.attacks[0], foe)
 			var spot: Vector3 = foe.spot_for(at)
 			tried += 1
-			if not room.contains(spot) or not room.spot_is_clear(spot, QINGTUAN.radius - 0.05):
+			# spot_is_clear 自己会多留 6 厘米，减掉以后就是身子本身的大小。
+			if not room.contains(spot) or not room.spot_is_clear(spot, QINGTUAN.radius - 0.06):
 				stuck += 1
 	kit.expect(stuck == 0, "%d 种站位的落点都在房里，不压墙也不压摊台" % tried)
 	stuck = 0
@@ -1128,9 +1129,9 @@ func watch(b: Battle) -> Array:
 
 ## 一步一步看它的姿势：开场、出招、累瘫、空中破韧、醒来，都不许一帧跳变。
 func _pose_flows() -> void:
-	# 每一步都允许的最大变化：离地、高矮、摊平、前后倾、左右晃、搓长、拖成水滴、往前挪、鼓大、裂缝亮度。
+	# 每一步都允许的最大变化：离地、高矮、摊平、前后倾、左右晃、搓长、拖成水滴、往前挪、鼓大、裂缝亮度、底下坠多少。
 	# 起跳、落地和弹出去本来就快，其余都该慢。
-	var limit := [0.42, 0.42, 0.22, 0.06, 0.03, 0.16, 0.30, 0.16, 0.05, 0.05]
+	var limit := [0.42, 0.42, 0.22, 0.06, 0.03, 0.16, 0.30, 0.16, 0.05, 0.05, 0.42]
 	var most := []
 	var where := []
 	for i in limit.size():
@@ -1227,26 +1228,29 @@ func _line_and_bar_meet_rules() -> void:
 		var from: Variant = paint.get_shader_parameter("from")
 		var to: Variant = paint.get_shader_parameter("to")
 		var part: String = foe.slinging()
-		if part == "draw" and foe.run.segment_clock() == foe.run.segment_ticks() or part == "thrust":
+		# 红色的条只在弹出去之前播（设计者 2026-12-30 定），所以画面和判定在绷满那一步比。
+		if part == "draw" and foe.run.segment_clock() == foe.run.segment_ticks() - 1:
 			var lane: PackedVector3Array = foe.lane()
 			worst[0] = maxf(worst[0], maxf(_flat(middle, from).distance_to(_level(lane[0])), _flat(middle, to).distance_to(_level(lane[1]))))
 			worst[1] = maxf(worst[1], (paint.get_shader_parameter("half_widths") - Vector2(0.7, 0.95)).length())
 			worst[2] = maxf(worst[2], _level(marks.blob.global_position).distance_to(_level(foe.landing)))
-			shown = shown and marks.strip.visible and marks.blob.visible and paint.get_shader_parameter("progress") == 1.0
+			shown = shown and marks.strip.visible and marks.blob.visible and paint.get_shader_parameter("progress") > 0.9
 			red = red and pair[0].edge.current == FoeView.Edge.WARNING
 		if part == "thrust" and foe.run.segment_clock() >= 5:
 			slim = slim and actor.shown[actor.DART] > 0.98
+			shown = shown and marks.blob.visible
 		if foe.rolling():
 			var strike: Resource = foe.run.def.strikes[0]
 			tidy = tidy and not marks.strand.visible and not marks.spot.visible
-			if foe.run.clock >= strike.open_tick and foe.run.clock <= strike.close_tick:
-				var bar: PackedVector3Array = foe.bar()
+			var bar: PackedVector3Array = foe.bar()
+			if foe.run.clock < strike.open_tick:
 				worst[0] = maxf(worst[0], maxf(_flat(middle, from).distance_to(_level(bar[0])), _flat(middle, to).distance_to(_level(bar[1]))))
 				worst[1] = maxf(worst[1], (paint.get_shader_parameter("half_widths") - Vector2.ONE * 0.36).length())
+				fan = fan and marks.fan.visible and signf(marks.fan.material_override.get_shader_parameter("turn")) == -signf(strike.side)
+			elif foe.run.clock <= strike.close_tick:
 				# 身子自己：长条右端顶点落在哪里。
 				var tip: Vector3 = actor.body.global_transform * Vector3(actor._long * actor.shown[actor.ROLL], 0, 0)
 				worst[3] = maxf(worst[3], maxf(_level(tip).distance_to(_level(bar[0] + foe.global_position.direction_to(bar[0]) * 0.36)), absf(actor.shown[actor.TALL] - 1.0)))
-				fan = fan and marks.fan.visible and signf(marks.fan.material_override.get_shader_parameter("turn")) == -signf(strike.side)
 	kit.expect(worst[0] < 0.02 and worst[1] < 0.001 and shown, "地上那条和判定是同一段、同一个粗细，最大差 %.3f 米" % worst[0])
 	kit.expect(worst[2] < 0.02 and red, "丝粘在判定的终点上，弹出去之前身上是红边")
 	kit.expect(slim, "弹出去以后身子收成和判定一样粗的水滴")
@@ -1300,7 +1304,7 @@ func _dough_is_whole() -> void:
 	var actor: RefCounted = preload("../view/foes/qingtuan.gd").new(QINGTUAN)
 	var body: Node3D = actor.build()
 	var mesh: ArrayMesh = actor.dough.mesh
-	kit.expect(mesh.get_blend_shape_count() == actor.SHAPES.size() + actor.ENDS.size() + actor.DENTS.size() and mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED, "形状表里登记几种，模型就带几种形变")
+	kit.expect(mesh.get_blend_shape_count() == actor.SHAPES.size() + actor.ENDS.size() + actor.DENTS.size() + actor.LAYERS.size() and mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED, "形状表里登记几种，模型就带几种形变")
 	var arrays := mesh.surface_get_arrays(0)
 	var ball := SphereMesh.new()
 	kit.expect(_outward(arrays) > 0.99 and signf(_facing(arrays)) == signf(_facing(ball.get_mesh_arrays())), "外皮朝外，正反面和引擎自带的球一致")

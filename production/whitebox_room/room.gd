@@ -238,7 +238,7 @@ func advance() -> void:
 			frames.append(devices.read(fighter.slot, fighter.global_position))
 	_keep_dummy()
 	var from := Time.get_ticks_usec()
-	session.step(frames)
+	session.step(_let_through(frames))
 	_after_rules()
 	if live:
 		play_log.step(session.battle.events, (Time.get_ticks_usec() - from) / 1000.0)
@@ -254,11 +254,25 @@ func advance() -> void:
 			view.setup(foe)
 			foe_views[foe] = view
 		foe_views[foe].present(DT)
-	camera.fighting = session.fighting()
+	_frame()
 	camera.advance(DT)
 	effects.present(DT)
 	_present_place()
 	hud.present(DT)
+
+
+## 演出时玩家不能动，由那间房把输入换成空的。平时原样交给规则。
+func _let_through(frames: Array) -> Array:
+	return frames
+
+
+## 镜头这一步该看哪里。场上有首领时往它们那边偏一点。
+func _frame() -> void:
+	camera.fighting = session.fighting()
+	camera.lures.clear()
+	for foe in session.battle.foes:
+		if foe.def.rank == foe.def.Rank.BOSS and foe.alive():
+			camera.lures.append(foe.global_position)
 
 
 ## 规则走完一步、画面还没动时调用。

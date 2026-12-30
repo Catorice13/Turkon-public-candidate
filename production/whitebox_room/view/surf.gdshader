@@ -1,17 +1,17 @@
 shader_type spatial;
 render_mode cull_disabled;
-// 冲击波的浪身：一圈鼓起来的水，内外两条红边就是判定的内外沿，浪尖发白、有镜面反射。
+// 冲击波的浪身：一圈鼓起来的水，内外两条浓墨线就是判定的内外沿，浪尖发白、有镜面反射。不用红色，红只留给出手前。
 // 不透明，靠裁边：透明的东西拿不到屏幕空间反射，水里就看不见倒影。
 uniform vec3 deep : source_color = vec3(0.17, 0.42, 0.47);
 uniform vec3 clear : source_color = vec3(0.56, 0.80, 0.81);
 uniform vec3 foam : source_color = vec3(0.96, 0.99, 0.98);
-uniform vec3 tint : source_color = vec3(0.86, 0.20, 0.12);
+uniform vec3 ink : source_color = vec3(0.045, 0.15, 0.17);
 // 环中线离圆心多远、环有多厚，和判定是同一份数。
 uniform float radius = 1.0;
 uniform float band = 0.35;
 // 浪尖多高。
 uniform float tall = 0.2;
-// 1 是会伤人；规则一不算，立刻归 0，红边没了，只剩水。
+// 1 是会伤人；规则一不算，立刻归 0，墨线没了，只剩水。
 uniform float harm = 1.0;
 // 散掉几成。
 uniform float broken = 0.0;
@@ -66,9 +66,9 @@ void fragment() {
 	float from_edge = (1.0 - abs(across)) * band * 0.5;
 	float line = harm * (1.0 - smoothstep(0.045, 0.062, from_edge));
 	vec3 water = mix(deep, clear, smoothstep(0.1, 1.0, high));
-	water = mix(water, tint, harm * 0.62 * (1.0 - smoothstep(0.25, 0.85, high)));
-	ALBEDO = mix(mix(water, foam, crest), tint, line);
-	EMISSION = tint * (line * 0.75 + harm * 0.16 * (1.0 - high)) + foam * crest * 0.18;
+	water = mix(water, ink, harm * 0.45 * (1.0 - smoothstep(0.15, 0.75, high)));
+	ALBEDO = mix(mix(water, foam, crest), ink, line);
+	EMISSION = foam * crest * 0.18;
 	METALLIC = 0.35 * (1.0 - crest) * (1.0 - line);
 	ROUGHNESS = mix(0.05, 0.55, max(crest, line));
 	SPECULAR = 0.9;

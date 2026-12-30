@@ -22,7 +22,7 @@ enum { UP, TALL, TILT, SWAY, SPIN, SIZE, LIT, CHANNELS }
 ## 平时飘多高；躺在地上时中心多高；待在碗里时中心多高，下面的尖正好插进芝麻堆，碗改大小时跟着改。
 const FLOAT := 1.15
 const FLOOR := 0.40
-const NEST := 1.10
+const NEST := 1.23
 ## 躺在地上歪多少。
 const LYING := 1.12
 ## 一圈小片离中心多远，待在碗里时收拢到多远、比中心高多少。

@@ -125,7 +125,7 @@ func dial(node: MeshInstance3D, key: String) -> Variant:
 # --- 着色器和模型 -------------------------------------------------------
 
 func _shaders() -> void:
-	for pair: Array in [["fan", "gap"], ["water_spot", "ripe"], ["crystal", "lit"], ["jade", "crack"], ["jade", "lid"], ["eye", "gaze"], ["filling", "bubble"], ["plate", "body_alpha"], ["butter", "flow"], ["glass", "lit"], ["spout", "broken"]]:
+	for pair: Array in [["fan", "gap"], ["water_spot", "ripe"], ["crystal", "lit"], ["jade", "crack"], ["jade", "stroke"], ["eye", "gaze"], ["filling", "bubble"], ["plate", "body_alpha"], ["butter", "flow"], ["glass", "lit"], ["spout", "broken"]]:
 		var shader: Shader = load("../production/whitebox_room/view/foes/%s.gdshader" % pair[0])
 		kit.expect(shader.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == pair[1]), pair[0] + " 着色器语法有效")
 	kit.expect(preload("../view/toss.gdshader").get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == "now"), "水珠和碎渣的着色器语法有效")
@@ -142,7 +142,7 @@ func _volume(points: PackedVector3Array, indices: PackedInt32Array) -> float:
 func _meshes() -> void:
 	var ball := SphereMesh.new().get_mesh_arrays()
 	var way := signf(_volume(ball[Mesh.ARRAY_VERTEX], ball[Mesh.ARRAY_INDEX]))
-	var bowl := Bowl.new()
+	var bowl := Bowl.new(BOWL)
 	var body := bowl.build()
 	var mesh: ArrayMesh = bowl.dough.mesh
 	var arrays := mesh.surface_get_arrays(0)
@@ -154,7 +154,7 @@ func _meshes() -> void:
 			low = minf(low, point.y)
 			wide = maxf(wide, Vector2(point.x, point.z).length())
 		sizes.append([snappedf(low, 0.01), snappedf(wide, 0.01), signf(_volume(shape[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX])) == way])
-	kit.expect(sizes.size() == 5 and sizes.all(func(one: Array) -> bool: return absf(one[0]) < 0.011 and one[2]), "团子、碗、塌下来的碗，左右挨打陷下去：底都贴地，外皮都朝外 %s" % [sizes])
+	kit.expect(sizes.size() == 1 + Bowl.KEYS.size() and sizes.all(func(one: Array) -> bool: return absf(one[0]) < 0.011 and one[2]), "团子、碗、塌下来的碗，左右挨打陷下去，底下摊开、顶上坠下来：底都贴地，外皮都朝外 %s" % [sizes])
 	kit.expect(absf(sizes[1][1] - BOWL.radius) < 0.02, "碗口和身体判定一样宽：%.2f 米" % sizes[1][1])
 	# 还是团子时，和第一阶段那颗一模一样。
 	var old := preload("../view/foes/qingtuan.gd").new(QINGTUAN)
@@ -222,12 +222,12 @@ func _seam() -> void:
 
 ## 从开场到倒下，在各种时候打断，每条通道一步变多少都有上限。
 func _poses() -> void:
-	# 碗：离地、高矮、前后倾、左右歪、开成碗、碗沿塌、芝麻、鼓大、裂缝。
-	# 结晶：离地、高矮、前后倾、左右歪、自转、大小、多亮。小青团：离地、高矮、前后倾、左右晃。
+	# 碗：离地、高矮、前后倾、左右歪、开成碗、碗沿塌、芝麻、鼓大、裂缝、底下坠多少。
+	# 结晶：离地、高矮、前后倾、左右歪、自转、大小、多亮。小青团：离地、高矮、前后倾、左右晃、底下坠多少。
 	var limits := {
-		&"qingtuan_bowl": [0.30, 0.42, 0.16, 0.08, 0.15, 0.13, 0.06, 0.06, 0.09],
+		&"qingtuan_bowl": [0.30, 0.42, 0.16, 0.08, 0.15, 0.13, 0.06, 0.06, 0.09, 0.42],
 		&"peanut_heart": [0.22, 0.10, 0.13, 0.13, 0.34, 0.09, 0.16],
-		&"xiao_qingtuan": [0.24, 0.30, 0.16, 0.20],
+		&"xiao_qingtuan": [0.24, 0.30, 0.16, 0.20, 0.42],
 	}
 	kit.expect(limits[&"qingtuan_bowl"].size() == Bowl.CHANNELS and limits[&"peanut_heart"].size() == Heart.CHANNELS and limits[&"xiao_qingtuan"].size() == Small.CHANNELS, "每条姿势通道都量到了")
 	var most := {}
@@ -283,7 +283,8 @@ func _poses() -> void:
 			smooth = smooth and ok
 			print("    %s 通道 %d：一步最多变 %.3f（%s）%s" % [id, i, most.get(key, 0.0), where.get(key, ""), "" if ok else "　超了"])
 	kit.expect(smooth, "碗、结晶和小青团从开场到各种打断再醒来，每一步的姿势都接得上")
-	kit.expect(good and sunk > -0.13, "碗歪倒趴下时不会大块插进地里，最深 %.2f 米（%s）" % [-sunk, sunk_at])
+	# 碗大了一成多，能陷的深度也跟着放宽一成多。
+	kit.expect(good and sunk > -0.13 * BOWL.radius / 0.85, "碗歪倒趴下时不会大块插进地里，最深 %.2f 米（%s）" % [-sunk, sunk_at])
 
 
 ## 碗上最低的一点离地多高。取碗沿外圈和碗底一圈来量。
@@ -297,7 +298,7 @@ func _lowest(actor: RefCounted) -> float:
 		var turn := TAU * i / 24.0
 		for down: float in [0.51, 0.56, 0.70, 0.89]:
 			var way := Vector3(sin(down * PI) * cos(turn), cos(down * PI), sin(down * PI) * sin(turn))
-			var point := Bowl._shape(way, &"") * (1.0 - open) + Bowl._shape(way, &"bowl") * open * (1.0 - slump) + Bowl._shape(way, &"slump") * open * slump
+			var point: Vector3 = actor._sized(way, &"") * (1.0 - open) + actor._sized(way, &"bowl") * open * (1.0 - slump) + actor._sized(way, &"slump") * open * slump
 			low = minf(low, (actor.body.transform * point).y)
 	return low
 

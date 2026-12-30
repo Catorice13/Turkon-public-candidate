@@ -88,13 +88,14 @@ func _committed(run: AttackRun) -> void:
 
 func _stepped(run: AttackRun, index: int) -> void:
 	var list := run.def.segments
-	if index > 0 and list[index - 1].lift > 0.0 and list[index].lift <= 0.0:
+	# 敌人整个身子砸下来，由 strokes.gd 按伤人的范围画，这两圈风比它的范围大，不画。
+	if index > 0 and list[index - 1].lift > 0.0 and list[index].lift <= 0.0 and run.owner.team == &"crew":
 		var at: Vector3 = run.owner.global_position
 		_add(Kind.GUST, at, Vector3.RIGHT, Vector2(3.8, 3.8), WIND, 0.50)
 		_add(Kind.GUST, at + run.owner.facing * 1.3, Vector3.RIGHT, Vector2(2.6, 2.6), EARTH, 0.40, 0.03)
 		_kick_dust(at, 9, 0.46, 2.6)
-		# 劈在地上的那一道，长短跟着这一下的范围。敌人是整个身子砸下来，没有这一道。
-		var next := run.def.strikes.filter(func(s: StrikeDef) -> bool: return s.open_tick >= run.clock and run.owner.team == &"crew")
+		# 劈在地上的那一道，长短跟着这一下的范围。
+		var next := run.def.strikes.filter(func(s: StrikeDef) -> bool: return s.open_tick >= run.clock)
 		if not next.is_empty():
 			var reach: float = next[0].reach
 			_add(Kind.SLASH, at + run.owner.facing * reach * 0.58 + Vector3.UP * 0.12, run.owner.facing, Vector2(reach * 1.05, 0.44), EDGE, 0.46)

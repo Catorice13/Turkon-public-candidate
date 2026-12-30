@@ -10,6 +10,7 @@ const FAN = preload("fan.gdshader")
 
 const DT := 1.0 / 60.0
 const FADE := 1.0 / 7.0
+const PUT_AWAY := 0.2
 
 var fan: MeshInstance3D
 
@@ -22,12 +23,14 @@ var _here := Vector3.ZERO
 ## 每一波：沿往后收，往前一泼，再晃回来。泼到底的那一刻正好撒出去。返回高矮和前后倾两条曲线。
 static func curves(def: ActionDef) -> Array:
 	var tall := [[0, 1.0]]
+	var low := [[0, 0.0]]
 	var tilt := [[0, 0.0]]
 	for strike in def.strikes:
 		var at := strike.open_tick
 		tilt += [[at - 22, -0.05], [at - 9, -0.30], [at + 1, 0.50], [at + 11, 0.10], [at + 18, 0.0]]
-		tall += [[at - 22, 1.0], [at - 9, 0.86], [at + 1, 1.12], [at + 9, 0.94], [at + 16, 1.02], [at + 22, 1.0]]
-	return [tall, tilt]
+		tall += [[at - 22, 1.0], [at - 9, 0.86], [at + 1, 1.05], [at + 9, 0.93], [at + 16, 1.02], [at + 22, 1.0]]
+		low += [[at - 22, 0.0], [at - 9, 0.55], [at + 1, -0.55], [at + 9, 0.35], [at + 16, -0.10], [at + 22, 0.0]]
+	return [tall, tilt, low]
 
 
 func build() -> MeshInstance3D:
@@ -44,7 +47,7 @@ func show_off() -> void:
 func present(foe: Foe) -> void:
 	var wave: int = foe.pouring()
 	var paint: ShaderMaterial = fan.material_override
-	_glow = move_toward(_glow, 1.0 if wave >= 0 else 0.0, FADE)
+	_glow = move_toward(_glow, 1.0 if wave >= 0 else 0.0, FADE if wave >= 0 else PUT_AWAY)
 	fan.visible = _glow > 0.0
 	paint.set_shader_parameter("strength", _glow)
 	if wave < 0:

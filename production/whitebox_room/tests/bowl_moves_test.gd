@@ -258,11 +258,11 @@ func _skip_waves() -> void:
 	kit.expect(stood[0] >= 1 and ran[0] == 0 and ran[1] >= 1, "只躲落点不穿环，挨 %d 下；迎着环冲过去再接着跑，一下不挨（穿过 %d 圈）" % [stood[0], ran[1]])
 
 
-## 三圈一圈比一圈大、一圈比一圈快，都从碗边起。小圈走到头就没了，站在外面一点碰不到。
+## 三圈一圈比一圈大、一圈比一圈快，都从碗底下起。小圈走到头就没了，站在外面一点碰不到。
 func _skip_grows() -> void:
 	var rings := [1, 3, 5].map(func(i: int) -> Resource: return skip.strikes[i].wave)
 	kit.expect(range(1, 3).all(func(i: int) -> bool: return rings[i].reach > rings[i - 1].reach + 1.0 and rings[i].speed > rings[i - 1].speed), "三圈走到 %s 米，每秒 %s 米" % [rings.map(func(w: Resource) -> float: return w.reach), rings.map(func(w: Resource) -> float: return w.speed)])
-	kit.expect(rings.all(func(w: Resource) -> bool: return is_equal_approx(w.start, BOWL.radius)) and is_equal_approx(BOWL.radius, 0.85), "都从碗边 %.2f 米荡开，碗和第一阶段的青团一样大" % BOWL.radius)
+	kit.expect(rings.all(func(w: Resource) -> bool: return w.start > BOWL.radius - 0.2 and w.start < BOWL.radius) and is_equal_approx(BOWL.radius, preload("res://combat/content/qingtuan.tres").radius), "都从碗底下贴着碗边荡开，碗和第一阶段的青团一样大，半径 %.2f 米" % BOWL.radius)
 	for ring: Resource in rings.slice(0, 2):
 		var hits := []
 		for far: float in [ring.reach - 0.2, ring.reach + ring.band * 0.5 + Kit.BODY.radius + 0.06]:

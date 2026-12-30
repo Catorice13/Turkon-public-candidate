@@ -13,18 +13,24 @@ const Eyes = preload("../view/foes/eyes.gd")
 const Shards = preload("../view/foes/shards.gd")
 const Plate = preload("../view/foes/plate.gd")
 const Small = preload("../view/foes/small_qingtuan.gd")
+const Qingtuan = preload("../view/foes/qingtuan.gd")
+const Dough = preload("../view/foes/dough.gd")
 const QINGTUAN = preload("res://combat/content/qingtuan.tres")
 const BOWL = preload("res://combat/content/qingtuan_bowl.tres")
 const SMALL = preload("res://combat/content/xiao_qingtuan.tres")
 const S := Foe.State
 const STEP := 1.0 / 60.0
 
+var _rooms := {}
 var kit := Kit.new(self)
 
 
 func _initialize() -> void:
 	await physics_frame
 	_three_ways_to_open()
+	_never_an_egg()
+	_lids_never_glare()
+	_leaves_a_wake()
 	_flows()
 	_looks_where_it_strikes()
 	_stops_with_the_rules()
@@ -108,24 +114,237 @@ func bare(stage: Stage) -> void:
 
 # --- 神情 ---------------------------------------------------------------
 
-## 平时停在哪一种，都是同一双眼睛：出手前睁得最大，累了、使劲时最窄，闭上时上下合拢。
+## 眼睛是两粒贴在皮上的芝麻，眼皮是一笔墨线。墨线正中多高、线下露出多少，决定睁多大；平时停在哪一种，睁大和闭上以后都一样。
 func _three_ways_to_open() -> void:
-	var gap := func(key: StringName) -> float: return Eyes.LIDS[key][0] + Eyes.LIDS[key][1]
-	kit.expect(gap.call(&"bean") > gap.call(&"drowsy") and gap.call(&"drowsy") > gap.call(&"droop") and gap.call(&"droop") > gap.call(&"shut") and gap.call(&"pinch") > gap.call(&"shut") and gap.call(&"shut") < 0.1, "豆眼、半睁、眯缝、闭上，一种比一种窄")
-	kit.expect(Eyes.LIDS.values().all(func(lid: Array) -> bool: return lid[2] <= 0.0), "没有一种眼皮是内低外高的凶相")
+	var gap := func(key: StringName) -> float: return minf(Eyes.LIDS[key][0] + 1.0, Eyes.LIDS[key][1])
+	kit.expect(gap.call(&"bean") >= 2.0 and gap.call(&"bean") > gap.call(&"drowsy") and gap.call(&"drowsy") > gap.call(&"droop") and gap.call(&"droop") > gap.call(&"pinch") and gap.call(&"pinch") > gap.call(&"shut") and gap.call(&"shut") <= 0.0, "豆眼、半睁、耷拉、眯缝、闭上，一种比一种窄，闭上只剩墨线")
+	kit.expect(Eyes.LIDS.values().all(func(lid: Array) -> bool: return lid[3] <= 0.0), "没有一种眼皮是内低外高的凶相")
+	kit.expect(Eyes.rest == &"drowsy", "平时是半睁眼")
 	var was: StringName = Eyes.rest
 	var same := true
 	var tops := []
+	var shuts := []
 	for kind: StringName in [&"bean", &"drowsy", &"pinch"]:
 		Eyes.rest = kind
 		var eyes := Eyes.new()
-		var lids: ArrayMesh = eyes.pair[0].lids.mesh
-		same = same and lids.get_blend_shape_count() == Eyes.SHAPES.size() and eyes.pair[0].ball.scale == Eyes.BALL
-		var wide: Array = lids.surface_get_blend_shape_arrays(0)[Eyes.SHAPES.keys().find(&"wide")]
-		tops.append(wide[Mesh.ARRAY_VERTEX])
+		for eye: Dictionary in eyes.pair:
+			same = same and eye.paint.get_shader_parameter("lid") == eye.skin.get_shader_parameter("lid") and eye.paint.get_shader_parameter("size") == Eyes.BALL
+		tops.append(Eyes.lid_of({&"wide": 1.0}))
+		shuts.append(Eyes.lid_of({&"shut": 1.0}))
 		eyes.free()
 	Eyes.rest = was
-	kit.expect(same and tops[0] == tops[1] and tops[1] == tops[2], "平时停在哪一种，睁大以后都一样")
+	kit.expect(same, "芝麻和墨线用同一条线")
+	kit.expect(tops[0] == tops[1] and tops[1] == tops[2] and shuts[0] == shuts[2], "平时停在哪一种，睁大、闭上以后都一样")
+	# 高光随眼睛睁多大变大小，界线写在着色器里：眯缝、闭上时一点没有，平时和睁大时是完整的一点。
+	var line: String = Array(preload("../view/foes/eye.gdshader").code.split("\n")).filter(func(text: String) -> bool: return "float awake = smoothstep(0.7" in text)[0]
+	var from := line.get_slice("smoothstep(", 1).split_floats(",")
+	kit.expect(from[0] >= 2.0 / 3.0 and gap.call(&"pinch") < from[0] and gap.call(&"shut") < from[0] and gap.call(&"drowsy") >= from[1], "睁开不到三分之一时没有高光，黑缝里不会露白")
+
+
+## 一整套跳跃、弹射到头、横扫收回，身子从来不比宽还高；一道波从底传到顶；转起来时一点不变形。
+func _never_an_egg() -> void:
+	var tallest := 0.0
+	var where := ""
+	var spun := 0.0
+	var led := 0
+	var hops := 0
+	var puddle := 0.0
+	var bulk := Vector2(INF, -INF)
+	for def: Resource in [QINGTUAN, BOWL, SMALL]:
+		for index in def.attacks.size():
+			var b := kit.field([Kit.BAGUETTE])
+			var foe := b.add_foe(def, Vector3.FORWARD * 5.0)
+			var stage := Stage.new(b)
+			for t in 420:
+				if t == 1:
+					foe.state = S.ROAM
+				if t == 40:
+					foe._begin(def.attacks[index])
+				if t < 40 or (t > 41 and foe.state != S.ATTACK):
+					foe.rest = 1000
+				stage.step()
+				if t < 41 or not stage.views.has(foe):
+					continue
+				var actor: RefCounted = stage.actor(foe)
+				var made := _bulk(actor)
+				bulk = Vector2(minf(bulk.x, made), maxf(bulk.y, made))
+				if foe.state == S.ATTACK and def == QINGTUAN and foe.rolling() and foe.run.clock >= foe.run.def.first_open() and foe.run.clock <= foe.run.def.last_close():
+					spun = maxf(spun, maxf(absf(actor.flow.low), absf(actor.flow.high)))
+				elif foe.state == S.ATTACK or t < 380:
+					var size := _box(actor)
+					if size.y / size.x > tallest:
+						tallest = size.y / size.x
+						where = "%s 第 %d 招 %s 第 %d 步" % [def.id, index, S.keys()[foe.state], foe.run.clock if foe.run != null else foe.state_ticks]
+				if foe.state == S.ATTACK and def != SMALL:
+					for hop: RefCounted in actor.hops_of(foe.run.def):
+						if foe.run.clock == hop.land + 1:
+							hops += 1
+							led += 1 if actor.flow.low > actor.flow.high + 0.10 else 0
+						if foe.run.clock == hop.land + 2:
+							var size := _box(actor)
+							puddle = maxf(puddle, size.y / size.x)
+			b.free()
+	kit.expect(tallest <= 1.0, "跳起、弹射、横扫收回、泼芝麻、小青团扑击，身子的高最多是宽的 %.2f 倍（%s）" % [tallest, where])
+	kit.expect(hops >= 5 and led == hops and puddle < 0.5, "落地 %d 次，每次都是底下先摊开、顶上后坠下来，最高也只有宽的 %.2f 倍" % [hops, puddle])
+	kit.expect(spun < 0.001, "搓成长条转起来时底下和顶上都不动")
+	kit.expect(bulk.x > 0.94 and bulk.y < 1.06, "收拢、摊开、拍扁时整团不变多也不变少：体积在平时的 %.2f 到 %.2f 倍之间" % [bulk.x, bulk.y])
+
+
+## 只算底下、顶上两层和高矮的变化，整团的体积是平时的几倍。搓条、水滴、瘫倒各是另一种外形，在 qingtuan_test 里查。
+func _bulk(actor: RefCounted) -> float:
+	var shape: Callable
+	var plain := {}
+	if actor is Small:
+		shape = func(way: Vector3, key: StringName) -> Vector3: return Dough.ball(way) if key == &"" else Dough.layer(way, key, 1.0)
+	elif actor is Qingtuan:
+		shape = func(way: Vector3, key: StringName) -> Vector3: return Dough.ball(way) if key == &"" else Dough.layer(way, key, 1.0)
+	else:
+		shape = actor._shape
+		plain = {&"bowl": 1.0}
+	var moved: Dictionary = plain.duplicate()
+	moved[&"low"] = actor.flow.low
+	moved[&"high"] = actor.flow.high
+	var basis: Basis = actor.body.transform.basis
+	var grown: float = 1.0 + actor.shown[actor.SWELL] if not actor is Small else 1.0
+	# 长条的长短只听判定的，不跟着压扁拉长。
+	var rolled: float = clampf(actor.shown[Qingtuan.ROLL], 0.0, 1.0) if actor is Qingtuan else 0.0
+	var tall: float = actor.shown[actor.TALL] + actor.flow.jelly
+	return basis.determinant() / pow(grown, 3.0) / lerpf(1.0, sqrt(tall), rolled) * _room_in(shape, moved) / _room_in(shape, plain)
+
+
+func _room_in(shape: Callable, weights: Dictionary) -> float:
+	var key := [shape.get_object() is Resource, weights.size(), snappedf(weights.get(&"low", 0.0), 0.02), snappedf(weights.get(&"high", 0.0), 0.02), weights.has(&"bowl")]
+	if _rooms.has(key):
+		return _rooms[key]
+	var points := []
+	for i in 17:
+		for j in 24:
+			points.append(Dough.at(shape, Vector3(sin(PI * i / 16.0) * cos(TAU * j / 24.0), cos(PI * i / 16.0), sin(PI * i / 16.0) * sin(TAU * j / 24.0)), weights))
+	var sum := 0.0
+	for i in 16:
+		for j in 24:
+			var next := (j + 1) % 24
+			var a: Vector3 = points[i * 24 + j]
+			var b: Vector3 = points[i * 24 + next]
+			var c: Vector3 = points[i * 24 + 24 + j]
+			var d: Vector3 = points[i * 24 + 24 + next]
+			sum += a.dot(b.cross(c)) + b.dot(d.cross(c))
+	_rooms[key] = absf(sum) / 6.0
+	return _rooms[key]
+
+
+## 眯眼、落地、甩糯米的时候，墨线在镜头里不往两眼中间压低：每只眼靠外的一头不高过靠里的一头。
+func _lids_never_glare() -> void:
+	const Frame := preload("res://combat/party_frame.gd")
+	var worst := -INF
+	var where := ""
+	var seen := 0
+	for def: Resource in [QINGTUAN, BOWL]:
+		for index in def.attacks.size():
+			var b := kit.field([Kit.BAGUETTE])
+			var foe := b.add_foe(def, Vector3.ZERO)
+			var stage := Stage.new(b)
+			var cam := Camera3D.new()
+			b.add_child(cam)
+			cam.make_current()
+			var angle := Frame.PITCH_FIGHT
+			cam.global_basis = Basis(Frame.right(), Vector3.UP * cos(angle) + Frame.ahead() * sin(angle), Vector3.UP * sin(angle) - Frame.ahead() * cos(angle))
+			foe.state = S.ROAM
+			for t in 330:
+				b.fighters[0].global_position = foe.global_position - Frame.ahead() * 3.0
+				if t == 30:
+					foe._begin(def.attacks[index])
+				elif foe.state != S.ATTACK:
+					foe.rest = 1000
+					foe.facing = -Frame.ahead()
+				stage.step()
+				if foe.run == null or t < 40:
+					continue
+				var actor: RefCounted = stage.actor(foe)
+				for eye: Dictionary in actor.eyes.pair:
+					var lid: Vector4 = eye.skin.get_shader_parameter("lid")
+					var basis: Basis = cam.global_basis.inverse() * eye.hold.global_basis
+					# 转到侧面、背面去的不看，全睁着的墨线是圆弧也不看。
+					if basis.z.normalized().z < 0.55 or lid.x > 0.9:
+						continue
+					seen += 1
+					var outer := basis * Vector3(eye.side * 0.8, lid.x - lid.z * 0.64 + lid.w * 0.8, 0.0)
+					var inner := basis * Vector3(-eye.side * 0.8, lid.x - lid.z * 0.64 - lid.w * 0.8, 0.0)
+					var tilt := rad_to_deg(atan2(outer.y - inner.y, absf(outer.x - inner.x)))
+					if tilt > worst:
+						worst = tilt
+						where = "%s 第 %d 招第 %d 步" % [def.id, index, foe.run.clock]
+			b.free()
+	kit.expect(seen > 200 and worst < 2.0, "眯眼和落地时墨线外端不高过里端：看了 %d 次，外端最多高 %.1f 度（%s）" % [seen, worst, where])
+
+
+## 横扫转起来以后，长条后面拖着扫痕：跟着长条走，越快越长，不比长条伸得更远，也不是红的。
+func _leaves_a_wake() -> void:
+	var b := kit.field([Kit.BAGUETTE])
+	var foe := b.add_foe(QINGTUAN, Vector3.FORWARD * 5.0)
+	var stage := Stage.new(b)
+	foe.state = S.ROAM
+	stage.step()
+	foe._begin(QINGTUAN.attacks[2])
+	var marks: RefCounted = stage.actor(foe).marks
+	var paint: ShaderMaterial = marks.wake.material_override
+	var long := {}
+	var stuck := true
+	var there := true
+	var early := false
+	while foe.state == S.ATTACK and foe.run.clock < foe.run.def.total_ticks - 2:
+		stage.step()
+		if foe.run == null:
+			break
+		var clock := foe.run.clock
+		if clock < foe.run.def.first_open():
+			early = early or marks.wake.visible
+		elif clock <= foe.run.def.last_close():
+			there = there and marks.wake.visible
+			var past: PackedVector3Array = paint.get_shader_parameter("past")
+			long[clock] = absf(rad_to_deg(past[0].x - past[-1].x))
+			var arm := Vector3.UP.cross(foe.facing)
+			var reach: float = paint.get_shader_parameter("reach")
+			stuck = stuck and absf(wrapf(past[0].x - atan2(arm.z, arm.x), -PI, PI)) < 0.001 and reach <= maxf(foe.arms.x, foe.arms.y) + 0.001
+			stuck = stuck and marks.wake.global_position.distance_to(foe.global_position) < 0.001
+	var open: int = QINGTUAN.attacks[2].first_open()
+	kit.expect(there and stuck and not early and not marks.wake.visible, "扫痕只在转起来时有，贴着长条，不比长条伸得更远，转完就收")
+	kit.expect(long[open + 12] < 20.0 and long[open + 60] > long[open + 25] and long[open + 100] > 100.0, "转得越快拖得越长：%.0f、%.0f、%.0f 度" % [long[open + 12], long[open + 60], long[open + 100]])
+	var clean := true
+	var colors := RegEx.create_from_string("source_color = vec3\\(([\\d.]+), ([\\d.]+), ([\\d.]+)\\)").search_all(marks.TRACE.code)
+	for color in colors:
+		clean = clean and float(color.strings[1]) <= float(color.strings[2])
+	clean = clean and colors.size() == 3
+	kit.expect(clean and ("COUNT = %d;" % marks.WAKE) in marks.TRACE.code, "扫痕没有红色，记的步数和着色器一致")
+	b.free()
+
+
+## 皮现在占多宽、多高：[正面看的宽, 高]。
+func _box(actor: RefCounted) -> Vector2:
+	var weights := {}
+	var dough: MeshInstance3D = actor._dough if actor is Small else actor.dough
+	for i in dough.get_blend_shape_count():
+		weights[dough.mesh.get_blend_shape_name(i)] = dough.get_blend_shape_value(i)
+	var shape: Callable
+	if actor is Small:
+		shape = func(way: Vector3, key: StringName) -> Vector3: return Dough.ball(way) * actor._radius if key == &"" else Dough.layer(way, key, actor._radius)
+	else:
+		shape = actor._shape if actor is Qingtuan else actor._sized
+	var basis: Basis = actor.body.transform.basis
+	var low := Vector3.ONE * INF
+	var high := -Vector3.ONE * INF
+	for i in 13:
+		for j in 16:
+			var down := PI * i / 12.0
+			var turn := TAU * j / 16.0
+			var at := basis * Dough.at(shape, Vector3(sin(down) * cos(turn), cos(down), sin(down) * sin(turn)), weights)
+			low = low.min(at)
+			high = high.max(at)
+	var size := high - low
+	# 拖成水滴、搓成长条时本来就一头长，量长的那边。
+	var long: bool = actor is Qingtuan and maxf(actor.shown[Qingtuan.DART], actor.shown[Qingtuan.ROLL]) > 0.05
+	return Vector2(maxf(size.x, size.z) if long else minf(size.x, size.z), size.y)
+
 
 ## 从开场打到换形态，再一路打断，每条通道一步变多少都有上限；眼睛在皮上也不跳。
 func _flows() -> void:

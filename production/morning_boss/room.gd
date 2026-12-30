@@ -10,8 +10,16 @@ const BossLog = preload("boss_log.gd")
 const BossPilot = preload("pilot.gd")
 const Shared = preload("../whitebox_room/view/pond.gd")
 const Mirror = preload("../morning_room/view/mirror.gd")
+const Arena = preload("arena.gd")
+const Opening = preload("view/opening.gd")
+const Ward = preload("ward.gd")
+const SkipHint = preload("view/skip_hint.gd")
 
 var place: Place
+var opening := Opening.new()
+var hint := SkipHint.new()
+## 近景时飘过玩家身上的晨雾，每人一团。
+var _mists: Array[MeshInstance3D] = []
 ## 每名玩家脚下的石面比水面高多少，走上走下时慢慢变。
 var _raised: Array[float] = []
 
@@ -34,6 +42,8 @@ func _build_place() -> void:
 	if duel == "qingtuan":
 		place.seat_boss(BossStage.DUELS[duel], session.battle)
 	Shared.water = place.pond
+	for slot in devices.MAX_SLOTS:
+		_mists.append(place.puff(slot))
 
 
 func _make_pilots(count: int) -> Array[Pilot]:
@@ -50,6 +60,7 @@ func _exit_tree() -> void:
 
 
 func _begin(options: PackedStringArray) -> void:
+	hud.add_sibling(hint)
 	# 伤害数字是给玩家看的，不进倒影。
 	for label: Label3D in effects.find_children("*", "Label3D", true, false):
 		label.layers = Mirror.REAL
@@ -84,12 +95,77 @@ func exhibits(warm: WarmUp) -> Array[Array]:
 	return out
 
 
+## 演出时谁也不能动，只看有没有人按着攻击要跳过。
+func _let_through(frames: Array) -> Array:
+	var before: Array = arena().wards.values()
+	arena().guard(session.battle)
+	var after: Array = arena().wards.values()
+	# 重来以后旧的那几个已经没了，不能写类型。
+	for old: Variant in before:
+		if is_instance_valid(old) and not old in after:
+			_drop(old)
+	for ward: Ward in after:
+		if not foe_views.has(ward):
+			foe_views[ward] = Unseen.new()
+			add_child(foe_views[ward])
+	return arena().still(frames)
+
+
+## 护盾有自己的画面，敌人那一份画面留空。
+class Unseen:
+	extends Node3D
+	func present(_delta: float) -> void:
+		pass
+
+
+func _after_rules() -> void:
+	for ward: Ward in arena().wards.values():
+		ward.clear_out()
+
+
+func arena() -> Arena:
+	return session.rooms[0]
+
+
+func _frame() -> void:
+	super()
+	opening.direct(arena(), camera, hud)
+
+
+func _react() -> void:
+	super()
+	# 界面淡着的时候说了也看不见，等它砸到水面、玩家能动了再说。
+	if arena().clock == 0:
+		hud.say("")
+	elif arena().clock >= 0 and arena().clock == arena().marks().x:
+		camera.shake(0.07)
+	elif arena().clock >= 0 and arena().clock == arena().landing():
+		camera.shake(0.17)
+		hud.say("开战")
+
+
+## 近景里把玩家藏进雾里。只动画面，规则里他们一直站在原地。
+func _hide_actors() -> void:
+	var gone := opening.hidden(arena())
+	var thick := opening.mist(arena())
+	for slot in _mists.size():
+		var here := thick > 0.0 and slot < actors.size() and Opening.blocks(arena(), session.battle.fighters[slot].global_position)
+		_mists[slot].visible = here
+		if here:
+			_mists[slot].global_transform = Transform3D(camera.global_basis, session.battle.fighters[slot].global_position + Vector3.UP * 0.75 + camera.global_basis.z * 2.0)
+			_mists[slot].set_instance_shader_parameter("amount", thick)
+	for slot in actors.size():
+		actors[slot].visible = not (gone and Opening.blocks(arena(), session.battle.fighters[slot].global_position))
+
+
 func _present_place() -> void:
+	_hide_actors()
 	_raised.resize(actors.size())
 	for slot in actors.size():
 		_raised[slot] = move_toward(_raised[slot], BossStage.footing(session.battle.fighters[slot].global_position), DT * 1.6)
 		actors[slot].position.y += _raised[slot]
 	place.present(session, foe_views, camera, camera.mix, DT)
+	hint.present(arena(), DT)
 
 
 ## 这里不摆木桩。

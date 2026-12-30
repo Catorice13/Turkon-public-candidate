@@ -18,6 +18,10 @@ const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
 const WARNING = preload("warning.gdshader")
 ## 现成模型对应的身体半径。数据里的半径更大时，模型跟着放大。
+## 出手那一步起，预警在原地几步收完，把地面让给攻击特效。
+const PUT_AWAY := 6
+## 一招连着出手好几下时，隔够这么多步的，每一下前面各播一次；挨得更紧的算一口气，只在第一下前面播。
+const AGAIN := 30
 const MODEL_RADIUS := {&"bun": 0.5, &"jiao": 0.48}
 
 var foe: Foe
@@ -33,6 +37,9 @@ var _overlay_dirty := true
 var _meshes: Array[MeshInstance3D] = []
 var _warn: MeshInstance3D
 var _paint := ShaderMaterial.new()
+## 预警还剩几成没收完，留在哪里。
+var _warned := 0.0
+var _warned_at := Transform3D.IDENTITY
 var _actor: RefCounted
 ## 地上的提示由它自己画，不用这里的通用预警圈。
 var _own_marks := false
@@ -56,7 +63,7 @@ func setup(target: Foe) -> void:
 	elif key == &"qingtuan":
 		_actor = Qingtuan.new(foe.def)
 	elif key == &"qingtuan_bowl":
-		_actor = QingtuanBowl.new()
+		_actor = QingtuanBowl.new(foe.def)
 	elif key == &"peanut_heart":
 		_actor = PeanutHeart.new()
 	elif key == &"xiao_qingtuan":
@@ -140,7 +147,7 @@ func present(delta: float) -> void:
 	var tall := 1.0 if rooted else 1.0 + 0.05 * sin(_clock * 3.0) + up * 0.35
 	var tilt := -0.03 * foe.flash if rooted else 0.0
 	var side := 0.0
-	_warn.visible = false
+	var on := foe.state == Foe.State.ATTACK and _show_warning()
 	match foe.state:
 		Foe.State.ENTER:
 			var t := clampf(foe.state_ticks / float(Foe.ENTER_TICKS), 0.0, 1.0)
@@ -151,7 +158,6 @@ func present(delta: float) -> void:
 			var open := run.def.first_open()
 			var t := clampf(float(run.clock) / open, 0.0, 1.0)
 			var after := clampf(float(run.clock - open) / 14.0, 0.0, 1.0)
-			_show_warning(t, run.clock <= open)
 			if _actor != null:
 				up = 0.0
 				tall = 1.0
@@ -176,6 +182,7 @@ func present(delta: float) -> void:
 		Foe.State.STAGGER:
 			side = sin(foe.state_ticks * 0.9) * 0.22 * (1.0 - foe.state_ticks / float(foe.def.stagger_ticks))
 			tall = 0.86
+	_put_away(on)
 	if _actor != null and foe.state == Foe.State.ROAM:
 		up = 0.0
 		tall = 1.0 + 0.012 * sin(_clock * 3.4)
@@ -205,43 +212,64 @@ func present(delta: float) -> void:
 			mesh.material_overlay = overlay
 
 
-func _show_warning(t: float, on: bool) -> void:
+## 这一下的预警填到几成了；不在出手前就是 -1。红色预警只在出手前播，一出手就没有。
+static func warning_of(strike: StrikeDef, clock: int) -> float:
+	if clock < strike.open_tick:
+		return float(clock) / strike.open_tick
+	if strike.every_ticks < AGAIN:
+		return -1.0
+	var left := strike.every_ticks - (clock - strike.open_tick) % strike.every_ticks
+	var long := strike.every_ticks - PUT_AWAY - 2
+	return 1.0 - float(left) / long if clock + left <= strike.close_tick and left <= long else -1.0
+
+
+## 出手后留在原地淡掉，不跟着敌人走；被打断就直接撤掉。
+func _put_away(on: bool) -> void:
+	if on:
+		_warned = 1.0
+		_warned_at = global_transform * _warn.transform
+	elif foe.state != Foe.State.ATTACK:
+		_warned = 0.0
+	elif foe.frozen == 0:
+		_warned = maxf(_warned - 1.0 / PUT_AWAY, 0.0)
+	_warn.visible = _warned > 0.0
+	_warn.global_transform = _warned_at
+	_paint.set_shader_parameter("presence", _warned)
+
+
+## 摆好预警圈。返回这一步该不该亮着。
+func _show_warning() -> bool:
 	# 一招好几跳，地上的提示由它自己画。
 	var strike := foe.run.def.strikes[0]
-	var own := _own_marks or strike.shape == StrikeDef.Shape.FAN
-	_warn.visible = on and not own
-	if own:
-		return
+	var t := warning_of(strike, foe.run.clock)
+	if t < 0.0 or _own_marks or strike.shape == StrikeDef.Shape.FAN:
+		return false
 	var facing := foe.facing
 	var turn := Basis(facing.cross(Vector3.UP), Vector3.UP, -facing)
 	_paint.set_shader_parameter("lane", false)
 	_paint.set_shader_parameter("progress", t)
 	_paint.set_shader_parameter("half_angle", 3.2)
 	if strike.shape == StrikeDef.Shape.CONTACT:
-		_warn.visible = foe.run.clock <= strike.close_tick
 		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.reach * 2.0), Vector3.UP * 0.035)
-		return
+		return true
 	if strike.shot != null and strike.shot.arc_height > 0:
-		_warn.visible = foe.run.clock < strike.open_tick
 		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.shot.blast_radius * 2.0), foe.landing - global_position + Vector3.UP * 0.03)
-		return
+		return true
 	if strike.shape == StrikeDef.Shape.BOX or strike.beam != null or (strike.shot != null and (strike.shot.span > 0 or strike.every_ticks > 0 or strike.shot.look == &"pasta")):
 		var length := strike.reach
 		var width := strike.width
 		if strike.beam != null:
 			length = strike.beam.length
 			width = strike.beam.radius * 2.0
-			_warn.visible = foe.run.clock < strike.open_tick - foe.LOCK
+			if foe.run.clock >= strike.open_tick - foe.LOCK:
+				return false
 		elif strike.shot != null:
 			length += strike.shot.speed * strike.shot.life_ticks / 60.0
 			width = maxf(strike.shot.span, strike.shot.radius * 2.0)
-			if strike.every_ticks > 0:
-				_warn.visible = foe.run.clock < strike.close_tick
-				_paint.set_shader_parameter("progress", float(posmod(foe.run.clock - strike.open_tick, strike.every_ticks)) / strike.every_ticks if t >= 1 else t)
 		length = maxf(0.001, foe.battle.reach_to_wall(global_position, facing, length))
 		_warn.transform = Transform3D(turn.scaled_local(Vector3(width,1,length)), facing * length * 0.5 + Vector3.UP * 0.035)
 		_paint.set_shader_parameter("lane", true)
-		return
+		return true
 	if strike.shape == StrikeDef.Shape.SHOT:
 		var reach := 2.4
 		_warn.transform = Transform3D(turn * Basis.from_scale(Vector3(reach, 1, reach) * 2.0), Vector3.UP * 0.03)
@@ -253,7 +281,7 @@ func _show_warning(t: float, on: bool) -> void:
 			left -= _lunge_at(k)
 		_warn.transform = Transform3D(turn * Basis.from_scale(Vector3(strike.reach, 1, strike.reach) * 2.0), facing * maxf(left, 0.0) + Vector3.UP * 0.03)
 		_paint.set_shader_parameter("half_angle", 3.2)
-	_paint.set_shader_parameter("progress", t)
+	return true
 
 
 func _lunge_at(k: int) -> float:

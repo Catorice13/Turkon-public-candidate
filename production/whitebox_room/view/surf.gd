@@ -1,7 +1,7 @@
 extends Node3D
 ## 冲击波的画面：一圈鼓起来往外走的水浪，后面跟着几条很淡的余波。
 ## 圆心、半径和环宽每步都直接读规则里的那一圈，墙后面打不到也不画。
-## 规则那边一结束，红色当步就没，剩下的水矮下去、散成水珠。
+## 规则那边一结束，墨线当步就没，剩下的水矮下去、散成水珠。
 
 const Battle = preload("res://combat/battle.gd")
 const Models = preload("models.gd")

@@ -9,6 +9,8 @@ const WAVE = preload("../wave.gdshader")
 
 const DT := 1.0 / 60.0
 const FADE := 1.0 / 7.0
+## 收掉比浮现快，五步收完。
+const PUT_AWAY := 0.2
 ## 跟人时的拖尾，约四分之一秒贴准。
 const CATCH_UP := 16.0
 
@@ -37,14 +39,14 @@ func build() -> Array[MeshInstance3D]:
 
 
 ## 落点圈：压扁时跟着人走，只有红边；离地锁死后从里往外填满，填满就砸。
-## 带波的那一跳，外面多一圈往外荡的细环；砸完到放波之间，细环收到出波的位置上亮起来。
+## 带波的那一跳，外面多一圈往外荡的细环。砸下去那一步起全都在原地收掉，把地面让给溅水和真的波。
 func _hop(foe: Foe, hops: Array) -> void:
 	var hop: RefCounted
 	if foe.state == Foe.State.ATTACK:
 		for each: RefCounted in hops:
-			if foe.run.clock >= each.squash and foe.run.clock <= maxi(each.land + 2, each.wave - 1):
+			if foe.run.clock >= each.squash and foe.run.clock < each.land:
 				hop = each
-	_fade(spot, hop != null and foe.run.clock <= hop.land + 2)
+	_fade(spot, hop != null)
 	if hop == null and foe.battle.waves.any(func(wave: RefCounted) -> bool: return wave.owner == foe and wave.radius < wave.def.start + 0.2):
 		# 真的波已经从这里出去了，由它接着往外走。
 		_glow[halo] = 0.0
@@ -60,22 +62,15 @@ func _hop(foe: Foe, hops: Array) -> void:
 	spot.material_override.set_shader_parameter("progress", clampf(float(at - hop.takeoff + 1) / (hop.land - hop.takeoff), 0.0, 1.0))
 	if hop.wave < 0:
 		return
-	var radius: float
-	if at < hop.land:
-		var beat := fposmod(at - hop.squash, 40.0) / 40.0
-		radius = hop.reach + 0.12 + 0.7 * beat
-		_halo_power = 0.75 * sin(beat * PI)
-	else:
-		var near := clampf(float(at - hop.land) / (hop.wave - hop.land), 0.0, 1.0)
-		radius = lerpf(hop.reach + 0.12, hop.wave_def.start, smoothstep(0.0, 1.0, near))
-		_halo_power = lerpf(0.25, 1.0, near)
-	var thin := 0.1 if at < hop.land else lerpf(0.1, hop.wave_def.band, float(at - hop.land) / (hop.wave - hop.land))
+	var beat := fposmod(at - hop.squash, 40.0) / 40.0
+	var radius: float = hop.reach + 0.12 + 0.7 * beat
+	_halo_power = 0.75 * sin(beat * PI)
 	var paint: ShaderMaterial = halo.material_override
 	var half := radius + 0.4
 	halo.transform = Transform3D(Basis.from_scale(Vector3(half * 2.0, 1, half * 2.0)), middle + Vector3.UP * 0.036)
 	paint.set_shader_parameter("half_size", half)
 	paint.set_shader_parameter("radius", radius)
-	paint.set_shader_parameter("band", thin)
+	paint.set_shader_parameter("band", 0.1)
 	paint.set_shader_parameter("strength", _halo_power * _glow[halo])
 
 
@@ -91,7 +86,7 @@ func _follow(goal: Vector3, key: Array) -> Vector3:
 
 
 func _fade(node: MeshInstance3D, on: bool, power := 1.0) -> void:
-	_glow[node] = move_toward(_glow.get(node, 0.0), 1.0 if on else 0.0, FADE)
+	_glow[node] = move_toward(_glow.get(node, 0.0), 1.0 if on else 0.0, FADE if on else PUT_AWAY)
 	node.visible = _glow[node] > 0.0
 	if _dial.has(node):
 		node.material_override.set_shader_parameter(_dial[node], _glow[node] * power)

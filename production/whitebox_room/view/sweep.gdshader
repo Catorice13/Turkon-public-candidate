@@ -1,7 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-// 长条横扫的范围和转速：外沿一圈是够得到的地方，跟着长条走。搓的时候前面两片渐淡的扇形指出往哪边转；
-// 转起来以后，后面拖出两片残影，越快拖得越长，整个圈也越来越红。判定是长条本身，残影和底色只是提示。
+// 长条横扫的范围：外沿一圈是够得到的地方，前面两片渐淡的扇形指出往哪边转。只在搓的时候画，转起来就收掉。
 uniform vec3 tint : source_color = vec3(0.86, 0.20, 0.12);
 uniform float radius = 3.4;
 uniform float half_size = 4.0;
@@ -9,9 +8,6 @@ uniform float half_size = 4.0;
 uniform float heading = 0.0;
 uniform float turn = 1.0;
 uniform float lead = 0.0;
-uniform float trail = 0.0;
-// 转得有多快，0 到 1。
-uniform float heat = 0.0;
 uniform float strength = 1.0;
 uniform float open[96];
 
@@ -32,8 +28,6 @@ void fragment() {
 	float rim = inside * smoothstep(limit - 0.05 - soft, limit - 0.03, r);
 	float ahead = mod((angle - heading) * turn, PI);
 	float fan = lead > 0.01 ? max(1.0 - ahead / lead, 0.0) : 0.0;
-	float behind = mod((heading - angle) * turn, PI);
-	float smear = trail > 0.01 ? max(1.0 - behind / trail, 0.0) : 0.0;
-	ALBEDO = tint * (1.0 + 0.2 * heat * rim);
-	ALPHA = strength * (rim * mix(0.5, 0.95, heat) + inside * (fan * 0.34 + smear * mix(0.18, 0.36, heat) + 0.14 * heat));
+	ALBEDO = tint;
+	ALPHA = strength * (rim * 0.5 + inside * fan * 0.34);
 }

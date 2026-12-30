@@ -15,11 +15,15 @@ const STONE = preload("../../morning_room/view/stone.gdshader")
 const Pond = preload("pond.gd")
 const Props = preload("props.gd")
 const Truth = preload("truth.gd")
+const WardView = preload("ward_view.gd")
 const Sleeper = preload("sleeper.gd")
+const Crown = preload("crown.gd")
+const Arena = preload("../arena.gd")
 const STEAM = preload("../../morning_room/view/steam.gdshader")
 const BASIN = preload("basin.gdshader")
 const LEAF = preload("leaf.gdshader")
 const REED = preload("reed.gdshader")
+const PUFF = preload("puff.gdshader")
 const RUNOFF = preload("runoff.gdshader")
 const DEPTH := 1.6
 ## 脚印图每米几格，四周多留多少。
@@ -33,9 +37,16 @@ const SPOUT := Vector3(-11.1, 0, -1.4)
 ## 缺口：[所在边的起点序号, 离起点多远, 多宽]
 const NOTCHES := [[2, 3.4, 1.5], [3, 3.1, 1.3]]
 ## 漂着的大箬叶：[x, z, 长, 转角, 枯的程度]。前五片叠成青团的坐垫。
-const FRONDS := [[-8.95, 2.35, 3.5, 0.62, 0.45], [-8.2, 3.7, 3.4, 0.98, 0.25], [-9.1, 3.35, 3.9, 0.70, 0.05], [-8.0, 2.75, 3.8, 0.88, 0.30], [-8.55, 3.05, 4.1, 0.80, 0.12],
-	[3.6, 5.8, 2.7, 0.4, 0.5], [7.9, -3.1, 3.0, 2.2, 0.2], [-1.4, -7.2, 2.6, 1.0, 0.6], [-9.7, -3.4, 2.3, 2.7, 0.4], [9.2, 5.1, 2.1, 1.3, 0.3]]
+const FRONDS := [[-0.35, -0.65, 3.5, 0.62, 0.45], [0.4, 0.7, 3.4, 0.98, 0.25], [-0.5, 0.35, 3.9, 0.70, 0.05], [0.6, -0.25, 3.8, 0.88, 0.30], [0.05, 0.05, 4.1, 0.80, 0.12],
+	[-0.6, 8.1, 2.7, 0.4, 0.5], [7.9, -3.1, 3.0, 2.2, 0.2], [-1.4, -7.2, 2.6, 1.0, 0.6], [-9.7, -3.4, 2.3, 2.7, 0.4], [9.2, 5.1, 2.1, 1.3, 0.3]]
 const BITS := 130
+## 前几片是青团的坐垫；它跳起来时翻几秒、翻多高。
+const CUSHION := 5
+const FLIP := 0.95
+const FLIP_HIGH := 1.15
+## 醒来前那滴水：第几步开始落、第几步落到水面、从多高。落在倒影的脸上，也就是坐垫往镜头这边 4 米多。
+const DRIP := Vector3(26, 48, 3.4)
+const DRIP_AWAY := 4.3
 ## 锁门时竹闸从水里升起来，要几秒；多高。
 const SHUT_TIME := 0.42
 const SHUT_TALL := 0.52
@@ -43,6 +54,7 @@ const SHUT_TALL := 0.52
 var weather := Weather.new()
 var pond := Pond.new()
 var truth := Truth.new()
+var crown := Crown.new()
 var basin := ShaderMaterial.new()
 
 var _solid := ShaderMaterial.new()
@@ -55,7 +67,10 @@ var _fronds := MultiMesh.new()
 ## 每片大叶子现在在哪、往哪漂、转到多少：[位置, 速度, 转角, 转速]
 var _afloat: Array[Array] = []
 var _drip := 0.0
+var wards := {&"boss": WardView.new(), &"heart": WardView.new()}
 var _sleeper: Sleeper
+## 坐垫飞起来过了几秒，大于 FLIP 就是没在飞。
+var _flip := INF
 var _weir: MeshInstance3D
 var _shut := 0.0
 
@@ -97,6 +112,10 @@ func setup() -> void:
 	_plant()
 	_float_leaves()
 	add_child(truth)
+	add_child(crown)
+	for shell: WardView in wards.values():
+		add_child(shell, true)
+		shell.dress(Weather.cloud())
 
 
 ## 开打前坐在箬叶上打盹的首领。直接从二阶段打的时候没有。
@@ -105,8 +124,71 @@ func seat_boss(def: Resource, battle: Node) -> void:
 	add_child(_sleeper)
 	_sleeper.setup(def, battle, Stage.SEAT, Stage.GATE)
 	_sleeper.left_water.connect(func(at: Vector3) -> void:
-		pond.splash(at, 0.62)
-		pond.ring(at, 0.035, 0.44))
+		_heave(at, 0.75, 0.95)
+		_flip = 0.0
+		for i in CUSHION:
+			_afloat[i][1] += _outward(i) * 2.6)
+
+
+## 水被猛地顶开：一圈水帘、几圈大涟漪，漂着的叶子也被推开。
+func _heave(at: Vector3, strength: float, wide: float) -> void:
+	pond.splash(at, 0.62)
+	pond.ring(at, 0.035, 0.44)
+	pond.shake(at, 0.075 * strength)
+	crown.burst(at, wide, 1.05 * strength, 0.95 * strength)
+
+
+## 第 i 片坐垫从正中往哪边去。
+func _outward(i: int) -> Vector3:
+	var way := Vector3(FRONDS[i][0], 0, FRONDS[i][1]) - Stage.SEAT
+	return way.normalized() if way.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, i * 1.3)
+
+
+## 苏醒演出里水和叶子的事，按 arena.gd 记的步数来。
+func _perform(arena: Arena, foes: Array) -> void:
+	var step := arena.clock
+	if step < 0:
+		return
+	var marks := arena.marks()
+	var near := Stage.SEAT - PartyFrame.ahead() * DRIP_AWAY
+	if arena.play == Arena.Play.FULL:
+		match step:
+			int(DRIP.x):
+				crown.drip(near, DRIP.z, (DRIP.y - DRIP.x) / 60.0)
+			int(DRIP.y):
+				crown.plop(near)
+				pond.ring(near, 0.030, 0.62)
+				pond.ring(near, 0.012, 0.26)
+			122:
+				# 打完哈欠身子往下一坐。
+				pond.ring(Stage.SEAT, 0.022, 0.55)
+		# 盯住的时候水面静下来，倒影也直勾勾的。
+		truth.calm[-1] = Vector4(near.x, near.z, 6.0, smoothstep(140.0, 160.0, step) * smoothstep(196.0, 186.0, step))
+	elif step == 5:
+		pond.ring(Stage.SEAT, 0.026, 0.50)
+	if step == marks.x - 24:
+		pond.gather(Stage.SEAT, 0.055)
+	elif step == marks.x - 13:
+		pond.gather(Stage.SEAT, 0.035)
+	elif step == arena.landing():
+		_heave(foes[0].global_position if not foes.is_empty() else Stage.SEAT, 1.0, 1.35)
+
+
+## 一团晨雾，朝着镜头的一张软片。只给主镜头看。
+func puff(slot: int) -> MeshInstance3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = PUFF
+	paint.set_shader_parameter("cloud", Weather.cloud())
+	paint.set_shader_parameter("seed", slot * 0.37)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(5.2, 5.2)
+	var node := Models.part(sheet, paint)
+	node.name = "Puff"
+	node.layers = Mirror.REAL
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
+	add_child(node, true)
+	return node
 
 
 ## 水面、岸壁在镜面以下，只给主镜头看。
@@ -437,6 +519,8 @@ func _float_leaves() -> void:
 
 ## 大箬叶：平时在原处轻轻打转，冲击波过来就被推开一段，再慢慢漂回来。
 func _drift(delta: float) -> void:
+	_flip += delta
+	var press := _sleeper.weight if _sleeper != null else 0.0
 	for i in _afloat.size():
 		var item := _afloat[i]
 		var home := Vector3(FRONDS[i][0], item[0].y, FRONDS[i][1])
@@ -446,7 +530,17 @@ func _drift(delta: float) -> void:
 		item[0].y = home.y
 		item[3] += ((push.x - push.z) * 0.10 + (FRONDS[i][3] - item[2]) * 0.30 - item[3] * 0.9) * delta
 		item[2] += item[3] * delta
-		_fronds.set_instance_transform(i, Transform3D(Basis(Vector3.UP, item[2]).scaled(Vector3.ONE * FRONDS[i][2]), item[0]))
+		var turn := Basis(Vector3.UP, item[2])
+		var at: Vector3 = item[0]
+		var air := 0.0
+		if i < CUSHION and _flip < FLIP + 0.02:
+			# 被水花掀起来：每片差几步，翻一整圈再落回去。
+			var t := clampf((_flip - 0.03 * i) / (FLIP - 0.15), 0.0, 1.0)
+			air = 4.0 * t * (1.0 - t)
+			at.y += FLIP_HIGH * (0.7 + 0.15 * i) * air
+			turn = Basis(_outward(i).cross(Vector3.UP), -TAU * smoothstep(0.0, 1.0, t) * 0.999) * turn
+		_fronds.set_instance_transform(i, Transform3D(turn.scaled_local(Vector3.ONE * FRONDS[i][2]), at))
+		_fronds.set_instance_custom_data(i, Color(FRONDS[i][4], press if i < CUSHION else 0.0, minf(air * 6.0, 1.0), 0))
 
 
 # --- 门外 ---------------------------------------------------------------
@@ -519,6 +613,16 @@ func present(session: Session, views: Dictionary, camera: Camera3D, mix: float, 
 	_swing_weir(session.rooms[0].locked(), delta)
 	_drift(delta)
 	truth.present(session.battle, views, delta)
+	# 护盾也算规则里的一个身体，演出不看它。
+	var foes := session.battle.foes.filter(func(foe: Node3D) -> bool: return not foe.def.practice)
+	_perform(session.rooms[0], foes)
+	crown.present(delta)
+	for e: Dictionary in session.battle.events:
+		if e.kind == &"restarted":
+			crown.rest()
+			for shell: WardView in wards.values():
+				shell.rest()
+			_flip = INF
 	basin.set_shader_parameter("calm", truth.calm)
 	if _sleeper != null:
 		var seat := Stage.SEAT
@@ -526,7 +630,11 @@ func present(session: Session, views: Dictionary, camera: Camera3D, mix: float, 
 		for fighter: Node3D in session.battle.living():
 			if fighter.slot == 0 or fighter.global_position.distance_to(seat) < near.distance_to(seat):
 				near = fighter.global_position
-		_sleeper.present(session.rooms[0], session.battle.foes, near, delta)
+		_sleeper.present(session.rooms[0], foes, near, delta)
+	for whose: StringName in wards:
+		wards[whose].present(session.rooms[0].wards.get(whose), session.rooms[0].ward_fades(), delta)
+	# 近景时风停一停，水上的雾让开，倒影里的神情才看得清。
+	weather.still = 0.85 * camera.shot_mix * (1.0 - mix)
 	weather.follow(camera, mix)
 	mix = smoothstep(0.0, 1.0, mix)
 	var view := camera.get_camera_transform()

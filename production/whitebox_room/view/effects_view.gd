@@ -20,6 +20,7 @@ const SauceShots = preload("sauce_shots.gd")
 const GooView = preload("goo_view.gd")
 const Surf = preload("surf.gd")
 const Sesame = preload("sesame.gd")
+const Strokes = preload("strokes.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -47,6 +48,8 @@ var carpets := GooView.new()
 ## 冲击波的水浪和水珠，撒出去的芝麻。
 var surf := Surf.new()
 var sesame := Sesame.new()
+## 首领出手那一下的笔触和水花，接在收掉的红色预警后面。
+var strokes := Strokes.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -131,6 +134,8 @@ func _init() -> void:
 	add_child(carpets)
 	add_child(surf)
 	add_child(sesame)
+	strokes.drops = surf.drops
+	add_child(strokes)
 
 
 func setup(target: Battle) -> void:
@@ -244,6 +249,7 @@ func show_off(at: Vector3) -> void:
 	carpets.show_off(at)
 	surf.show_off(at)
 	sesame.show_off(at)
+	strokes.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -263,6 +269,7 @@ func rest() -> void:
 	carpets.rest()
 	surf.rest()
 	sesame.rest()
+	strokes.rest()
 
 
 func _exit_tree() -> void:
@@ -347,9 +354,7 @@ func _show_shots() -> void:
 			var grow := smoothstep(0.0, 3.0, shot.def.life_ticks - shot.life)
 			aim = aim.scaled(Vector3.ONE * lerpf(1.0, Tea.FLIGHT_SCALE, grow))
 		if shot.def.arc_height > 0 and shot.team == &"foes":
-			var mark := _mark(shot.landing, Basis.from_scale(Vector3.ONE * 2 * shot.def.blast_radius), WARNING)
-			mark.set_shader_parameter("lane", false)
-			mark.set_shader_parameter("progress", 1.0 - float(shot.life) / shot.def.life_ticks)
+			# 落点圈在扔出去之前就播完了，飞着的时候地上不再画。
 			spin = -shot.life * 0.12
 		elif shot.def.charge_ticks > 0 or shot.def.look == &"ally_phantom":
 			height = 0.12
@@ -503,6 +508,7 @@ func present(delta: float) -> void:
 	numbers.present(delta)
 	moves.present(battle.events, delta)
 	carpets.present(battle.goos, delta)
+	strokes.present(battle, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
 
@@ -668,7 +674,7 @@ func _show_splats(delta: float) -> void:
 ## 打在身上哪么高的地方。飘着的、待在碗里的、躺在地上的各不一样，火花才在各自身上。
 static func chest(body: Node3D) -> float:
 	if "nested" in body:
-		return 1.15 if body.nested else (0.4 if body.fallen else 1.15)
+		return 1.28 if body.nested else (0.4 if body.fallen else 1.15)
 	return 0.5 if body.get("duo") != null else 0.7
 
 

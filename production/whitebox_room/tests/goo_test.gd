@@ -436,7 +436,7 @@ func _always_a_way() -> void:
 	for n in 260:
 		var prey := Vector3(rng.randf_range(-11.6, 11.6), 0, rng.randf_range(-23.0, -3.8))
 		var boss := prey + Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(1.2, 6.0)
-		if not room.contains(prey) or not room.contains(boss) or not room.spot_is_clear(boss, 0.85):
+		if not room.contains(prey) or not room.contains(boss) or not room.spot_is_clear(boss, QINGTUAN.radius):
 			continue
 		var away := boss.direction_to(prey)
 		var way := away.rotated(Vector3.UP, rng.randf_range(-1.4, 1.4))

@@ -14,8 +14,8 @@ const LANE_END := 20.0
 const APPROACH := [Vector2(-5 - LANE, 10.4), Vector2(-5 + LANE, 10.4), Vector2(-5 + LANE, LANE_END), Vector2(-5 - LANE, LANE_END)]
 ## 台阶：从这里往外一级比一级高。[从 z 多少起, 高出水面多少]。只做画面，规则仍是平地。
 const STEPS := [[13.0, 0.10], [13.55, 0.22], [14.1, 0.34]]
-## 开打前青团坐在这里，开打时也从这里跳下来：进门就看得见，又留得出第一跳的距离。
-const SEAT := Vector3(-8.6, 0, 3.0)
+## 开打前青团坐在水池正中，开打时也从这里跳下来。
+const SEAT := Vector3.ZERO
 ## 打赢以后出口开在正中，先留位置，见 README。
 const EXIT := Vector3.ZERO
 
@@ -26,12 +26,17 @@ func build(session: Session, duel := "") -> void:
 	var arena := Arena.new()
 	arena.id = &"boss"
 	arena.seat = SEAT
+	arena.sleeps = arena_boss(duel) == "qingtuan"
 	arena.floor_shape = PackedVector2Array(FLOOR)
-	arena.waves = [[DUELS[duel if DUELS.has(duel) else "qingtuan"]]] as Array[Array]
+	arena.waves = [[DUELS[arena_boss(duel)]]] as Array[Array]
 	session.add_room(arena)
 	arena.add_door(GATE, Vector3.FORWARD, DOOR, TALL, THICK)
 	_ring(session, FLOOR, [GATE], false)
 	_ring(session, APPROACH, [GATE], false)
+
+
+static func arena_boss(duel: String) -> String:
+	return duel if DUELS.has(duel) else "qingtuan"
 
 
 ## 那里的石面比水面高多少。

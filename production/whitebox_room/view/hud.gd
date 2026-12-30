@@ -18,6 +18,8 @@ var show_trial_keys := true
 var note := ""
 ## 右上角的帧率，空着就不显示。
 var speed := ""
+## 整个界面有多清楚。演出时淡到 0，亮回来时首领的血条跟着涨满。
+var clear := 1.0
 var _note_left := 0.0
 var _clock := 0.0
 const SLOT_NAMES := ["头", "中", "尾"]
@@ -47,6 +49,7 @@ func present(delta: float) -> void:
 	for e in session.battle.events:
 		if e.kind == &"trigger":
 			_lit[[e.slot, e.by]] = 0.3
+	modulate.a = smoothstep(0.0, 1.0, clear)
 	queue_redraw()
 
 
@@ -124,6 +127,7 @@ func _chief(foe: Node3D, row: int) -> void:
 	var shown: float = foe.hp_shown() / foe.def.max_hp
 	if foe.state == foe.State.ENTER:
 		shown *= smoothstep(0.0, 1.0, float(foe.state_ticks) / foe.ENTER_TICKS)
+	shown *= smoothstep(0.2, 1.0, clear)
 	draw_rect(Rect2(x, y, wide, 13), Color(0, 0, 0, 0.22))
 	draw_rect(Rect2(x, y, wide * shown, 13), Color("cf4a35"))
 	PoiseBar.draw(self, Rect2(x, y + 17, wide, 4), foe, _clock)

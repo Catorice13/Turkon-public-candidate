@@ -59,7 +59,7 @@ func _initialize() -> void:
 		await _layout()
 	if "duel" in parts:
 		await _duel(["foe=qingtuan", "seed=5"], 1)
-		await _duel(["foe=qingtuan", "seed=8", "duo", "weapon=corn"], 2)
+		await _duel(["foe=qingtuan", "seed=9", "duo", "weapon=corn"], 2)
 	if "corners" in parts:
 		await _corners()
 	if "truth" in parts:
@@ -117,7 +117,7 @@ func _look_around(battle: Object) -> void:
 # --- 着色器和场地 -------------------------------------------------------
 
 func _shaders() -> void:
-	for pair: Array in [["basin", "ripples"], ["leaf", "drift"], ["reed", "leaf"], ["runoff", "speed"], ["truth", "near"], ["filling_glow", "amount"], ["veil", "amount"], ["ring_map", "now"]]:
+	for pair: Array in [["basin", "ripples"], ["leaf", "drift"], ["reed", "leaf"], ["runoff", "speed"], ["truth", "near"], ["filling_glow", "amount"], ["veil", "amount"], ["ring_map", "now"], ["crown", "spread"], ["puff", "haze"], ["ward", "blows"]]:
 		var shader: Shader = load("../production/morning_boss/view/%s.gdshader" % pair[0])
 		kit.expect(shader.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == pair[1]), pair[0] + " 着色器语法有效")
 	var spot: Shader = preload("../../whitebox_room/view/foes/water_spot.gdshader")
@@ -167,6 +167,7 @@ func _layout() -> void:
 # --- 从头打到尾 ---------------------------------------------------------
 
 func _duel(words: Array, crew: int) -> void:
+	Arena.seen = false
 	var room := _open(words)
 	await physics_frame
 	await physics_frame
@@ -201,9 +202,11 @@ func _duel(words: Array, crew: int) -> void:
 				battle.deal(foe, battle.fighters[0].global_position, foe.def.max_hp * 0.028, 0.0, 0.0, {"action": 0, "strike": 0, "weapon": battle.fighters[0].weapon.id, "source": &"melee", "owner": battle.fighters[0], "deed": null})
 		if locked < 0 and arena.locked():
 			locked = t
-		if came < 0 and not battle.foes.is_empty():
+		# 睡着时的护盾也是规则里的一个身体，不算上场。
+		var out: Array = battle.foes.filter(func(foe: Node3D) -> bool: return not foe.def.practice)
+		if came < 0 and not out.is_empty():
 			came = t
-			first = battle.foes[0].global_position
+			first = out[0].global_position
 		if arena.locked():
 			_look_around(battle)
 		rings = maxi(rings, Array(room.place.pond._until).filter(func(u: float) -> bool: return u > 0.0).size())
@@ -216,7 +219,7 @@ func _duel(words: Array, crew: int) -> void:
 			await physics_frame
 	kit.expect(locked > 0 and up > 0.3, "从石台走下台阶、进门、锁门，用了 %d 步" % locked)
 	kit.expect(shut, "锁门时竹闸升起来，开门后沉回水里")
-	kit.expect(came - locked == BattleRoom.WAVE_GAP and first.distance_to(Stage.SEAT) < 0.05, "锁门 %d 步后青团从打盹的地方跳出来" % (came - locked))
+	kit.expect(came - locked == Arena.MARKS[Arena.Play.FULL].y and first.distance_to(Stage.SEAT) < 0.05, "锁门 %d 步后青团从打盹的地方跳出来" % (came - locked))
 	kit.expect(seen.has(&"qingtuan_bowl") and seen.has(&"peanut_heart") and seen.has(&"xiao_qingtuan"), "二阶段的碗、花生之心和小青团都出来过 %s" % [seen])
 	kit.expect(arena.phase == BattleRoom.Phase.CLEARED and not arena.locked(), "两个阶段打完，门开了，共 %d 步" % room.ticks)
 	kit.expect(strays.is_empty(), "整场没有东西跑到水外面%s" % ["" if strays.is_empty() else "，出去了 %d 次，如 %s" % [strays.size(), strays.slice(0, 4)]])
@@ -224,7 +227,7 @@ func _duel(words: Array, crew: int) -> void:
 	session.restart()
 	room._react()
 	room.advance()
-	kit.expect(arena.phase == BattleRoom.Phase.IDLE and room.place._sleeper.visible and room.foe_views.is_empty(), "R 重来：青团又坐回箬叶上")
+	kit.expect(arena.phase == BattleRoom.Phase.IDLE and room.place._sleeper.visible and room.foe_views.keys().all(func(foe: Node3D) -> bool: return foe.def.practice), "R 重来：青团又坐回箬叶上")
 	await _close(room)
 
 
@@ -243,6 +246,14 @@ func _corners() -> void:
 		strays.clear()
 		most.clear()
 		var acted := {}
+		# 先走到跟前把它叫醒，再缩到角里去。
+		pilot.home = Stage.SEAT + Vector3(0, 0, 5)
+		man.relocate(pilot.home, 0)
+		for t in 420:
+			man.hp = 1e5
+			room.advance()
+			if t % 8 == 0:
+				await physics_frame
 		# 四个斜切角的正中、斜边和直边相接的钝角，还有门口。
 		for home: Vector3 in [Vector3(-9.6, 0, -7.6), Vector3(9.6, 0, -7.6), Vector3(9.6, 0, 7.6), Vector3(-9.6, 0, 7.6), Vector3(-11.3, 0, -5.8), Vector3(8.0, 0, 9.3), Vector3(-5, 0, 9.4)]:
 			pilot.home = home
@@ -341,7 +352,7 @@ func _truth() -> void:
 		room.advance()
 		if t % 8 == 0:
 			await physics_frame
-		if battle.foes.size() == 1 and battle.foes[0].state == battle.foes[0].State.ROAM and lights.size() < 3:
+		if battle.foes.size() == 1 and battle.foes[0].def.id == &"qingtuan" and battle.foes[0].state == battle.foes[0].State.ROAM and lights.size() < 3:
 			battle.foes[0].hp = battle.foes[0].def.max_hp * [0.95, 0.55, 0.15][lights.size()]
 			for i in 60:
 				battle.fighters[0].hp = 1e5
@@ -417,6 +428,15 @@ func _warm() -> void:
 		item[1].call(shelf, Vector3.ZERO)
 	_signatures(ready, shelf)
 	_signatures(ready, room.effects)
+	# 演出里的水花和雾平时藏着，也要先看过。
+	var staged := 0
+	var missed := []
+	for node: GeometryInstance3D in room.place.crown.find_children("*", "GeometryInstance3D", true, false) + room.place.find_children("Shell", "GeometryInstance3D", true, false) + room.place.find_children("Puff*", "GeometryInstance3D", true, false):
+		for paint in WarmUp.paints(node):
+			staged += 1
+			if not ready.has(WarmUp.look_of(paint)):
+				missed.append(node.name)
+	kit.expect(staged >= 4 and missed.is_empty(), "苏醒演出的水帘、水珠、晨雾和护盾都预热过（%d 件）%s" % [staged, missed])
 	warm.finish()
 	shelf.free()
 	room.pilots = room._make_pilots(2)

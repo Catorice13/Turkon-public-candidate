@@ -5,14 +5,16 @@ extends RefCounted
 const JADE = preload("jade.gdshader")
 const RINGS := 44
 const AROUND := 64
-const LITTLE := {"dimple": 0.05, "uneven": 0.05, "strip": 0.0, "patch_size": 0.34}
+## 半径 1 米的团子有多高。
+const TALL := 1.753
+const LITTLE := {"dab": 0.0, "stroke": Vector2(0.44, 0.16), "rim_width": 0.26}
 
 
 static var _lines: ImageTexture
 
 
 ## 糯米皮。颜色都在 jade.gdshader 里调。裂缝一直贴着，平时不亮；转换阶段时只调 crack，不换材质。
-## thin 越大越透，给甩出去的小团用。little 是巴掌大的那些：油光只留完整的一块，皮上也少捏几下。
+## thin 越大越透，给甩出去的小团用。little 是巴掌大的那些：油光只留一笔，粗一点才看得见。
 static func skin(thin := 0.0, little := false) -> ShaderMaterial:
 	if _lines == null:
 		_lines = _cracks()
@@ -36,6 +38,27 @@ static func ball(way: Vector3) -> Vector3:
 	return Vector3(way.x * wide, y + 0.753, way.z * wide)
 
 
+## 底下摊开：越靠下往外淌得越多，像一兜水坠到底。反过来就是底下收成一小撮。at 是皮上那一点，tall 是整个多高。
+static func low(at: Vector3, tall: float) -> Vector3:
+	var part := 1.0 - smoothstep(0.10, 0.80, at.y / tall)
+	return Vector3(at.x, 0.0, at.z) * 0.32 * part
+
+
+## 顶上往下坠、收窄一点。反过来就是顶上鼓圆。
+static func high(at: Vector3, tall: float) -> Vector3:
+	var part := smoothstep(0.30, 1.0, at.y / tall)
+	return Vector3(-at.x * 0.13 * part, -tall * 0.10 * part, -at.z * 0.13 * part)
+
+
+## low、high 各坠了这么多时，整个该放大或缩小多少，体积才和平时一样多：底下摊得越开，整团就收小一点。
+## 两组数是量网格得来的：没裂开的团子、裂开的碗。依次是 low、low 的平方、high、两者相乘各让体积涨几成（取对数）。
+const BULK := [Vector4(0.325, -0.013, -0.171, 0.039), Vector4(0.372, -0.020, -0.138, 0.035)]
+
+static func even(low_part: float, high_part: float, torn := 0.0) -> float:
+	var bulk: Vector4 = BULK[0].lerp(BULK[1], clampf(torn, 0.0, 1.0))
+	return exp(-bulk.dot(Vector4(low_part, low_part * low_part, high_part, low_part * high_part)) / 3.0)
+
+
 ## 一侧挨了打，那里的皮往里陷，旁边挤得鼓起来一点。side 是 1 或 -1，high 是陷在多高的地方，深浅按米算。
 ## 底下不动，贴着地。
 static func dent(way: Vector3, side: float, high: float) -> Vector3:
@@ -43,6 +66,12 @@ static func dent(way: Vector3, side: float, high: float) -> Vector3:
 	var off := way.angle_to(hub) / 0.5
 	var pull := exp(-off * off) - 0.34 * exp(-pow((off - 1.75) / 0.6, 2.0))
 	return -hub * 0.17 * pull * smoothstep(-0.92, -0.70, way.y)
+
+
+## 团子的 low、high 两种外形。
+static func layer(way: Vector3, key: StringName, radius: float) -> Vector3:
+	var at := ball(way) * radius
+	return at + (low(at, TALL * radius) if key == &"low" else high(at, TALL * radius))
 
 
 static func plain(_i: int, _j: int) -> Color:

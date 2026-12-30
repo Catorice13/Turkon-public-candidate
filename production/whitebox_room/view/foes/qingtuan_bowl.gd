@@ -18,12 +18,15 @@ const Filling = preload("filling.gd")
 const Eyes = preload("eyes.gd")
 const Mood = preload("mood.gd")
 
-## 离地、高矮、前后倾、左右歪、开成碗、碗沿塌下来、芝麻装了几成、整个鼓大几成、裂缝有多亮。
-enum { UP, TALL, TILT, SWAY, OPEN, SLUMP, FILL, SWELL, GLOW, CHANNELS }
+## 离地、高矮、前后倾、左右歪、开成碗、碗沿塌下来、芝麻装了几成、整个鼓大几成、裂缝有多亮、底下坠了几成。
+enum { UP, TALL, TILT, SWAY, OPEN, SLUMP, FILL, SWELL, GLOW, LOW, CHANNELS }
+## 外皮网格带的几种外形。
+const KEYS: Array[StringName] = [&"bowl", &"slump", &"dent_left", &"dent_right", &"low", &"high"]
 
 ## 还是团子时的大小，和第一阶段一样，换形态那一步才接得上。
 const WAS := 0.85
-## 肚子最宽处的半径，和身体判定一样宽，也就是和第一阶段的团子一样大；歪倒时支在离中心多远的地方；开口顶上离地多高。
+## 下面的外形都按肚子最宽处 0.85 米写，上场时整个放大到和身体判定一样宽（见 _size），也就和第一阶段的团子一样大。
+## 肚子最宽处；歪倒时支在离中心多远的地方；开口顶上离地多高。
 const RIM := 0.85
 const FOOT := 0.62
 const DEEP := 0.95
@@ -36,13 +39,13 @@ const CURLS := [[1.30, 0.40, 1.0], [-1.85, 0.46, 1.25], [2.75, 0.36, 0.95], [-0.
 const TEARS := [[2.05, 0.15, 0.15], [-1.32, 0.12, 0.13], [-2.70, 0.17, 0.14], [0.86, 0.09, 0.07]]
 ## 芝麻酱装满时边上离地多高，皮塌下来以后矮到几成。
 const HEAP := 0.77
-const LOW := 0.64
+const SUNK := 0.64
 ## 屏障的水晶片贴着外壁：离中心多远、中间离地多高。
 const ORBIT := Vector2(1.0, 0.52)
 ## 一片多宽多高。
 const PLATE := Vector2(0.62, 0.80)
 ## 眼睛从正前方往头顶抬多少弧度：还是团子时、裂开以后。不抬到沿口上，那样像青蛙；背对镜头时看不见就看不见。
-const EYES_HIGH := Vector2(0.40, -0.59)
+const EYES_HIGH := Vector2(0.27, -0.64)
 ## 塌下去时外壁矮了，眼睛往下挪到这里，也小一点，不骑在卷边上。
 const EYES_SLUMP := Vector2(-0.90, 0.84)
 
@@ -58,6 +61,8 @@ var shown: PackedFloat32Array:
 var marks := Marks.new()
 var ring := Shards.new()
 
+## 比写外形时的大小大几成。
+var _size := 1.0
 var _source: Array = []
 var _lay := false
 var _hops := {}
@@ -66,7 +71,12 @@ var _paint: ShaderMaterial
 ## 开口的软边现在多塌了几成。
 var _soft := 0.0
 
-static var _mesh: ArrayMesh
+## 多大的碗 → 网格。
+static var _meshes := {}
+
+
+func _init(def: FoeDef) -> void:
+	_size = def.radius / RIM
 
 
 static func _still() -> PackedFloat32Array:
@@ -81,14 +91,16 @@ static func _still() -> PackedFloat32Array:
 func build() -> Node3D:
 	dough = MeshInstance3D.new()
 	dough.name = "Bowl"
-	if _mesh == null:
-		_mesh = Dough.mesh(_shape, [&"bowl", &"slump", &"dent_left", &"dent_right"] as Array[StringName])
-	dough.mesh = _mesh
+	if not _meshes.has(_size):
+		_meshes[_size] = Dough.mesh(_sized, KEYS)
+	dough.mesh = _meshes[_size]
 	_paint = Dough.skin()
-	eyes.coat = _paint
 	dough.material_override = _paint
 	body.add_child(dough)
-	body.add_child(filling)
+	var inside := Node3D.new()
+	inside.scale = Vector3.ONE * _size
+	body.add_child(inside)
+	inside.add_child(filling)
 	body.add_child(eyes)
 	return body
 
@@ -120,51 +132,65 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	flow.step(want, changed, {UP: 0.0, TALL: 0.3, FILL: 0.0})
 	var tall := shown[TALL] + flow.jelly
 	var wide := 1.0 / sqrt(tall)
+	flow.sag(shown[LOW])
 	mood.step(foe, tall - 1.0)
+	# 底下摊开、收拢都不让整团变多变少。
+	var even := Dough.even(flow.low, flow.high, shown[OPEN])
+	tall *= even
+	wide *= even
 	# 开口的软边比身子慢半拍，身子猛一沉它先翘着，身子停了它再塌一下弹回来。
 	_soft = clampf(-0.55 * mood.lag, -0.10, 0.22)
 	var facing := foe.facing
 	var open := shown[OPEN]
 	var slump := shown[SLUMP] + _soft
 	# 歪倒时支在碗底的边上转，碗底不会插进地里。
-	var lean := FOOT * wide * clampf(open, 0.0, 1.0) * (absf(sin(shown[TILT])) + absf(sin(shown[SWAY])) + 0.8 * sin(mood.shove.length()))
+	var lean := FOOT * _size * wide * clampf(open, 0.0, 1.0) * (absf(sin(shown[TILT])) + absf(sin(shown[SWAY])) + 0.8 * sin(mood.shove.length()))
 	body.transform = Transform3D(
 		mood.tipped() * Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(wide, tall, wide) * (1.0 + shown[SWELL])),
 		Vector3.UP * (shown[UP] + lean))
 	_paint.set_shader_parameter("crack", 3.2 * maxf(shown[GLOW], 0.0))
 	_paint.set_shader_parameter("torn", clampf(open, 0.0, 1.0))
-	dough.set_blend_shape_value(0, open * (1.0 - slump))
-	dough.set_blend_shape_value(1, open * slump)
-	dough.set_blend_shape_value(2, mood.shown[Mood.DENT_LEFT])
-	dough.set_blend_shape_value(3, mood.shown[Mood.DENT_RIGHT])
+	var parts := _parts(slump)
+	for i in KEYS.size():
+		dough.set_blend_shape_value(i, parts[KEYS[i]])
 	var fill := shown[FILL] * clampf(open, 0.0, 1.0)
 	filling.visible = fill > 0.03
 	if filling.visible:
 		# 往哪边歪，酱就往哪边堆。
-		filling.present(mood.age, lerpf(0.37, HEAP, fill) * lerpf(1.0, LOW, clampf(shown[SLUMP], 0.0, 1.0)), _inner(fill) * (1.0 + 0.16 * shown[SLUMP]), clampf(shown[TILT], -0.4, 0.6))
-	_show_eyes(foe)
+		var brim := Vector3(_inner(fill) * (1.0 + 0.16 * shown[SLUMP]), lerpf(0.37, HEAP, fill) * lerpf(1.0, SUNK, clampf(shown[SLUMP], 0.0, 1.0)), 0.0)
+		brim += Dough.low(brim, DEEP) * flow.low + Dough.high(brim, DEEP) * flow.high
+		filling.present(mood.age, brim.y, brim.x, clampf(shown[TILT], -0.4, 0.6), body.position.y + brim.y * tall * _size)
+	eyes.ride(body.position.y + WAS * tall * _size, mood.age)
+	_show_eyes()
 	marks.present(foe, hops_of(foe.run.def) if foe.run != null else [])
 	# 水晶片贴着外壁立着，身子歪它们也跟着歪；塌下去时矮一点、散开一点。
 	var sunk := clampf(slump, 0.0, 1.0)
-	ring.fit = PLATE * Vector2(1.0, lerpf(1.0, 0.72, sunk))
+	ring.fit = PLATE * _size * Vector2(1.0, lerpf(1.0, 0.72, sunk))
 	ring.lean = -0.16 * (1.0 - sunk)
 	ring.face = facing.rotated(Vector3.UP, mood.shown[Mood.TURN])
 	var tip := body.transform.basis.orthonormalized() * Basis(-facing.cross(Vector3.UP), Vector3.UP, facing).inverse()
-	ring.present(foe, foe.global_position + body.transform.origin + tip * Vector3.UP * ORBIT.y * lerpf(1.0, 0.62, sunk) * lerpf(1.0, tall, 0.7), ORBIT.x * lerpf(1.0, maxf(wide, 1.0 + 0.10 * sunk), 0.7), tip)
+	ring.present(foe, foe.global_position + body.transform.origin + tip * Vector3.UP * ORBIT.y * _size * lerpf(1.0, 0.62, sunk) * lerpf(1.0, tall, 0.7), ORBIT.x * _size * lerpf(1.0, maxf(wide, 1.0 + 0.10 * sunk), 0.7), tip)
+
+
+## 各种外形现在各占几成。
+func _parts(slump: float) -> Dictionary:
+	var open := shown[OPEN]
+	return {&"bowl": open * (1.0 - slump), &"slump": open * slump, &"dent_left": mood.shown[Mood.DENT_LEFT], &"dent_right": mood.shown[Mood.DENT_RIGHT],
+		&"low": flow.low, &"high": flow.high}
 
 
 ## 眼睛贴在皮上。
-func _show_eyes(foe: Foe) -> void:
+func _show_eyes() -> void:
 	var slump := shown[SLUMP] + _soft
-	var weights := {&"bowl": shown[OPEN] * (1.0 - slump), &"slump": shown[OPEN] * slump, &"dent_left": mood.shown[Mood.DENT_LEFT], &"dent_right": mood.shown[Mood.DENT_RIGHT]}
-	var point := func(way: Vector3) -> Vector3: return Dough.at(_shape, way, weights)
+	var weights := _parts(slump)
+	var point := func(way: Vector3) -> Vector3: return Dough.at(_sized, way, weights)
 	var open := clampf(shown[OPEN], 0.0, 1.0)
 	var low := clampf(slump, 0.0, 1.0) * open
 	var high := lerpf(EYES_HIGH.x, EYES_HIGH.y, open)
 	# 往前栽倒时眼睛往沿口挪一点，不全压在底下。
 	high += 0.24 * clampf(shown[TILT], 0.0, 1.0) * open
-	eyes.place(point, lerpf(high, EYES_SLUMP.x, low) + mood.shown[Mood.RISE] * lerpf(1.0, 0.55, open), mood.shown[Mood.TURN], 1.0, lerpf(1.0, EYES_SLUMP.y, low) * (1.0 + 0.08 * mood.shown[Mood.WIDE]))
-	eyes.wear(mood, open, foe.flash > 0)
+	eyes.place(point, lerpf(high, EYES_SLUMP.x, low) + mood.shown[Mood.RISE] * lerpf(1.0, 0.55, open), mood.shown[Mood.TURN], 1.0, _size * lerpf(1.0, EYES_SLUMP.y, low) * (1.0 + 0.08 * mood.shown[Mood.WIDE]))
+	eyes.wear(mood, open)
 
 
 ## 真掉血才大晃一下；被屏障挡下来只轻轻一震。和花生之心一起挨了一下，整只碗往下一压再弹回来。
@@ -197,7 +223,8 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 			out[OPEN] = 0.0
 			out[FILL] = 0.0
 			out[UP] = 3.2 * (1.0 - k * k)
-			out[TALL] = Flow.along([[0, 1.1], [27, 1.22], [30, 0.62], [36, 1.0]], t)
+			out[TALL] = Flow.along([[0, 0.98], [14, 0.93], [27, 0.80], [30, 0.56], [37, 1.03], [40, 1.0]], t)
+			out[LOW] = Flow.along([[0, -0.35], [12, 0.25], [27, 0.70], [30, 1.40], [36, -0.20], [40, 0.0]], t)
 			out[SWELL] = Flow.along([[0, 0.0], [18, 0.0], [Foe.ENTER_TICKS, 0.5]], t)
 			out[GLOW] = Flow.along([[0, 0.0], [14, 0.0], [Foe.ENTER_TICKS, 1.0]], t)
 		Foe.State.OPENING:
@@ -205,7 +232,8 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 			out[SWELL] = Flow.along([[0, 0.5], [4, 0.52], [22, -0.08], [32, 0.03], [40, 0.0]], t)
 			out[GLOW] = Flow.along([[0, 1.0], [5, 1.05], [28, 0.0]], t)
 			out[OPEN] = Flow.along([[0, 0.0], [4, 0.04], [17, 1.12], [25, 0.95], [33, 1.02], [40, 1.0]], t)
-			out[TALL] = Flow.along([[0, 1.0], [5, 1.05], [17, 0.76], [26, 1.12], [35, 0.95], [44, 1.02], [52, 1.0]], t)
+			out[TALL] = Flow.along([[0, 1.0], [5, 1.05], [17, 0.76], [26, 1.05], [35, 0.95], [44, 1.02], [52, 1.0]], t)
+			out[LOW] = Flow.along([[0, 0.0], [5, -0.1], [17, 0.85], [26, -0.50], [35, 0.28], [44, -0.10], [52, 0.0]], t)
 			out[FILL] = Flow.along([[0, 0.0], [42, 0.0], [78, 1.08], [90, 0.97], [100, 1.0]], t)
 		Foe.State.ATTACK:
 			var at := foe.run.clock
@@ -218,11 +246,13 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 		Foe.State.SPENT:
 			var down := _down(t, foe.down_ticks)
 			out[SLUMP] = down
+			out[LOW] = _gather(t, foe.down_ticks)
 			out[TALL] = 1.0 + 0.04 * down * sin(t * 0.085)
 		Foe.State.CRACKED:
 			var down := _down(t, foe.down_ticks)
 			out[SLUMP] = down * (1.0 if held else 0.45)
 			out[SWAY] = down * (0.05 if held else 0.42)
+			out[LOW] = _gather(t, foe.down_ticks)
 			out[TALL] = 1.0 + 0.03 * down * sin(t * 0.1)
 		Foe.State.BROKEN:
 			t = foe.broken_ticks - foe.broken_left
@@ -230,9 +260,16 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 			out[SLUMP] = down * (0.9 if held else 0.3)
 			out[TILT] = down * (0.16 if held else 0.88)
 			out[SWAY] = 0.05 * down * sin(t * 0.11)
+			out[LOW] = _gather(t, foe.broken_ticks)
 		_:
 			out[TALL] = 1.0 + 0.015 * sin(clock * 3.0)
+			out[LOW] = -0.07 * sin(clock * 3.0)
 	return out
+
+
+## 倒下时底下先摊开；快站起来时先收拢，把身子拱起来，再坐稳。
+static func _gather(t: int, last: int) -> float:
+	return Flow.along([[0, 0.0], [10, 0.55], [26, 0.0], [last - 36, 0.0], [last - 26, 0.30], [last - 13, -0.65], [last - 6, 0.35], [last, 0.0]], t)
 
 
 ## 倒下去冲过头再弹回来，躺着，快醒时先反着收一下。1 是完全倒下。
@@ -251,10 +288,10 @@ func _curves_of(def: ActionDef) -> Dictionary:
 	if not _curves.has(def):
 		if def.gesture == "slam":
 			var both := Hops.curves(hops_of(def))
-			_curves[def] = {TALL: both[0], TILT: both[1]}
+			_curves[def] = {TALL: both[0], TILT: both[1], LOW: both[2]}
 		else:
 			var both := Pour.curves(def)
-			_curves[def] = {TALL: both[0], TILT: both[1]}
+			_curves[def] = {TALL: both[0], TILT: both[1], LOW: both[2]}
 	return _curves[def]
 
 
@@ -289,6 +326,11 @@ static func _along(t: float) -> Vector2:
 	return from * (2 * k3 - 3 * k2 + 1) + out * (k3 - 2 * k2 + k) + to * (3 * k2 - 2 * k3) + into * (k3 - k2)
 
 
+## 上场时有多大就做多大。
+func _sized(way: Vector3, key: StringName) -> Vector3:
+	return _shape(way, key) * _size
+
+
 ## 球面从顶到底，依次铺成内壁、开口、外皮和底。way 的 +Z 是正面。
 static func _shape(way: Vector3, key: StringName) -> Vector3:
 	match key:
@@ -298,6 +340,11 @@ static func _shape(way: Vector3, key: StringName) -> Vector3:
 			return Dough.ball(way) * WAS + Dough.dent(way, -1.0, -0.42)
 		&"dent_right":
 			return Dough.ball(way) * WAS + Dough.dent(way, 1.0, -0.42)
+		&"low":
+			# 只挪开这么多，加在哪种外形上都一样，所以按裂开以后的样子算。
+			return Dough.ball(way) * WAS + Dough.low(_shape(way, &"bowl"), DEEP)
+		&"high":
+			return Dough.ball(way) * WAS + Dough.high(_shape(way, &"bowl"), DEEP)
 	var t := acos(clampf(way.y, -1.0, 1.0)) / PI
 	var turn := atan2(way.x, way.z)
 	var at := _along(t)

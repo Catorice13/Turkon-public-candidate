@@ -1,77 +1,97 @@
 extends Node3D
-## 青团的一双眼睛：又黑又亮的眼珠陷在皮里，上下眼皮也是糯米皮，平平地盖下来。不皱眉、不鼓包，看着沉，但不凶。
-## 位置按球面上的朝向取，走和身子同一套变形，所以搓成长条、压扁、裂开时都贴在皮上。
-## 眼皮的几种样子做成形变，开合、眯、瞪、垂各是一个数，随便混着用都连续。
+## 青团的一双眼睛：两粒又黑又亮的芝麻贴在皮外面，上面各有一笔墨线当眼皮。墨线抬起来是豆眼，压在上缘是半睁，压到底只剩一道弯线。
+## 位置按球面上的朝向取，走和身子同一套变形，所以搓成长条、压扁、裂开时都贴在皮上；自己另有一根弹簧，比身子慢半拍。
+## 眼皮的几种样子各是一个数，随便混着用都连续。
 
-const Dough = preload("dough.gd")
 const Models = preload("../models.gd")
 const EYE = preload("eye.gdshader")
 
-## 眼珠三个方向的半径，埋多深；眼皮边多厚；眼窝伸到多远。都按眼睛的一份算，SIZE 是一份多少米；APART 是两眼各离中线多远，按球面半径算一份。
-const BALL := Vector3(0.88, 1.0, 0.40)
-const DEEP := 0.18
-const RIM := 0.05
-const MOUND := Vector2(1.36, 1.40)
-const SIZE := 0.155
-const APART := 0.30
-## 眼皮的几种样子：上眼皮边在中间多高，下眼皮边在中间多低，往外挑多少，眼皮多鼓，上、下两条边有多弯（越小越弯得开）。
-## 上缘别压平：上面一条直线、下面一个半圆，远看就是一张咧开的嘴。
+## 芝麻三个方向的半径，正中埋多深。都按眼睛的一份算，SIZE 是一份多少米；APART 是两眼各离中线多远，按球面半径算一份。
+const BALL := Vector3(0.86, 1.0, 0.42)
+const DEEP := 0.10
+const SIZE := 0.178
+const APART := 0.36
+## 眼皮的几种样子：[墨线正中多高, 线下最多露多少, 两头往下弯多少, 外眼角往上挑多少]，按芝麻的半高算。
+## 墨线不往中间压低，那样会凶。
 const LIDS := {
-	&"bean": [0.90, 0.94, -0.03, 0.03, 0.52, 0.55],
-	&"drowsy": [0.42, 0.90, -0.12, 0.05, 0.60, 0.62],
-	&"pinch": [-0.02, 0.44, -0.10, 0.07, 0.75, 0.90],
-	&"droop": [0.02, 0.62, -0.24, 0.05, 0.75, 0.80],
-	&"shut": [-0.60, 0.68, -0.06, 0.05, 0.95, 0.95],
+	&"bean": [1.10, 2.2, 0.62, -0.03],
+	&"drowsy": [0.58, 1.7, 0.36, -0.17],
+	&"pinch": [0.00, 0.42, 0.03, -0.12],
+	&"droop": [0.06, 0.95, 0.04, -0.16],
+	&"shut": [-0.22, 0.0, -0.34, -0.03],
 }
-## 平时停在哪一种：芝麻豆眼 bean、半睁 drowsy、眯眯眼 pinch。设计者还没挑定，换一种只改这一个词。
-## 三种是同一双眼睛，不管平时停在哪种，盯上人、出手前都睁成豆眼，使劲、累了都眯成缝。
+## 平时停在哪一种，设计者选的是半睁。盯上人、出手前睁成豆眼，使劲、累了眯成缝。
 static var rest := &"drowsy"
-## 眼皮网格带的形变，各是哪种样子。
+## 表情里的几个词各是哪种样子。
 const SHAPES := {&"wide": &"bean", &"squint": &"pinch", &"droop": &"droop", &"shut": &"shut"}
-const ACROSS := 22
 ## 量皮的走向时往两边各看多少弧度。
 const STEP := 0.05
-## 从镜头那边看眼睛是歪的，转回来几成。
-const LEVEL := 0.75
-## 从眼皮里侧到鼓包外沿分几行。前三行是眼皮边的厚度。
-const ROWS := [-1.0, -0.5, 0.0, 0.05, 0.11, 0.18, 0.27, 0.38, 0.50, 0.63, 0.76, 0.88, 1.0]
+## 从镜头那边看眼睛是歪的，转回来几成。剩一点就会往中间压，看着凶，所以几乎转平。
+const LEVEL := 0.95
+## 慢半拍的弹簧：多硬、多稳；身子一顿，眼睛往前冲多少；最多挪多少弧度。
+const SPRING := Vector2(25.0, 0.30)
+const DT := 1.0 / 60.0
+const SLIP := 0.32
+const MOST := 0.24
 
 static var _meshes := {}
 
-## 左右各一只：{hold, ball, lids, paint}。
+## 左右各一只：{side, hold, ball, lids, paint, skin}。ball 是芝麻，lids 是墨线，paint 和 skin 是它们各自的材质。
 var pair: Array[Dictionary] = []
-## 身子的皮。眼窝边上不留油斑，身子和眼皮按同一条线让开，要告诉它眼睛在哪。
-var coat: ShaderMaterial
+
+## 弹簧现在让眼睛往上挪了多少弧度。
+var _slip := 0.0
+var _slip_speed := 0.0
+var _height := INF
+var _climb := 0.0
+var _age := -1
 
 
 func _init() -> void:
 	name = "Eyes"
 	for side: float in [-1.0, 1.0]:
 		var hold := Node3D.new()
-		var paint := ShaderMaterial.new()
-		paint.shader = EYE
-		var ball := Models.part(_ball(), paint, Vector3(0, 0, -DEEP))
-		ball.name = "Eye_%d" % side
-		ball.scale = BALL
-		ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var skin := Dough.skin()
-		skin.set_shader_parameter("lid", 1.0)
-		skin.set_shader_parameter("ball", Vector4(BALL.x, BALL.y, BALL.z, DEEP))
-		var lids := Models.part(_lids(side), skin)
-		lids.name = "Lid_%d" % side
-		ball.set_meta(&"skip_overlay", true)
-		lids.set_meta(&"skip_overlay", true)
-		hold.add_child(ball)
-		hold.add_child(lids)
+		var parts: Array[MeshInstance3D] = []
+		for stroke in 2:
+			var paint := ShaderMaterial.new()
+			paint.shader = EYE
+			paint.set_shader_parameter("stroke", float(stroke))
+			paint.set_shader_parameter("side", side)
+			paint.set_shader_parameter("size", BALL)
+			paint.set_shader_parameter("deep", DEEP)
+			var part := Models.part(_line() if stroke == 1 else _ball(), paint)
+			part.name = "%s_%d" % ["Lid" if stroke == 1 else "Eye", side]
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			part.set_meta(&"skip_overlay", true)
+			part.set_meta(&"skip_edge", true)
+			hold.add_child(part)
+			parts.append(part)
 		add_child(hold)
-		pair.append({"side": side, "hold": hold, "ball": ball, "lids": lids, "paint": paint, "skin": skin})
+		pair.append({"side": side, "hold": hold, "ball": parts[0], "lids": parts[1], "paint": parts[0].material_override, "skin": parts[1].material_override})
+	for i in 2:
+		show_lids(i, {})
+
+
+## 身子每走一步告诉它现在多高。身子猛地一停，眼睛先往前冲一点，再弹回来。age 是规则走过几步，规则停住时眼睛也停。
+func ride(height: float, age: int) -> void:
+	if age == _age:
+		return
+	_age = age
+	if not is_finite(_height):
+		_height = height
+	var climb := (height - _height) / DT
+	_slip_speed -= clampf((climb - _climb) * SLIP, -4.0, 4.0)
+	_height = height
+	_climb = climb
+	_slip_speed -= (SPRING.x * SPRING.x * _slip + 2.0 * SPRING.y * SPRING.x * _slip_speed) * DT
+	_slip = clampf(_slip + _slip_speed * DT, -MOST, MOST)
 
 
 ## 摆到皮上。point(朝向) 给出那一点在哪；high 是从正前方往头顶抬多少弧度，抬过头顶也连续；
 ## turn 是整张脸偏向一侧多少，near 是两眼往中间收到几成，grow 是放大几成。
 func place(point: Callable, high: float, turn := 0.0, near := 1.0, grow := 1.0) -> void:
 	var apart := asin(APART * near)
-	var seats := PackedVector3Array()
+	high += _slip * near
 	for eye in pair:
 		var aside: float = eye.side * apart
 		var at: Vector3 = point.call(_way(aside, high, turn))
@@ -87,38 +107,15 @@ func place(point: Callable, high: float, turn := 0.0, near := 1.0, grow := 1.0) 
 		var roll := _level(right, up, out)
 		var hold := Basis(right, up, out) * Basis(Vector3.BACK, roll)
 		eye.hold.transform = Transform3D(hold.scaled_local(Vector3.ONE * wide), at)
-		# 眼睛自己的横和竖，在皮上各是往哪边。
-		var along := Vector2.from_angle(roll) * per
-		var across := Vector2.from_angle(roll + PI * 0.5) * per
-		# 量一量四边的皮弯下去多少，眼皮照着弯，边上就和身子接得上。
-		var bend := Vector4.ZERO
+		# 量一量四边的皮弯下去多少，墨线的两头照着弯，贴得住。
+		var bend := Vector2.ZERO
 		for k in 4:
-			var far: float = [1.45, -1.45, 1.2, -1.2][k]
-			var step := (along if k < 2 else across) * far
+			var step := Vector2.from_angle(roll + PI * 0.5 * k) * per
 			var other: Vector3 = point.call(_way(aside + step.x, high + step.y, turn))
 			var off := (other - at) * hold / wide
-			if k < 2:
-				bend[k] = clampf(-off.z / maxf(off.x * off.x, 0.3), -0.1, 0.8)
-			else:
-				# 弦转过的角度是弧的一半。
-				var half := atan2(-off.z, absf(off.y))
-				if off.y * far < 0.0:
-					half = PI - half
-				bend[k] = 2.0 * sin(half) / maxf(Vector2(off.y, off.z).length(), 0.3)
-		var seat := [_way(aside, high, turn), _slope(aside, high, turn, along), _slope(aside, high, turn, across)]
-		seats.append_array(PackedVector3Array(seat))
-		eye.skin.set_shader_parameter("seat", seat[0])
-		eye.skin.set_shader_parameter("seat_right", seat[1])
-		eye.skin.set_shader_parameter("seat_up", seat[2])
+			bend[k % 2] += clampf(-off.z, 0.0, 0.9) * 0.5
+		eye.paint.set_shader_parameter("bend", bend)
 		eye.skin.set_shader_parameter("bend", bend)
-	for paint: ShaderMaterial in [coat, pair[0].skin, pair[1].skin]:
-		if paint != null:
-			paint.set_shader_parameter("eyes_at", seats)
-
-
-## 从 (aside, high) 往 along 那边挪，朝向变得多快。
-static func _slope(aside: float, high: float, turn: float, along: Vector2) -> Vector3:
-	return (_way(aside + along.x * 0.2, high + along.y * 0.2, turn) - _way(aside - along.x * 0.2, high - along.y * 0.2, turn)) / 0.4
 
 
 ## 从镜头那边看，这只眼睛歪了多少，就转回来大半。身子是圆的，侧过去时靠边那只眼会往里压，看着凶。
@@ -127,23 +124,38 @@ func _level(right: Vector3, up: Vector3, out: Vector3) -> float:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:
 		return 0.0
-	var seen := camera.global_basis.inverse() * global_basis.orthonormalized() * Basis(right, up, out)
-	return clampf(-atan2(seen.x.y, maxf(seen.x.x, 0.2)) * LEVEL, -0.6, 0.6) * smoothstep(-0.05, 0.5, seen.z.z)
+	# 身子压扁、拉宽会把墨线带歪，所以连着身子的变形一起看。
+	var seen := camera.global_basis.inverse() * global_basis * Basis(right, up, out)
+	return clampf(-atan2(seen.x.y, maxf(seen.y.y, 0.15)) * LEVEL, -0.9, 0.9) * smoothstep(-0.05, 0.5, seen.z.normalized().z)
 
 
 ## 照 mood.gd 算好的神情摆眼皮和眼神。glow 是瞳光最亮多少，0 是没有。
-func wear(mood: RefCounted, glow: float, flash := false) -> void:
+func wear(mood: RefCounted, glow: float) -> void:
 	for i in pair.size():
 		show_lids(i, mood.lids(i))
-		pair[i].skin.set_shader_parameter("flash", 0.42 if flash else 0.0)
 	look(mood.gaze(), maxf(mood.shown[mood.LIT], 0.0) * glow, clampf(mood.shown[mood.LOOSE], 0.0, 1.0))
 
 
-## 第几只眼的眼皮。looks 是 {样子: 几成}。
+## 第几只眼的眼皮。looks 是 {样子: 几成}，没说到的几成停在平时那种。
 func show_lids(index: int, looks: Dictionary) -> void:
-	var lids: MeshInstance3D = pair[index].lids
-	for i in lids.get_blend_shape_count():
-		lids.set_blend_shape_value(i, looks.get(lids.mesh.get_blend_shape_name(i), 0.0))
+	var lid := lid_of(looks)
+	pair[index].paint.set_shader_parameter("lid", lid)
+	pair[index].skin.set_shader_parameter("lid", lid)
+
+
+static func lid_of(looks: Dictionary) -> Vector4:
+	var left := 1.0
+	var out := Vector4.ZERO
+	for key: StringName in SHAPES:
+		var part: float = looks.get(key, 0.0)
+		left -= part
+		out += _lid(SHAPES[key]) * part
+	return out + _lid(rest) * left
+
+
+static func _lid(key: StringName) -> Vector4:
+	var lid: Array = LIDS[key]
+	return Vector4(lid[0], lid[1], lid[2], lid[3])
 
 
 func look(gaze: Vector2, lit := 0.0, loose := 0.0) -> void:
@@ -162,111 +174,37 @@ static func _way(aside: float, high: float, turn: float) -> Vector3:
 # --- 模型 ---------------------------------------------------------------
 
 static func _ball() -> Mesh:
-	if not _meshes.has(0.0):
+	if not _meshes.has(&"ball"):
 		var ball := SphereMesh.new()
 		ball.radius = 1.0
 		ball.height = 2.0
-		ball.radial_segments = 28
-		ball.rings = 14
-		_meshes[0.0] = ball
-	return _meshes[0.0]
+		ball.radial_segments = 32
+		ball.rings = 22
+		_meshes[&"ball"] = ball
+	return _meshes[&"ball"]
 
 
-## 眼珠表面在 (x, y) 处多高。
-static func _over(x: float, y: float) -> float:
-	return BALL.z * sqrt(maxf(1.0 - pow(x / BALL.x, 2.0) - pow(y / BALL.y, 2.0), 0.0)) - DEEP
-
-
-## 上下两片合成一张网格，按眼睛半宽 1 米写，朝 +Z。
-static func _lids(side: float) -> ArrayMesh:
-	var tag := [side, rest]
-	if _meshes.has(tag):
-		return _meshes[tag]
-	var row := ACROSS + 1
-	var indices := PackedInt32Array()
-	for half in 2:
-		var first := half * ROWS.size() * row
-		for i in ROWS.size() - 1:
-			for j in ACROSS:
-				var a := first + i * row + j
-				if (half == 0) == (side > 0.0):
-					indices.append_array([a, a + row, a + 1, a + 1, a + row, a + row + 1])
-				else:
-					indices.append_array([a, a + 1, a + row, a + 1, a + row + 1, a + row])
-	var arrays := _sheet(side, LIDS[rest], indices)
-	var uv := PackedVector2Array()
-	for half in 2:
-		for i in ROWS.size():
-			for j in row:
-				uv.append(Vector2(0.25 + 0.05 * side + 0.06 * (float(j) / ACROSS - 0.5), 0.40 + 0.03 * i / ROWS.size() * (1.0 if half == 1 else -1.0)))
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	var colors := PackedColorArray()
-	for half in 2:
-		for t: float in ROWS:
-			for j in row:
-				# 绿：眼皮边那一圈薄皮，透亮一点。
-				colors.append(Color(clampf(t + 1.0, 0.0, 1.0), exp(-pow((t - 0.03) / 0.09, 2.0)) if t > -0.6 else 0.0, 1))
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var out := ArrayMesh.new()
-	out.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-	var shapes: Array[Array] = []
-	for key: StringName in SHAPES:
-		out.add_blend_shape(key)
-		shapes.append(_sheet(side, LIDS[SHAPES[key]], indices))
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
-	_meshes[tag] = out
-	return out
-
-
-static func _sheet(side: float, lid: Array, indices: PackedInt32Array) -> Array:
-	var points := PackedVector3Array()
-	for half in 2:
-		var way := 1.0 if half == 0 else -1.0
-		for t: float in ROWS:
-			for j in ACROSS + 1:
-				# 眼角处密一点。outer 从内眼角 -1 到外眼角 1。
-				var outer := -cos(PI * j / ACROSS)
-				var arc := sqrt(maxf(1.0 - outer * outer, 0.0))
-				var edge := Vector2(outer * BALL.x, ((lid[0] * pow(arc, lid[4]) if half == 0 else -lid[1] * pow(arc, lid[5])) + lid[2] * outer) * BALL.y)
-				var rim := Vector2(MOUND.x * outer, way * MOUND.y * arc)
-				var on_ball := maxf(_over(edge.x, edge.y), -0.02)
-				var at := edge.lerp(rim, maxf(t, 0.0))
-				var high := on_ball + RIM
-				if t < -0.75:
-					high = on_ball - 0.06
-				elif t < 0.0:
-					# 眼皮边往眼里探一点，边是圆的。
-					at.y -= way * 0.025 * arc
-					high = on_ball + RIM * 0.55
-				else:
-					# 越往外越平，最后贴着圆身子没进皮里，看不出接缝。
-					var fall := 1.0 - pow(1.0 - t, 2.2)
-					high = lerpf(high, -0.03, fall)
-					# 上面鼓成眉骨，紧挨着眼皮边有一道褶；下面只有浅浅一条卧蚕。
-					var bulge: float = lid[3] if half == 0 else lid[3] * 0.5
-					high += bulge * pow(sin(PI * pow(t, 0.62)), 2.0) * lerpf(0.55, 1.0, arc)
-					if half == 0:
-						high -= 0.02 * arc * exp(-pow((t - 0.11) / 0.05, 2.0))
-					# 眼皮总在眼珠外面，闭着时也包得住。
-					high = maxf(high, _over(at.x, at.y) + 0.045)
-				points.append(Vector3(at.x * side, at.y, high))
-	var normals := Dough.lean(points, indices)
-	# 眼角两片接在一起的那条线，法线合成一个方向。
-	var row := ACROSS + 1
-	var second := ROWS.size() * row
-	for i in ROWS.size():
-		for j: int in [0, ACROSS]:
-			var both := normals[i * row + j] + normals[second + i * row + j]
-			normals[i * row + j] = both
-			normals[second + i * row + j] = both
-	for i in normals.size():
-		normals[i] = normals[i].normalized() if normals[i].length_squared() > 1e-12 else Vector3.BACK
-		# 最外几行渐渐朝向正前方，也就是和身子的皮同一个方向，光影接得上。
-		var t: float = ROWS[(i / row) % ROWS.size()]
-		normals[i] = normals[i].lerp(Vector3.BACK, smoothstep(0.55, 0.95, t)).normalized()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	return arrays
+## 一根沿 X 从 -1 到 1 的细条，横截面是圆。弯成什么样、多粗由着色器按墨线算。
+static func _line() -> Mesh:
+	if not _meshes.has(&"line"):
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var indices := PackedInt32Array()
+		for i in 25:
+			for j in 9:
+				var spin := TAU * (j % 8) / 8.0
+				points.append(Vector3(-cos(PI * i / 24.0), cos(spin), sin(spin)))
+				normals.append(Vector3(0, cos(spin), sin(spin)))
+		for i in 24:
+			for j in 8:
+				var a := i * 9 + j
+				indices.append_array([a, a + 9, a + 1, a + 1, a + 9, a + 10])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var line := ArrayMesh.new()
+		line.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_meshes[&"line"] = line
+	return _meshes[&"line"]

@@ -31,7 +31,9 @@ var _falling: Array[Array] = []
 ## 走动的人和敌人 → 上次踩出涟漪以后又走了多远。
 var _walked := {}
 ## 冲击波编号 → {at, radius, band, tall, speed, fade}。规则结束以后余波还要荡一会儿。
+## 画面自己加的用负的编号，从来不在规则里，所以一放上去就是余波：自己走、自己淡掉。
 var _waves := {}
+var _extra := 0
 var _boil := 0.0
 
 
@@ -106,6 +108,18 @@ func splash(at: Vector3, size: float, wait := 0.0) -> void:
 		_falling.append([wait, at, tall, wave])
 	else:
 		ring(at, tall, wave)
+
+
+## 水从 at 被顶开，往外荡一圈，漂着的叶子跟着走。不伤人。
+func shake(at: Vector3, tall: float) -> void:
+	_extra -= 1
+	_waves[_extra] = {"at": at, "radius": 0.7, "band": 0.55, "tall": tall, "speed": 5.5, "fade": 1.0}
+
+
+## 周围的水往 at 收拢，叶子也被吸过去。
+func gather(at: Vector3, tall: float) -> void:
+	_extra -= 1
+	_waves[_extra] = {"at": at, "radius": 3.6, "band": 0.6, "tall": tall, "speed": -9.0, "fade": 0.7}
 
 
 ## 这一步规则里发生了什么，都换成水上的动静。
@@ -185,7 +199,9 @@ func _hear(battle: Battle) -> void:
 					for k in 4:
 						splash(e.target.global_position + out.rotated(Vector3.UP, (k - 1.5) * 0.35) * (1.5 + 0.28 * (k % 2)), 0.10, 0.62 + 0.07 * k)
 			&"foe_enter":
-				splash(e.foe.global_position, 0.30)
+				# 从天而降的还在半空，落地那一下由演出自己溅。
+				if e.foe.def.id != &"qingtuan":
+					splash(e.foe.global_position, 0.30)
 			&"foe_down", &"cracked", &"broken":
 				splash(e.at if e.has("at") else e.foe.global_position, 0.55)
 			&"down":
@@ -206,7 +222,7 @@ func _wash(battle: Battle, delta: float) -> void:
 		if not live.has(id):
 			item.fade -= delta / 1.1
 			item.radius += item.speed * 0.6 * delta
-			if item.fade <= 0.0:
+			if item.fade <= 0.0 or item.radius <= 0.0:
 				_waves.erase(id)
 				continue
 		if i < WASHES:
