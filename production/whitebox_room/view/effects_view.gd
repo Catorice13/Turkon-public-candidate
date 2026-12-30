@@ -10,9 +10,6 @@ const Lasagna = preload("foes/lasagna.gd")
 const Chocolate = preload("foes/chocolate.gd")
 const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const WARNING = preload("warning.gdshader")
-const WAVE = preload("wave.gdshader")
-const GroundSheet = preload("ground.gd")
-const WAVE_FADE := 0.16
 const SLIDE = preload("slide.gdshader")
 const PATCH_BATCH := 128 # 与 slide.gdshader 的 spots 容量一致。
 const MELT = preload("foes/ice_melt.gdshader")
@@ -21,6 +18,9 @@ const NumbersView = preload("numbers_view.gd")
 const MoveMarks = preload("move_marks.gd")
 const SauceShots = preload("sauce_shots.gd")
 const GooView = preload("goo_view.gd")
+const Surf = preload("surf.gd")
+const Sesame = preload("sesame.gd")
+const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
 const StrikeDef = preload("res://combat/data/strike_def.gd")
@@ -30,7 +30,7 @@ const SPLAT = preload("splat.gdshader")
 ## 道具造成的一切统一用青色，武器用暖白。
 const TRIGGER := Color("23b5a6")
 const WEAPON := Color("fff6e0")
-## 花生之心的屏障。
+## 花生酱结晶的屏障。
 const SHIELD := Color("ffd98a")
 const MAX_SPARKS := 256
 const MAX_RIBBONS := 4
@@ -44,6 +44,9 @@ var numbers := NumbersView.new()
 var moves := MoveMarks.new()
 ## 粘脚的地毯。
 var carpets := GooView.new()
+## 冲击波的水浪和水珠，撒出去的芝麻。
+var surf := Surf.new()
+var sesame := Sesame.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -53,8 +56,6 @@ var _marks: Array[MeshInstance3D] = []
 var _marked := 0
 ## 落点和已播放秒数。奶油只画在冰面上，不添加新的滑行判定。
 var _melts: Array[Vector4] = []
-## 冲击波编号 → {at, radius, band, speed, open, left}。规则里已经没了的，left 走完才收。
-var _waves := {}
 
 var _sparks := MultiMesh.new()
 var _next := 0
@@ -77,6 +78,10 @@ var _splat_next := 0
 var _splat_at: Array[Transform3D] = []
 var _splat_tint := PackedColorArray()
 var _splat_left := PackedFloat32Array()
+
+## 一下打中两个身体时，两处火花中间闪的那道光。
+var _flash_line: MeshInstance3D
+var _flash_age := 1.0
 
 var _ribbons: Array[MeshInstance3D] = []
 var _ribbon_age: Array[float] = []
@@ -117,9 +122,15 @@ func _init() -> void:
 		add_child(ribbon)
 		_ribbons.append(ribbon)
 		_ribbon_age.append(0.0)
+	_flash_line = Models.part(_spindle(), _glow(Color("fff3cf")))
+	_flash_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash_line.visible = false
+	add_child(_flash_line)
 	add_child(numbers)
 	add_child(moves)
 	add_child(carpets)
+	add_child(surf)
+	add_child(sesame)
 
 
 func setup(target: Battle) -> void:
@@ -174,13 +185,8 @@ func _make(look: StringName, radius: float) -> Node3D:
 				root.add_child(Models.part(Models.ball(radius * 0.24), Models.paint(Color("7fae52"), 0.5), Vector3.UP.rotated(Vector3.RIGHT, i * 1.26) * radius * 0.86))
 			return root
 		&"sesame":
-			# 黑芝麻，外面一圈浅边，在浅色地面和绿皮上都看得清。
-			var grain := Models.part(Models.ball(radius), Models.paint(Color("2f2823"), 0.35))
-			grain.scale = Vector3(0.85, 0.6, 1.6)
-			var husk := Models.part(Models.ball(radius), Models.paint(Color("f1e2bd"), 0.5, 0.25), Vector3.DOWN * radius * 0.28)
-			husk.scale = Vector3(1.25, 0.8, 1.12)
-			grain.add_child(husk)
-			return grain
+			# 一撮一撮统一由 sesame.gd 画，这里只留一个空位置。
+			return Node3D.new()
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -232,15 +238,17 @@ func show_off(at: Vector3) -> void:
 	_splat(at, 0.8, Sauces.ALL[0].color)
 	_show_splats(0.0)
 	_ribbon(at, at + Vector3.RIGHT)
+	_link(at + Vector3.UP, at + Vector3(0.6, 1.0, 0))
 	numbers.show_off(at)
 	moves.show_off(at)
 	carpets.show_off(at)
+	surf.show_off(at)
+	sesame.show_off(at)
 
 
 ## 收起所有还亮着的特效。
 func rest() -> void:
 	_melts.clear()
-	_waves.clear()
 	for mark in _marks:
 		mark.hide()
 	_life.fill(0.0)
@@ -249,9 +257,12 @@ func rest() -> void:
 	_splats.visible_instance_count = 0
 	for ribbon in _ribbons:
 		ribbon.visible = false
+	_flash_line.visible = false
 	numbers.rest()
 	moves.rest()
 	carpets.rest()
+	surf.rest()
+	sesame.rest()
 
 
 func _exit_tree() -> void:
@@ -275,7 +286,7 @@ func _mark(at: Vector3, basis: Basis, shader: Shader) -> ShaderMaterial:
 	var material := mark.material_override as ShaderMaterial
 	if material.shader != shader:
 		material.shader = shader
-		material.render_priority = 2 if shader in [WARNING, WAVE] else (1 if shader == MELT else 0)
+		material.render_priority = 2 if shader == WARNING else (1 if shader == MELT else 0)
 	return material
 
 
@@ -395,16 +406,24 @@ func present(delta: float) -> void:
 		match e.kind:
 			&"hit":
 				if e.dealt and e.has("shield"):
-					# 被屏障挡下：不飘数字，剩几层看它身边那圈小片。
-					_burst(e.at + Vector3.UP * 1.15, 0.6, SHIELD, 0.14)
+					# 被屏障挡下：身子不闪，也不飘数字，只有结晶的颜色。掉的那一片由它身边那一圈自己画。
+					_burst(e.at + Vector3.UP * chest(e.target), 0.7 if e.get("chipped", false) else 0.34, SHIELD, 0.14)
 				elif e.dealt:
-					_burst(e.at + Vector3.UP * 0.7, 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
+					_burst(e.at + Vector3.UP * chest(e.target), 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
 					numbers.damage(e)
+			&"both_hit":
+				_link(e.first.global_position + Vector3.UP * chest(e.first), e.second.global_position + Vector3.UP * chest(e.second))
 			&"cut":
 				_burst(e.at + Vector3.UP * 0.72, 0.38, Color("ffe08a"), 0.18)
 			&"reflect":
 				_burst(e.at + Vector3.UP * 0.72, 1.15, Color("bff5ee"), 0.26)
 			&"shot_end":
+				if e.shot.def.look == &"sesame":
+					if e.hit:
+						_burst(e.at + Vector3.UP * 0.72, 0.24, Color("fff3d6"), 0.12)
+					else:
+						sesame.land(e.shot, _on_floor)
+					continue
 				if e.shot.def.look == &"frost":
 					_burst(e.at + Vector3.UP * 0.6, 0.82, Color("a0e6ff"), 0.25)
 					continue
@@ -435,13 +454,24 @@ func present(delta: float) -> void:
 			&"foe_enter":
 				if e.foe.keeper != null:
 					_burst(e.foe.global_position + Vector3.UP * 0.2, 0.9, Color("c3e2e6"), 0.24)
+					var hole := _on_floor(e.foe.global_position)
+					surf.drops.ring(hole + Vector3.UP * 0.06, 0.3, 12, 1.0, 2.2, 0.036, 0.6, hole.y)
 			&"cracked":
 				_burst(e.foe.global_position + Vector3.UP * 1.0, 1.9, SHIELD, 0.36)
 				numbers.word(e.foe.global_position, "破盾", NumbersView.Look.WORD)
+			&"shield_moved":
+				_burst(e.to.global_position + Vector3.UP * chest(e.to), 0.8, SHIELD, 0.2)
 			&"shield_back":
 				_burst(e.foe.global_position + Vector3.UP * 1.1, 1.2, SHIELD, 0.26)
+			&"slam":
+				# 每次砸地都溅一圈水珠；放出冲击波时，水浪那边还会再溅一圈大的。
+				var hole := _on_floor(e.at)
+				surf.drops.ring(hole + Vector3.UP * 0.06, e.strike.reach * 0.75, 12, 1.3, 1.9, 0.036, 0.6, hole.y)
 			&"seed_burst":
 				_burst(e.at + Vector3.UP * 0.4, e.seed.def.radius * 1.3, Color("c3e2e6"), 0.26)
+				var pool := _on_floor(e.at)
+				surf.drops.ring(pool + Vector3.UP * 0.1, 0.22, 26, 1.7, 4.0, 0.05, 0.95, pool.y)
+				surf.drops.ring(pool + Vector3.UP * 0.06, e.seed.def.radius * 0.7, 14, 1.2, 1.9, 0.036, 0.6, pool.y)
 			&"broken":
 				_burst(e.foe.global_position + Vector3.UP * 0.8, 1.6, Color("ffe08a"), 0.34)
 				numbers.word(e.foe.global_position, "破韧", NumbersView.Look.WORD)
@@ -463,15 +493,17 @@ func present(delta: float) -> void:
 			_burst(beam.to + Vector3.UP * 0.9, beam.strike.beam.radius * (2.6 if beam.blocked else 1.8), Color("ffe9c4"), 0.14)
 			_splat(beam.from.lerp(beam.to, randf_range(0.25, 1.0)), beam.strike.beam.radius * 2.2, Color("ffeac5" if beam.strike.beam.look == &"milk" else "5c2110"))
 	_show_melts(delta)
-	_show_waves(delta)
 	for i in range(_marked, _marks.size()):
 		_marks[i].hide()
 	_show_sparks(delta)
 	_show_splats(delta)
 	_show_ribbons(delta)
+	_show_link(delta)
 	numbers.present(delta)
 	moves.present(battle.events, delta)
 	carpets.present(battle.goos, delta)
+	surf.present(battle, delta, _on_floor)
+	sesame.present(battle, delta, _on_floor)
 
 
 func _show_melts(delta: float) -> void:
@@ -487,36 +519,6 @@ func _show_melts(delta: float) -> void:
 		var at := Vector3(spot.x, spot.y, spot.z)
 		var sheet := Basis(Vector3.UP, at.x + at.z).scaled(Vector3(2.4, 1, 2.4))
 		_mark(at, sheet, MELT).set_shader_parameter("age", spot.w / MELT_SECONDS)
-
-
-## 冲击波。半径、环宽和圆心都直接读规则里的那一圈；墙后面打不到，也不画。
-func _show_waves(delta: float) -> void:
-	for wave in battle.waves:
-		if not _waves.has(wave.id):
-			_waves[wave.id] = {"at": wave.at, "band": wave.def.band, "speed": wave.def.speed, "open": GroundSheet.open_ways(battle, wave.at, wave.def.reach + 1.0)}
-		_waves[wave.id].radius = wave.radius
-		_waves[wave.id].left = WAVE_FADE
-		_waves[wave.id].live = battle.ticks
-	for id: int in _waves.keys():
-		var ring: Dictionary = _waves[id]
-		if ring.live != battle.ticks:
-			# 规则已经不算了，只是把画面收掉，不突然消失。
-			ring.left -= delta
-			ring.radius += ring.speed * delta
-			if ring.left <= 0.0:
-				_waves.erase(id)
-				continue
-		_draw_wave(ring.at, ring.radius, ring.band, ring.left / WAVE_FADE, ring.open)
-
-
-func _draw_wave(at: Vector3, radius: float, band: float, strength: float, open: PackedFloat32Array) -> void:
-	var half := radius + band + 0.1
-	var paint := _mark(at, Basis.from_scale(Vector3(half * 2.0, 1, half * 2.0)), WAVE)
-	paint.set_shader_parameter("half_size", half)
-	paint.set_shader_parameter("radius", radius)
-	paint.set_shader_parameter("band", band)
-	paint.set_shader_parameter("strength", strength)
-	paint.set_shader_parameter("open", open)
 
 
 func _glow(color: Color) -> StandardMaterial3D:
@@ -658,6 +660,54 @@ func _show_splats(delta: float) -> void:
 		_splats.set_instance_custom_data(shown, Color(fposmod(i * 0.377, 1.0), 0, 0, 0))
 		shown += 1
 	_splats.visible_instance_count = shown
+
+
+# --- 一下打中两个 -------------------------------------------------------
+
+## 打在身上哪么高的地方。飘着的、待在碗里的、躺在地上的各不一样，火花才在各自身上。
+static func chest(body: Node3D) -> float:
+	if "nested" in body:
+		return 1.15 if body.nested else (0.4 if body.fallen else 1.15)
+	return 0.5 if body.get("duo") != null else 0.7
+
+
+## 两头尖、中间粗的一条，长 1 米，沿 Z。
+func _spindle() -> ArrayMesh:
+	var points := PackedVector3Array()
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+		points.append_array([Vector3.FORWARD * 0.5, side, -side, Vector3.BACK * 0.5, -side, side])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## 两处火花中间闪一道短光。叠在一起的两个身体，光就竖着。
+func _link(from: Vector3, to: Vector3) -> void:
+	var way := to - from
+	if way.length() < 0.5:
+		way = Vector3.UP * 0.5
+	var long := way.length() + 0.5
+	var side := way.normalized().cross(Vector3.UP if absf(way.normalized().y) < 0.9 else Vector3.RIGHT).normalized()
+	_flash_line.global_transform = Transform3D(Basis(side, way.normalized().cross(side), way.normalized()), (from + to) * 0.5)
+	_flash_line.set_meta(&"long", long)
+	_flash_line.visible = true
+	_flash_age = 0.0
+
+
+func _show_link(delta: float) -> void:
+	if not _flash_line.visible:
+		return
+	var t := _flash_age / LINK_SECONDS
+	_flash_age += delta
+	if t >= 1.0:
+		_flash_line.visible = false
+		return
+	var thick := 0.15 * (1.0 - t * t)
+	_flash_line.scale = Vector3(thick, thick, _flash_line.get_meta(&"long") * lerpf(0.75, 1.1, t))
+	_flash_line.material_override.albedo_color.a = 0.85 * (1.0 - t)
 
 
 # --- 光带 ---------------------------------------------------------------

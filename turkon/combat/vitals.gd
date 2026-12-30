@@ -11,9 +11,31 @@ var broken_left := 0
 ## 拿着这一份的身体。第一个是领头的：血条只画它，破韧的倒计时只由它走，倒下也只算它一个。
 var bodies: Array[Node3D] = []
 
+## 记得最近多少下。
+const BLOWS := 48
+## [出手, 第几段打击] → 最先打中的身体。两个都打中以后记成空的，不再报。
+var _blows := {}
+
 
 func leads(body: Node3D) -> bool:
 	return bodies[0] == body
+
+
+## 同一次出手的同一段打击先后打中两个身体：打中第二个的那一刻返回最先那个，只返回这一次。
+func paired(action: int, strike: int, body: Node3D) -> Node3D:
+	if bodies.size() < 2:
+		return null
+	var key := Vector2i(action, strike)
+	if not _blows.has(key):
+		_blows[key] = body
+		if _blows.size() > BLOWS:
+			_blows.erase(_blows.keys()[0])
+		return null
+	var first: Node3D = _blows[key]
+	if first == null or first == body:
+		return null
+	_blows[key] = null
+	return first
 
 
 ## 已经破韧时再多倒几步。韧性条停在原来的高度，只是从这里开始长得慢一点。

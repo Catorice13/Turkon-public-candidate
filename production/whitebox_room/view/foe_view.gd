@@ -105,8 +105,9 @@ func setup(target: Foe) -> void:
 	_warn = Models.part(plane, _paint)
 	_warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_warn)
-	_own_marks = _actor != null and _actor.has_method("ground")
-	if _own_marks:
+	if _actor != null and _actor.has_method("ground"):
+		# 小青团只多画一把扇面，落点圈仍用这里的。
+		_own_marks = _actor.get("own_warning") != false
 		for mark in _actor.ground():
 			add_child(mark)
 
@@ -117,7 +118,7 @@ func show_off(with_frost := false) -> void:
 	edge.set_edge(Edge.WARNING)
 	_warn.visible = true
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
-	if _own_marks:
+	if _actor != null and _actor.has_method("show_off"):
 		_actor.show_off()
 	for mesh in _meshes:
 		mesh.material_overlay = _flash
@@ -206,10 +207,11 @@ func present(delta: float) -> void:
 
 func _show_warning(t: float, on: bool) -> void:
 	# 一招好几跳，地上的提示由它自己画。
-	_warn.visible = on and not _own_marks
-	if _own_marks:
-		return
 	var strike := foe.run.def.strikes[0]
+	var own := _own_marks or strike.shape == StrikeDef.Shape.FAN
+	_warn.visible = on and not own
+	if own:
+		return
 	var facing := foe.facing
 	var turn := Basis(facing.cross(Vector3.UP), Vector3.UP, -facing)
 	_paint.set_shader_parameter("lane", false)

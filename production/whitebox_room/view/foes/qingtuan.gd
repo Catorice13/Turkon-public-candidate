@@ -42,7 +42,7 @@ var _source: Array = []
 var _was_down := false
 var _hops := {}
 var _curves := {}
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
 
 
 func _init(def: FoeDef) -> void:
@@ -114,7 +114,7 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	body.transform = Transform3D(
 		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(lerpf(wide, 1.0, rolled), tall, wide) * (1.0 + shown[SWELL])),
 		Vector3.UP * shown[UP] + facing * shown[PUSH])
-	_paint.emission_energy_multiplier = 3.2 * maxf(shown[GLOW], 0.0)
+	_paint.set_shader_parameter("crack", 3.2 * maxf(shown[GLOW], 0.0))
 	for shape: StringName in SHAPES:
 		dough.set_blend_shape_value(dough.find_blend_shape_by_name(shape), shown[SHAPES[shape]])
 	if foe.rolling() and foe.run.clock > 0:

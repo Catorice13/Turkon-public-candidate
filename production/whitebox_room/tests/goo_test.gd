@@ -376,6 +376,8 @@ func _drawn_where_it_sticks() -> void:
 	effects.setup(b)
 	var worst := 0.0
 	var seen := [0, 0]
+	var over := 0.0
+	var threads := [0.0, 0.0]
 	var foe: Foe = b.foes[0]
 	while foe.state != S.SPENT:
 		b.step([kit.frame(Vector3.RIGHT)])
@@ -394,9 +396,14 @@ func _drawn_where_it_sticks() -> void:
 			worst = maxf(worst, absf(paint.get_shader_parameter("half_widths").x - goo.radius))
 		elif goo.age > def.flight_ticks + 21:
 			worst = maxf(worst, absf(paint.get_shader_parameter("half_width") - goo.reach()))
+		if goo.landed():
+			over = maxf(over, paint.get_shader_parameter("half_width") / maxf(goo.reach(), 0.001))
+			var part := 1 if goo.melting >= 0 else 0
+			threads[part] = maxf(threads[part], paint.get_shader_parameter("pull"))
 		if not node.visible:
 			worst = INF
 	kit.expect(worst < 0.01 and seen[0] == def.flight_ticks and seen[1] > 100, "先画 %d 步范围，再铺开；画的和粘的最多差 %.3f 米" % [seen[0], worst])
+	kit.expect(over < 1.07 and threads[0] > 0.9 and threads[1] > 0.5, "落地时摊开到 %d%% 再弹回来，落地和化掉时边上都拉出丝" % roundi(over * 100.0))
 	for t in 20:
 		b.step([])
 		effects.present(STEP)

@@ -80,7 +80,8 @@ func setup(definition: FoeDef, rng: RandomNumberGenerator) -> void:
 	vitals.bodies.append(self)
 	hp = def.max_hp
 	poise = def.poise
-	rest = rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
+	var wait := def.first_rest_ticks if def.first_rest_ticks.x >= 0 else def.rest_ticks
+	rest = rng.randi_range(wait.x, wait.y)
 	_side = 1.0 if rng.randf() < 0.5 else -1.0
 	_attack_index = rng.randi_range(0, maxi(def.attacks.size() - 1, 0))
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING

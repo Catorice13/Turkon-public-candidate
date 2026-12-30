@@ -1067,15 +1067,15 @@ func _walls() -> void:
 	effects.setup(b)
 	var wave := b.launch_wave(ring(), &"foes", Vector3(0, 0, 0))
 	effects.present(STEP)
-	var open: PackedFloat32Array = effects._waves[wave.id].open
+	var open: PackedFloat32Array = effects.surf.shown[wave.id].open
 	kit.expect(open[72] < 3.4 and open[0] > 9.0, "墙后面的环不画：朝墙 %.1f 米为止，沿走廊 %.1f 米" % [open[72], open[0]])
 	while not wave.over:
 		b.step([])
 	kit.expect(man.hp == 100.0, "隔墙打不到")
-	for i in 12:
+	for i in 24:
 		effects.present(STEP)
 		b.step([])
-	kit.expect(effects._waves.is_empty(), "环走完后画面跟着收掉")
+	kit.expect(effects.surf.shown.is_empty(), "环走完后画面跟着收掉")
 	kit.close(s)
 
 
@@ -1194,7 +1194,7 @@ func _pose_meets_rules() -> void:
 			peaks.append(snappedf(top, 0.01))
 			top = 0.0
 		for wave in b.waves:
-			ring = ring and pair[1]._waves.has(wave.id) and pair[1]._waves[wave.id].radius == wave.radius
+			ring = ring and pair[1].surf.shown.has(wave.id) and pair[1].surf.shown[wave.id].radius == wave.radius
 	kit.expect(landed and peaks.size() == 4, "身子落地正好赶上砸地判定")
 	kit.expect(peaks.size() == 4 and peaks[3] > peaks[1] * 1.4 and peaks[3] > peaks[0], "三连跳最后一下跳得更高：%s" % [peaks])
 	kit.expect(on_spot, "砸下前，落点圈正好贴在锁定的落点上")
@@ -1286,12 +1286,13 @@ func _flat(middle: Vector3, off: Vector2) -> Vector2:
 
 ## 无画面时引擎也会检查着色器语法，写错了这里读不到参数。
 func _wave_paint() -> void:
-	var names: Array = Effects.WAVE.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
-	kit.expect(names.has("open") and ("open[%d]" % Effects.GroundSheet.RAYS) in Effects.WAVE.code, "冲击波着色器语法有效，量墙的份数两边一致")
+	for shader: Shader in [Effects.Surf.SHADER, Effects.Surf.RIPPLE, preload("../view/wave.gdshader")]:
+		var names: Array = shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+		kit.expect(names.has("open") and ("open[%d]" % Effects.Surf.Ground.RAYS) in shader.code, shader.resource_path.get_file() + " 语法有效，量墙的份数两边一致")
 	var marks := preload("../view/foes/qingtuan_marks.gd")
 	for pair: Array in [[marks.SPAN, "half_widths"], [marks.SWEEP, "lead"], [marks.STRAND, "sag"]]:
 		kit.expect(pair[0].get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == pair[1]), pair[0].resource_path.get_file() + " 语法有效")
-	kit.expect(("open[%d]" % Effects.GroundSheet.RAYS) in marks.SWEEP.code, "横扫范围量墙的份数两边一致")
+	kit.expect(("open[%d]" % Effects.Surf.Ground.RAYS) in marks.SWEEP.code, "横扫范围量墙的份数两边一致")
 	kit.expect(Effects.WARNING.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == "presence"), "预警圈着色器语法有效")
 
 
@@ -1397,6 +1398,7 @@ func _whole_room() -> void:
 			await process_frame
 	var bowls: Array = s.battle.foes.filter(func(foe: Foe) -> bool: return foe.def == QINGTUAN.next_phase)
 	kit.expect(s.rooms[0].phase != s.rooms[0].Phase.CLEARED and bowls.size() == 1 and room.foe_views.size() == s.battle.foes.size(), "接着打第二阶段，门还是关着，场上每个身体都有画面")
+	bowls[0].duo.barrier._left.clear()
 	poke(s.battle, bowls[0], 0.0, 1e6)
 	for t in 100:
 		room.advance()

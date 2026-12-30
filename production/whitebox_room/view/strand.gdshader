@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 // 糯米丝：单位长的圆柱沿 Z 摆开。松的时候往下垂，绷紧以后变直、变细、变红，微微颤。
-uniform vec3 dough : source_color = vec3(0.72, 0.82, 0.62);
+uniform vec3 dough : source_color = vec3(0.66, 0.82, 0.42);
 uniform vec3 hot : source_color = vec3(0.86, 0.20, 0.12);
 uniform float reach = 1.0;
 uniform float thick = 0.1;
@@ -21,6 +21,6 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = mix(dough, hot, tight);
-	ROUGHNESS = 0.4;
+	ROUGHNESS = 0.18;
 	EMISSION = hot * tight * 0.35;
 }

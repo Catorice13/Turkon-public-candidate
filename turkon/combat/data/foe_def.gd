@@ -25,6 +25,8 @@ enum Rank { NORMAL, ELITE, BOSS }
 @export var attack_range := 1.6
 @export var keep_range := Vector2(1.0, 1.6)
 @export var rest_ticks := Vector2i(40, 80)
+## 上场以后第一次出手前歇几步。x 小于 0 就和平时一样。
+@export var first_rest_ticks := Vector2i(-1, -1)
 @export var look: StringName
 
 @export_group("Steady")
@@ -44,6 +46,7 @@ enum Rank { NORMAL, ELITE, BOSS }
 ## 只在第一轮代替 attacks 的第一招。空着就照名单打。
 @export var opener: ActionDef
 ## 打乱顺序时，这几招永远照这里的顺序连着打。写招的 id，空着就全部打乱。
+## 两个身体搭档时写在领头的这里，可以跨着两边写：前一招打过以后，后一招的主人下一次出手一定是它。
 @export var linked: Array[StringName] = []
 ## 打完一轮招后自己累瘫多久。
 @export var spent_ticks := 150
@@ -67,13 +70,26 @@ enum Rank { NORMAL, ELITE, BOSS }
 @export var gather_ticks := 36
 
 @export_group("Shield")
-## 屏障几层，每多一名玩家再加几层。0 是没有。还在时不掉血也不削韧，武器每打中一次掉一层。
+## 屏障一共几层，每多一名玩家再加几层，两个身体各拿一半，见 foes/barrier.gd。写在搭档的那个身体上。
 @export var shield_layers := 0
 @export var shield_each := 0
-## 同一名玩家至少隔几步才能再打掉一层。可乐喷得最快时隔四步多，不能比它长。
+## 同一名玩家对同一个身体，至少隔几步才能再打掉一层。可乐喷得最快时隔四步多，不能比它长。
 @export var shield_gap_ticks := 4
-## 屏障打碎以后瘫倒多久。醒来时屏障整个长回来。
+## 两边都打光以后瘫倒多久。醒来时屏障整个长回来。
 @export var crack_ticks := 200
+## 搭档的这么久没被武器打中，就往领头的身上飞一片；之后每隔一阵再飞一片，被打中就重新等。
+@export var shift_after_ticks := 180
+@export var shift_every_ticks := 90
+## 一片在路上飞多久，到了才算换手。
+@export var shift_fly_ticks := 36
+## 屏障每次长满以后最多给几片，自己至少留几层。
+@export var shift_most := 3
+@export var shift_keep := 1
+
+@export_group("Keeper")
+## 被别的敌人叫出来的：主人撒一把，它晚 echo_ticks 步也跟着撒一把。空着就不跟。
+@export var echo: ActionDef
+@export var echo_ticks := 27
 
 @export_group("Dummy")
 ## 木桩：照常挨打、死亡、触发战斗效果，但不给任何带得走的好处，也不影响清场。

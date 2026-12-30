@@ -11,6 +11,9 @@ const ROWS := 3
 ## 前后几步的数字轮流错开。左右和高低一起错，免得两个 5 并排看成 55。
 const SIDEWAYS := [0.0, 0.50, 0.25]
 const LIFT := [0.0, 0.10, 0.20]
+## 共用一条血的两个身体挨得比 CLOSE 米还近时，数字各往自己那边挪 APART 米，不叠在一起。
+const CLOSE := 1.8
+const APART := 0.62
 const INK := Color("22343a")
 ## 颜色、描边、字号、停留秒数。
 const STYLES := {
@@ -67,9 +70,23 @@ func damage(e: Dictionary) -> void:
 	var right := _right()
 	var at: Vector3 = e.at + Vector3.UP * (1.45 + 0.33 * row[0])
 	var aside: float = SIDEWAYS[_turn % SIDEWAYS.size()]
-	at += right * (0.42 + aside if look == Look.TRIGGER else -aside) + Vector3.UP * LIFT[_turn % LIFT.size()]
+	at += right * ((0.42 + aside if look == Look.TRIGGER else -aside) + _apart(e.target, right)) + Vector3.UP * LIFT[_turn % LIFT.size()]
 	row = [row[0] + 1, _put(at, str(roundi(amount)), look), amount]
 	_rows[key] = row
+
+
+## 共用一条血的两个身体挨在一起，就各往各的那边让：在左边的往左，在右边的往右；叠在一起的按先后分。
+static func _apart(target: Node3D, right: Vector3) -> float:
+	if not "vitals" in target or target.vitals.bodies.size() < 2:
+		return 0.0
+	var bodies: Array = target.vitals.bodies
+	var mine: int = bodies.find(target)
+	var other: Node3D = bodies[1 if mine == 0 else 0]
+	var away := target.global_position - other.global_position
+	if away.length() > CLOSE:
+		return 0.0
+	var side := away.dot(right)
+	return APART * (signf(side) if absf(side) > 0.2 else (-1.0 if mine == 0 else 1.0))
 
 
 func word(at: Vector3, text: String, look: Look) -> void:

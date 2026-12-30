@@ -1,6 +1,6 @@
 extends RefCounted
 ## 青团碗的占位表演。一开始还是第一阶段那颗团子，从鼓到最满的样子裂开、塌成一只碗，再装上芝麻。
-## 撒芝麻往前倾着碗沿泼出去，打水漂和第一阶段一样压扁、弹起、砸下。
+## 撒芝麻往前倾着碗沿泼出去，打水漂和第一阶段一样压扁、弹起、砸下。身上有屏障时，外面绕着一圈结晶小片，剩几层就有几片。
 ## 三种倒法一眼分得开：累倒是碗沿软塌塌摊开，破盾是往一边歪倒，破韧是整个往前趴下。只读规则，不改规则。
 
 const Foe = preload("res://combat/foe.gd")
@@ -8,6 +8,8 @@ const ActionDef = preload("res://combat/data/action_def.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
 const Models = preload("../models.gd")
 const Marks = preload("bowl_marks.gd")
+const Shards = preload("shards.gd")
+const Pour = preload("pour.gd")
 const Flow = preload("pose_flow.gd")
 const Dough = preload("dough.gd")
 const Hops = preload("hops.gd")
@@ -17,13 +19,15 @@ enum { UP, TALL, TILT, SWAY, OPEN, SLUMP, FILL, SWELL, GLOW, CHANNELS }
 
 ## 还是团子时的大小，和第一阶段一样，换形态那一步才接得上。
 const WAS := 0.85
-## 碗口、碗底的半径和碗有多深，单位米。比第一阶段的团子小一圈。
-const RIM := 0.74
-const FOOT := 0.39
-const DEEP := 0.58
+## 碗口、碗底的半径和碗有多深，单位米。碗口和身体判定一样宽，也就是和第一阶段的团子一样大。
+const RIM := 0.85
+const FOOT := 0.45
+const DEEP := 0.67
 ## 芝麻装满时离地多高，碗沿塌下来以后矮到几成。
-const HEAP := 0.4
+const HEAP := 0.46
 const LOW := 0.66
+## 屏障小片绕在碗沿外面：离中心多远、离地多高。
+const ORBIT := Vector2(1.16, 0.66)
 const DARK := Color("2f2823")
 const PALE := Color("f1e2bd")
 
@@ -35,12 +39,13 @@ var shown: PackedFloat32Array:
 	get:
 		return flow.shown
 var marks := Marks.new()
+var ring := Shards.new()
 
 var _source: Array = []
 var _lay := false
 var _hops := {}
 var _curves := {}
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
 
 
 static func _still() -> PackedFloat32Array:
@@ -61,6 +66,7 @@ func build() -> Node3D:
 	body.add_child(dough)
 	var heap := Models.paint(Color.WHITE, 0.55)
 	heap.vertex_color_use_as_albedo = true
+	heap.vertex_color_is_srgb = true
 	sesame = Models.part(Dough.mesh(_heap, [], [], _grains), heap)
 	sesame.name = "Sesame"
 	sesame.set_meta(&"skip_edge", true)
@@ -68,12 +74,15 @@ func build() -> Node3D:
 	return body
 
 
-func ground() -> Array[MeshInstance3D]:
-	return marks.build()
+func ground() -> Array[Node3D]:
+	var out: Array[Node3D] = [ring]
+	out.append_array(marks.build())
+	return out
 
 
 func show_off() -> void:
 	marks.show_off()
+	ring.show_off()
 
 
 # --- 姿势 ---------------------------------------------------------------
@@ -88,8 +97,7 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 		flow.snap(want)
 	var changed := not _source.is_empty() and source != _source
 	_source = source
-	if foe.flash == 6:
-		flow.kick(-0.7)
+	_take_hits(foe)
 	flow.step(want, changed, {UP: 0.0, TALL: 0.3, FILL: 0.0})
 	var tall := shown[TALL] + flow.jelly
 	var wide := 1.0 / sqrt(tall)
@@ -100,7 +108,7 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	body.transform = Transform3D(
 		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(wide, tall, wide) * (1.0 + shown[SWELL])),
 		Vector3.UP * (shown[UP] + lean))
-	_paint.emission_energy_multiplier = 3.2 * maxf(shown[GLOW], 0.0)
+	_paint.set_shader_parameter("crack", 3.2 * maxf(shown[GLOW], 0.0))
 	dough.set_blend_shape_value(0, open * (1.0 - shown[SLUMP]))
 	dough.set_blend_shape_value(1, open * shown[SLUMP])
 	var fill := shown[FILL] * clampf(open, 0.0, 1.0)
@@ -108,8 +116,22 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	if sesame.visible:
 		var high := 0.14 + (HEAP - 0.14) * fill
 		var across := _inner(high)
-		sesame.transform = Transform3D(Basis.from_scale(Vector3(across, 1.0, across)), Vector3.UP * high * lerpf(1.0, LOW, clampf(shown[SLUMP], 0.0, 1.0)))
+		# 碗往哪边歪，芝麻就往哪边堆。
+		var slide := clampf(shown[TILT], -0.4, 0.6)
+		sesame.transform = Transform3D(Basis(Vector3.RIGHT, slide * 0.30) * Basis.from_scale(Vector3(across, 1.0, across)), Vector3(0, high * lerpf(1.0, LOW, clampf(shown[SLUMP], 0.0, 1.0)), slide * 0.12))
 	marks.present(foe, hops_of(foe.run.def) if foe.run != null else [])
+	ring.present(foe, foe.global_position + Vector3.UP * (shown[UP] + ORBIT.y), ORBIT.x * lerpf(1.0, maxf(wide, 1.0 + 0.2 * shown[SLUMP]), 0.7))
+
+
+## 真掉血才大晃一下；被屏障挡下来只轻轻一震。和花生之心一起挨了一下，整只碗往下一压再弹回来。
+func _take_hits(foe: Foe) -> void:
+	if foe.flash == 6:
+		flow.kick(-0.7)
+	for e: Dictionary in foe.battle.events:
+		if e.kind == &"hit" and e.target == foe and e.dealt and e.has("shield"):
+			flow.kick(-0.3)
+		elif e.kind == &"both_hit" and (e.first == foe or e.second == foe):
+			flow.kick(-3.6)
 
 
 ## 这次要躺多久。中途加长时，姿势也要重新接一次。
@@ -187,19 +209,9 @@ func _curves_of(def: ActionDef) -> Dictionary:
 			var both := Hops.curves(hops_of(def))
 			_curves[def] = {TALL: both[0], TILT: both[1]}
 		else:
-			_curves[def] = _pour_curves(def)
+			var both := Pour.curves(def)
+			_curves[def] = {TALL: both[0], TILT: both[1]}
 	return _curves[def]
-
-
-## 每一波：碗沿往后收，往前一泼，再晃回来。泼到底的那一刻正好撒出去。
-func _pour_curves(def: ActionDef) -> Dictionary:
-	var tall := [[0, 1.0]]
-	var tilt := [[0, 0.0]]
-	for strike in def.strikes:
-		var at := strike.open_tick
-		tilt += [[at - 22, -0.05], [at - 9, -0.30], [at + 1, 0.50], [at + 11, 0.10], [at + 18, 0.0]]
-		tall += [[at - 22, 1.0], [at - 9, 0.86], [at + 1, 1.12], [at + 9, 0.94], [at + 16, 1.02], [at + 22, 1.0]]
-	return {TALL: tall, TILT: tilt}
 
 
 # --- 模型 ---------------------------------------------------------------

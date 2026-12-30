@@ -14,6 +14,14 @@ func joined(mate: Node3D) -> void:
 	mate.duo = duo
 
 
+## 倒下时，小青团已经撒出来的芝麻也一起收掉。
+func _call_off() -> void:
+	super()
+	for shot: RefCounted in battle.shots:
+		if is_instance_valid(shot.owner) and shot.owner.get("keeper") == self:
+			shot.over = true
+
+
 func _begin(action: AttackRun.ActionDef) -> void:
 	super(action)
 	_side_first = 1.0 if battle.rng.randf() < 0.5 else -1.0

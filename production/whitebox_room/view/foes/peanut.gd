@@ -1,5 +1,5 @@
 extends RefCounted
-## 一颗两头鼓、中间细的花生，花生之心、水镜花生和召唤时撒的碎都用它。长轴朝左右，中心在原点，全长约 1.36 米。
+## 一颗两头鼓、中间细的花生，水镜花生爆开时蹿出来的就是它。长轴朝左右，中心在原点，全长约 1.36 米。
 
 const Models = preload("../models.gd")
 const Dough = preload("dough.gd")

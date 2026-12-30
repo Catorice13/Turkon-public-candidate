@@ -3,13 +3,13 @@ extends "hop_marks.gd"
 ## 位置、粗细和时刻全部读规则，这里只管浮现、淡出和跟随时的一点拖尾。
 
 const Models = preload("../models.gd")
+const Dough = preload("dough.gd")
 const SPAN = preload("../span.gdshader")
 const SWEEP = preload("../sweep.gdshader")
 const STRAND = preload("../strand.gdshader")
 
 ## 糯米从甩出去到粘在地上要几步。
 const TOSS := 7
-const DOUGH := Color("b9cf9f")
 
 var strip: MeshInstance3D
 var fan: MeshInstance3D
@@ -56,7 +56,7 @@ func build() -> Array[MeshInstance3D]:
 	strand = Models.part(long, paint)
 	strand.custom_aabb = AABB(Vector3(-2, -2, -1), Vector3(4, 4, 16))
 	strand.hide()
-	blob = Models.part(Models.ball(0.26), Models.paint(DOUGH, 0.42))
+	blob = Models.part(Models.ball(0.26), Dough.skin(0.8))
 	blob.hide()
 	out.append_array([strip, fan, strand, blob])
 	return out

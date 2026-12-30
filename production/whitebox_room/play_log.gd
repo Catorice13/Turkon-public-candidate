@@ -67,6 +67,10 @@ var _seen := {}
 var _fresh: Array[String] = []
 var _older: Array[Array] = []
 var _sheet := {}
+## 出手编号 → 这是哪一招。敌人的弹和冲击波打中人时，靠它查是哪一招放出来的。
+var _moves := {}
+## 有搭档的首领和它叫出来的小的：各身体掉了几层屏障、挪了几片、一下打中两个几次、小的冒出几只、清掉几只、打中人几次。
+var _duel := {}
 var _room_ticks := 0
 
 
@@ -238,6 +242,17 @@ func step(events: Array, logic_ms: float) -> void:
 		match e.kind:
 			&"foe_enter":
 				_first("敌人 " + e.foe.def.label)
+				if e.foe.keeper != null:
+					_count("came")
+			&"foe_down":
+				if e.foe.keeper != null:
+					_count("cleared")
+			&"both_hit":
+				_first("一下打中两个身体")
+				_count("both")
+			&"shield_moved":
+				_first("屏障挪给碗")
+				_count("moved")
 			&"shed":
 				line("%s 甩面后 %.1f 血，余 %d 张" % [e.foe.def.label, e.hp, e.sheets])
 			&"broken":
@@ -249,7 +264,7 @@ func step(events: Array, logic_ms: float) -> void:
 			&"cracked":
 				line("%s 的屏障打碎，瘫倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.ticks / 60.0, e.foe.hp])
 			&"shield_back":
-				line("%s 的屏障长回 %d 层" % [e.foe.def.label, e.foe.shield])
+				line("%s 的屏障长回，两边一共 %d 层" % [e.foe.def.label, e.layers])
 			&"seeds":
 				_first("水镜花生")
 			&"seed_burst":
@@ -265,6 +280,9 @@ func step(events: Array, logic_ms: float) -> void:
 					_tally(e.run.owner, "moves", e.run.def.label)
 				else:
 					_first("%s出手（预警圈）" % e.run.owner.def.label)
+					_moves[e.run.id] = e.run.def.label
+					if _moves.size() > 200:
+						_moves.erase(_moves.keys()[0])
 			&"hit":
 				_hit(e)
 			&"dodge":
@@ -308,11 +326,29 @@ func _hit(e: Dictionary) -> void:
 		var from: Variant = e.get("owner")
 		var by := "死后留下的飞行物" if e.has("shot") else "其他"
 		if is_instance_valid(from) and from.get("def") != null and "label" in from.def:
-			by = from.def.label
+			by = _name_of(from)
+			if _moves.get(e.get("action", 0), "") != "":
+				by += "·" + _moves[e.action]
+			if e.has("wave"):
+				by += "的冲击波"
+			if from.get("keeper") != null:
+				_count("stung")
 		_tally(e.target, "by", by)
-	elif e.get("owner") is Fighter:
+	elif e.get("chipped", false):
+		var peeled: Dictionary = _duel.get_or_add("peeled", {})
+		peeled[_name_of(e.target)] = peeled.get(_name_of(e.target), 0) + 1
+	if e.get("owner") is Fighter and not e.target is Fighter:
 		_add(e.owner, "hits" if e.by == &"" else "item_hits")
 		_add(e.owner, "damage" if e.by == &"" else "item_damage", e.amount)
+
+
+## 领头的那个定义里写着两个身体的名字，分开记时只用它自己的那一半。
+static func _name_of(body: Node3D) -> String:
+	return body.def.label.get_slice(" · ", 0) if "label" in body.def else "其他"
+
+
+func _count(what: String) -> void:
+	_duel[what] = _duel.get(what, 0) + 1
 
 
 func _first(what: String) -> void:
@@ -358,5 +394,12 @@ func _write_sheet(title: String) -> void:
 		for pair: Array in [["moves", "各招"], ["fired", "各触发"]]:
 			if row.has(pair[0]):
 				line("    %s：%s" % [pair[1], "，".join(row[pair[0]].keys().map(func(what: String) -> String: return "%s %d" % [what, row[pair[0]][what]]))])
+	if not _duel.is_empty():
+		var peeled: Dictionary = _duel.get("peeled", {})
+		var n := func(key: String) -> int: return _duel.get(key, 0)
+		line("  屏障：%s，挪给碗 %d 片；一下打中两个 %d 次；小青团冒出 %d 只、被清掉 %d 只、打中人 %d 次" % [
+			"，".join(peeled.keys().map(func(who: String) -> String: return "%s掉 %d 层" % [who, peeled[who]])) if not peeled.is_empty() else "没打掉过",
+			n.call("moved"), n.call("both"), n.call("came"), n.call("cleared"), n.call("stung")])
 	_sheet.clear()
+	_duel.clear()
 	_room_ticks = 0

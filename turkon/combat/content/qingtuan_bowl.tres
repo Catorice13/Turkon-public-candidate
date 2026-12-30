@@ -76,10 +76,30 @@ cancel_tick = 186
 lunge = 0.0
 aim_reach = 10.0
 
-[sub_resource type="Resource" id="splash"]
+[sub_resource type="Resource" id="splash_one"]
 script = ExtResource("wave")
-id = &"splash"
-start = 0.74
+id = &"splash_one"
+start = 0.85
+reach = 2.6
+speed = 3.0
+band = 0.35
+damage = 12.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="splash_two"]
+script = ExtResource("wave")
+id = &"splash_two"
+start = 0.85
+reach = 4.2
+speed = 4.0
+band = 0.35
+damage = 12.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="splash_last"]
+script = ExtResource("wave")
+id = &"splash_last"
+start = 0.85
 reach = 11.0
 speed = 6.0
 band = 0.35
@@ -104,7 +124,7 @@ open_tick = 70
 close_tick = 70
 hold_ticks = 0
 cuts_shots = false
-wave = SubResource("splash")
+wave = SubResource("splash_one")
 
 [sub_resource type="Resource" id="one_squash"]
 script = ExtResource("segment")
@@ -141,7 +161,7 @@ open_tick = 128
 close_tick = 128
 hold_ticks = 0
 cuts_shots = false
-wave = SubResource("splash")
+wave = SubResource("splash_two")
 
 [sub_resource type="Resource" id="two_squash"]
 script = ExtResource("segment")
@@ -178,7 +198,7 @@ open_tick = 198
 close_tick = 198
 hold_ticks = 0
 cuts_shots = false
-wave = SubResource("splash")
+wave = SubResource("splash_last")
 
 [sub_resource type="Resource" id="last_squash"]
 script = ExtResource("segment")
@@ -217,15 +237,16 @@ script = ExtResource("foe")
 id = &"qingtuan_bowl"
 label = "青团碗 · 花生之心"
 description = "早市首领的第二阶段。外皮缩成一只装芝麻的碗，花生之心飘在远处，两个身体共用一条血、一条韧性。"
-effect = "碗：撒芝麻连撒三波扇形，跟着缺口走；打水漂连跳三下，每次碰水一圈冲击波。两边各自的两招打完就一起累倒，花生之心会落回碗里。韧性打空，碗受伤加五成。"
+effect = "屏障两边各一半，谁身上还有结晶，打谁就只掉一层；两边都打光才会一起瘫倒。碗：撒芝麻连撒三波扇形，跟着缺口走；打水漂连跳三下，水浪一圈比一圈大。两边各自的两招打完就一起累倒，花生之心会落回碗里。韧性打空，碗受伤加五成。"
 rank = 2
 behavior = ExtResource("bowl")
 max_hp = 900.0
-radius = 0.74
+radius = 0.85
 poise = 30.0
 weight = 12.0
 attacks = Array[ExtResource("action")]([SubResource("bowl_sesame"), SubResource("bowl_skip")])
 look = &"qingtuan_bowl"
+linked = Array[StringName]([&"heart_summon", &"bowl_sesame"])
 break_ticks = 240
 break_shrink = 0.8
 break_least_ticks = 120

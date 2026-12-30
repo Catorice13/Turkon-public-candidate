@@ -1,6 +1,5 @@
 extends "boss.gd"
-## 花生之心：飘在空中，和青团碗共用一条血、一条韧性，两边怎么配合见 duo.gd。
-## 屏障只属于它：还在时不掉血也不削韧，武器每打中一次掉一层，掉光就两边一起瘫倒，醒来时整个长回来。
+## 花生之心：飘在空中，和青团碗共用一条血、一条韧性，两边怎么配合见 duo.gd，屏障怎么分见 barrier.gd。
 ## 水镜花生——打击里的 seed，每名玩家脚下一颗；召唤小青团——打击里的 summon，从水里冒出几只小的。
 ## 离碗近了会自己挪开，近于 keep_range 的小数就算近；累倒时落回碗里。
 
@@ -14,9 +13,6 @@ const LIKES := 6.0
 ## 离墙留多远。
 const CLEAR := 0.9
 
-## 还剩几层，一共几层。
-var shield := 0
-var full_shield := 0
 ## 正在跟着人、或停住等着爆的水镜花生。
 var seeds: Array[MirrorSeed] = []
 ## 小青团要从哪几处冒出来。还没冒的时候才有。
@@ -28,14 +24,10 @@ var nested := false
 var _goal := Vector3.ZERO
 var _haste := WANDER
 var _pace := Vector3.ZERO
-## 每名玩家上一次打掉一层是第几步。
-var _peeled := {}
 
 
 func join(lead: Node3D) -> void:
 	super(lead)
-	full_shield = def.shield_layers + def.shield_each * maxi(battle.fighters.size() - 1, 0)
-	shield = full_shield
 	nested = true
 	_goal = global_position
 
@@ -43,27 +35,6 @@ func join(lead: Node3D) -> void:
 func contact_active() -> bool:
 	# 飘着挪地方时从人头上过去，不把人推开。
 	return not fallen and _pace.length() > 1.0
-
-
-# --- 屏障 ---------------------------------------------------------------
-
-func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: Dictionary) -> bool:
-	if shield <= 0:
-		return super(amount, away, knockback, impact, info)
-	if not vulnerable():
-		return false
-	info["amount"] = 0.0
-	flash = 6
-	# 道具和调味料触发的伤害也挡得住，只是不掉层；只有武器直接打中才算。
-	var who: Node3D = info.get("owner")
-	if info.by == &"" and who != null and who.team == &"crew" and battle.ticks - _peeled.get(who.slot, -1000) >= def.shield_gap_ticks:
-		_peeled[who.slot] = battle.ticks
-		shield -= 1
-		if shield == 0:
-			fallen = true
-			duo.crack()
-	info["shield"] = shield
-	return true
 
 
 # --- 飘 -----------------------------------------------------------------
@@ -148,10 +119,11 @@ func _call_off() -> void:
 	spots.clear()
 
 
+func fall() -> void:
+	fallen = true
+
+
 func awake() -> void:
-	if shield == 0:
-		shield = full_shield
-		battle.note(&"shield_back", {"foe": self})
 	if fallen or nested:
 		fallen = false
 		nested = false
@@ -216,26 +188,37 @@ func _room_for(summon: StrikeDef.SummonDef) -> int:
 	return mini(most, summon.count)
 
 
-## 从哪几处冒出来：轮着绕每名玩家挑，看得见他、不挤在一起，也不贴着墙。
+## 从哪几处冒出来：轮着绕每名玩家挑，看得见他、不贴着墙，离已经在场的和刚挑好的几处越远越好，免得一棍扫掉一堆。
 func _openings(summon: StrikeDef.SummonDef) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var crew: Array = battle.living()
 	if crew.is_empty():
 		return out
 	var body: float = summon.foe.radius
+	var taken: Array[Vector3] = []
+	for foe: Node3D in battle.foes:
+		if foe.def == summon.foe:
+			taken.append(foe.global_position)
 	for n in _room_for(summon):
 		var prey: Vector3 = crew[n % crew.size()].global_position
 		var start: float = battle.rng.randf() * TAU
+		var best := Vector3.INF
+		var most := body * 3.0
 		for i in 12:
 			var way := Vector3.RIGHT.rotated(Vector3.UP, start + TAU * i / 12.0)
 			var far: float = battle.rng.randf_range(summon.near.x, summon.near.y)
 			var spot := prey + way * far
 			if battle.reach_to_wall(prey, way, far + body + 0.3) < far + body + 0.29:
 				continue
-			if out.any(func(at: Vector3) -> bool: return at.distance_to(spot) < body * 3.0):
-				continue
 			if crew.any(func(f: Node3D) -> bool: return f.global_position.distance_to(spot) < summon.near.x * 0.8):
 				continue
-			out.append(spot)
-			break
+			var room := 100.0
+			for at in taken:
+				room = minf(room, at.distance_to(spot))
+			if room > most:
+				most = room
+				best = spot
+		if best.is_finite():
+			out.append(best)
+			taken.append(best)
 	return out

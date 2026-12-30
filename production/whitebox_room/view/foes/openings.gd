@@ -1,16 +1,16 @@
 extends Node3D
-## 召唤小青团的占位画面：花生碎从花生之心撒进水里，那几处冒涟漪，小青团就从那里出来。从哪几处冒读规则里的 spots。
+## 召唤小青团的占位画面：结晶碎从花生之心撒进水里，那几处冒涟漪，小青团就从那里出来。从哪几处冒读规则里的 spots。
 
 const Models = preload("../models.gd")
 const Ground = preload("../ground.gd")
-const Peanut = preload("peanut.gd")
+const Crystal = preload("crystal.gd")
 const SPOT = preload("water_spot.gdshader")
 
 const DT := 1.0 / 60.0
 const HALF := 1.0
 const WIDE := 0.7
 const FADE := 12
-## 花生碎飞多久、一处撒几粒、多大。
+## 结晶碎飞多久、一处撒几粒、多大。
 const TOSS := 22
 const CRUMBS := 4
 const CRUMB := 0.11
@@ -55,7 +55,7 @@ func present(spots: Array[Vector3], from: Vector3) -> void:
 		_crumbs[i].visible = i / CRUMBS < _spots.size() and t > 0.0 and t < 1.0
 		if _crumbs[i].visible:
 			var land := _spots[i / CRUMBS] + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.3
-			_crumbs[i].global_transform = Transform3D(Basis(Vector3(1, 0.5, 0.2).normalized(), _age * 0.4 + i) * Basis.from_scale(Vector3.ONE * CRUMB / Peanut.FAT), _from.lerp(land, t) + Vector3.UP * 5.0 * t * (1.0 - t))
+			_crumbs[i].global_transform = Transform3D(Basis(Vector3(1, 0.5, 0.2).normalized(), _age * 0.4 + i) * Basis.from_scale(Vector3.ONE * CRUMB / Crystal.WIDE), _from.lerp(land, t) + Vector3.UP * 5.0 * t * (1.0 - t))
 
 
 func show_off() -> void:
@@ -70,7 +70,7 @@ func _stock(count: int) -> void:
 		add_child(pool)
 		_pools.append(pool)
 		for i in CRUMBS:
-			var crumb := Models.part(Peanut.mesh(), Peanut.skin())
+			var crumb := Models.part(Crystal.mesh(), Crystal.skin())
 			crumb.hide()
 			add_child(crumb)
 			_crumbs.append(crumb)

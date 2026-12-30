@@ -16,6 +16,13 @@ var queue: Array[AttackRun.ActionDef] = []
 
 ## 和另一个身体搭档时的共同安排。自己一个时是空的。
 var duo: RefCounted
+## 身上还剩几层屏障、长满时几层。都记在 duo.barrier 里，这里只是转述。
+var shield: int:
+	get:
+		return duo.barrier.left(self) if duo != null else 0
+var full_shield: int:
+	get:
+		return duo.barrier.full(self) if duo != null else 0
 
 ## 追过谁几次。人多时换着追。
 var _chased := {}
@@ -70,6 +77,12 @@ func _arrive() -> void:
 
 
 func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: Dictionary) -> bool:
+	if shield > 0:
+		if not vulnerable():
+			return false
+		if duo.barrier.block(self, info):
+			duo.crack()
+		return true
 	if not super(amount, away, knockback, impact, info):
 		return false
 	if last_hp() > 0.0 and hp <= last_hp():
@@ -122,6 +135,11 @@ func let_go() -> void:
 
 ## 开场演完，或躺够了站起来。
 func awake() -> void:
+	pass
+
+
+## 两边的屏障都碎了，飘着的从空中掉下来。
+func fall() -> void:
 	pass
 
 

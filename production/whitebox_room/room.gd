@@ -66,6 +66,8 @@ var live := DisplayServer.get_name() != "headless"
 var play_log: PlayLog
 var show_speed := true
 var _dummy_wait := 0
+## 上一次因为一下打中两个身体而震屏的是哪次出手。
+var _shook := 0
 
 
 func _init() -> void:
@@ -405,6 +407,11 @@ func _react() -> void:
 				camera.shake(0.12)
 			&"seed_burst":
 				camera.shake(0.06)
+			&"both_hit":
+				# 一下打中两个身体：比平时重一点，一次出手只震一次。
+				if e.action != _shook:
+					_shook = e.action
+					camera.shake(0.12)
 			&"foe_down":
 				_drop(e.foe)
 			&"foe_left":

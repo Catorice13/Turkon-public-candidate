@@ -12,7 +12,7 @@
 [sub_resource type="Resource" id="peanut"]
 script = ExtResource("seed")
 follow_ticks = 50
-hold_ticks = 52
+hold_ticks = 40
 radius = 0.95
 damage = 16.0
 knockback = 0.5
@@ -51,9 +51,9 @@ label = "水镜花生"
 gesture = "draw"
 strikes = Array[ExtResource("strike")]([SubResource("plant1"), SubResource("plant2"), SubResource("plant3")])
 commit_tick = 14
-total_ticks = 254
-chain_tick = 254
-cancel_tick = 254
+total_ticks = 242
+chain_tick = 242
+cancel_tick = 242
 lunge = 0.0
 
 [sub_resource type="Resource" id="litter"]
@@ -62,7 +62,7 @@ foe = ExtResource("small")
 count = 3
 limit = 4
 limit_each = 1
-near = Vector2(3, 4.5)
+near = Vector2(2.8, 3.4)
 warn_ticks = 30
 
 [sub_resource type="Resource" id="scatter"]
@@ -81,17 +81,17 @@ label = "召唤小青团"
 gesture = "spin"
 strikes = Array[ExtResource("strike")]([SubResource("scatter")])
 commit_tick = 18
-total_ticks = 84
-chain_tick = 84
-cancel_tick = 84
+total_ticks = 120
+chain_tick = 120
+cancel_tick = 120
 lunge = 0.0
 
 [resource]
 script = ExtResource("foe")
 id = &"peanut_heart"
 label = "花生之心"
-description = "从青团里迸出来的花生，外面裹着一层屏障。血条和韧性条与青团碗共用。"
-effect = "屏障还在时不掉血也不削韧，每打中一次掉一层。打碎后两边一起瘫倒，它从空中掉到地上。水镜花生：等倒影停住再走开。召唤小青团：先清掉，别让场面越来越挤。"
+description = "从青团里迸出来的一颗花生酱结晶，飘在天上慢慢转，身边绕着小片的结晶。血条和韧性条与青团碗共用。"
+effect = "绕着它转的每一小片就是一层屏障，打中一次掉一片。三秒没人打它，它就飞一片给碗。两边都打光才会一起瘫倒，它从空中掉到地上。水镜花生：倒影一停住就走。召唤小青团：趁碗撒芝麻之前先清掉几只。"
 rank = 2
 behavior = ExtResource("heart")
 role = "shooter"
@@ -108,3 +108,8 @@ shield_layers = 12
 shield_each = 6
 shield_gap_ticks = 4
 crack_ticks = 200
+shift_after_ticks = 180
+shift_every_ticks = 90
+shift_fly_ticks = 36
+shift_most = 3
+shift_keep = 1

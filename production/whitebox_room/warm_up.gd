@@ -15,6 +15,7 @@ const FoeView = preload("view/foe_view.gd")
 const SauceView = preload("view/sauce_view.gd")
 const BeamView = preload("view/beam_view.gd")
 const Models = preload("view/models.gd")
+const Surf = preload("view/surf.gd")
 const GATE = preload("view/gate_mist.gdshader")
 const DT := 1.0 / 60.0
 ## 每种弹丸先备好的枚数。
@@ -119,12 +120,10 @@ func _beam(shelf: Node3D, at: Vector3, def: BeamDef) -> void:
 
 
 func _wave(shelf: Node3D, at: Vector3, _def: ShockwaveDef) -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("view/wave.gdshader")
-	paint.render_priority = 2
-	var plane := Models.part(PlaneMesh.new(), paint, at)
-	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shelf.add_child(plane)
+	for node: MeshInstance3D in Surf.make():
+		shelf.add_child(node)
+		node.position = at
+		node.show()
 
 
 func _gate(shelf: Node3D, at: Vector3) -> void:

@@ -5,15 +5,21 @@ extends Node3D
 const Models = preload("models.gd")
 const Ground = preload("ground.gd")
 const Flow = preload("foes/pose_flow.gd")
+const Dough = preload("foes/dough.gd")
 const SPAN = preload("span.gdshader")
 const SHEET = preload("goo.gdshader")
 
 const TINT := Color("5f8f3e")
-const DOUGH := Color("b9cf9f")
 const FADE := 0.16
 const LIFT := 2.2
 ## 落地那一下先摊过头，再弹回来晃一晃：从落地起第几步、有多大。以后要更 Q 弹就改这里。
 const SPLAT := [[0, 0.55], [5, 1.06], [10, 0.97], [15, 1.01], [20, 1.0]]
+## 铺平以后多厚，单位米；落地那几步堆得多高，是它的几倍；弹回来时边上拉出丝，到第几步断。
+const THICK := 0.075
+const HEAPED := [[0, 1.9], [5, 0.70], [10, 1.25], [16, 0.94], [22, 1.0]]
+const THREADS := [[3, 0.0], [9, 1.0], [14, 0.75], [28, 0.0]]
+## 面片比糯米宽出多少：糯米有厚度，斜着看，远处那条边会高出地面一截。
+const MARGIN := 0.25
 
 ## 编号 → {goo, range, sheet, lump, left}。left 是规则里没了以后还剩多久。
 var _shown := {}
@@ -64,8 +70,9 @@ func _take() -> Array:
 	var range := Ground.plane(SPAN)
 	range.material_override.set_shader_parameter("tint", TINT)
 	var sheet := Ground.plane(SHEET)
-	sheet.material_override.render_priority = 1
-	var lump := Models.part(Models.ball(0.36), Models.paint(DOUGH, 0.42))
+	# 不透明的画布，先画完，地上的红圈再盖上来。
+	sheet.material_override.render_priority = 0
+	var lump := Models.part(Models.ball(0.36), Dough.skin(0.8))
 	lump.hide()
 	for node: Node3D in [range, sheet, lump]:
 		add_child(node)
@@ -82,10 +89,15 @@ func _draw(entry: Dictionary, presence: float) -> void:
 	lump.visible = flying
 	sheet.visible = not flying
 	if not flying:
-		var spread: float = Flow.along(SPLAT, goo.age - goo.def.flight_ticks)
-		_lay(sheet, goo, goo.reach() * spread)
-		sheet.material_override.set_shader_parameter("half_width", goo.reach() * spread)
-		sheet.material_override.set_shader_parameter("presence", presence)
+		var since: int = goo.age - goo.def.flight_ticks
+		# 化掉时跟着判定往里收，边上重新拉出丝；规则里突然没了的，也是很快缩掉，不淡出。
+		var melted: float = float(maxi(goo.melting, 0)) / goo.def.melt_ticks
+		var wide: float = goo.reach() * Flow.along(SPLAT, since) * presence
+		_lay(sheet, goo, wide, MARGIN)
+		var paint: ShaderMaterial = sheet.material_override
+		paint.set_shader_parameter("half_width", wide)
+		paint.set_shader_parameter("tall", THICK * Flow.along(HEAPED, since) * (1.0 - 0.35 * melted) * lerpf(0.3, 1.0, presence))
+		paint.set_shader_parameter("pull", maxf(Flow.along(THREADS, since), smoothstep(0.0, 0.35, melted)) * minf(1.0, wide / 0.5))
 		return
 	var t := clampf(float(goo.age) / goo.def.flight_ticks, 0.0, 1.0)
 	_lay(range, goo, goo.radius)
@@ -99,9 +111,9 @@ func _draw(entry: Dictionary, presence: float) -> void:
 		goo.start.lerp(middle, t) + Vector3.UP * (0.5 * (1.0 - t) + 4.0 * LIFT * t * (1.0 - t) + 0.1))
 
 
-func _lay(node: MeshInstance3D, goo: RefCounted, wide: float) -> void:
+func _lay(node: MeshInstance3D, goo: RefCounted, wide: float, margin := 0.05) -> void:
 	var center: Vector3 = (goo.from + goo.to) * 0.5
-	var half: Vector3 = (goo.to - goo.from).abs() * 0.5 + Vector3.ONE * (wide + 0.05)
+	var half: Vector3 = (goo.to - goo.from).abs() * 0.5 + Vector3.ONE * (wide + margin)
 	node.transform = Transform3D(Basis.from_scale(Vector3(half.x * 2.0, 1, half.z * 2.0)), center + Vector3.UP * 0.026)
 	var paint: ShaderMaterial = node.material_override
 	paint.set_shader_parameter("half_size", Vector2(half.x, half.z))

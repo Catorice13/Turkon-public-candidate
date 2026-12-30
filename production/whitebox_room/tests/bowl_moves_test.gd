@@ -1,5 +1,5 @@
 extends SceneTree
-## 青团第二阶段的四招和小青团：预警和判定一致，每招都有解。骨架见 bowl_test.gd。只推进规则，不出图。
+## 青团第二阶段的四招：预警和判定一致，每招都有解。骨架见 bowl_test.gd，小青团见 small_qingtuan_test.gd。只推进规则，不出图。
 
 const Kit = preload("kit.gd")
 const Battle = Kit.Battle
@@ -30,13 +30,13 @@ func _initialize() -> void:
 	_skip_lands()
 	_skip_last_is_near()
 	_skip_waves()
+	_skip_grows()
 	_seed_follows()
 	_seed_escapes()
 	_seed_each()
 	_summons()
 	_summon_limits()
 	_small_is_harmless_to_rhythm()
-	_small_hops()
 	_small_gives_nothing()
 	kit.finish("青团第二阶段四招专项")
 
@@ -258,6 +258,27 @@ func _skip_waves() -> void:
 	kit.expect(stood[0] >= 1 and ran[0] == 0 and ran[1] >= 1, "只躲落点不穿环，挨 %d 下；迎着环冲过去再接着跑，一下不挨（穿过 %d 圈）" % [stood[0], ran[1]])
 
 
+## 三圈一圈比一圈大、一圈比一圈快，都从碗边起。小圈走到头就没了，站在外面一点碰不到。
+func _skip_grows() -> void:
+	var rings := [1, 3, 5].map(func(i: int) -> Resource: return skip.strikes[i].wave)
+	kit.expect(range(1, 3).all(func(i: int) -> bool: return rings[i].reach > rings[i - 1].reach + 1.0 and rings[i].speed > rings[i - 1].speed), "三圈走到 %s 米，每秒 %s 米" % [rings.map(func(w: Resource) -> float: return w.reach), rings.map(func(w: Resource) -> float: return w.speed)])
+	kit.expect(rings.all(func(w: Resource) -> bool: return is_equal_approx(w.start, BOWL.radius)) and is_equal_approx(BOWL.radius, 0.85), "都从碗边 %.2f 米荡开，碗和第一阶段的青团一样大" % BOWL.radius)
+	for ring: Resource in rings.slice(0, 2):
+		var hits := []
+		for far: float in [ring.reach - 0.2, ring.reach + ring.band * 0.5 + Kit.BODY.radius + 0.06]:
+			var b := kit.field([Kit.BAGUETTE])
+			var man := b.fighters[0]
+			b.launch_wave(ring, &"foes", Vector3(0, 0, -far))
+			var got := 0
+			while not b.waves.is_empty():
+				pin(man, Vector3.ZERO)
+				b.step([])
+				got += hits_on(b, man)
+			hits.append(got)
+			b.free()
+		kit.expect(hits == [1, 0], "走 %.1f 米的那圈：里面会挨一下，边外一点就碰不到" % ring.reach)
+
+
 func _skip_with(cross: bool) -> Array:
 	var p := pair()
 	var b: Battle = p[0]
@@ -281,8 +302,7 @@ func _skip_with(cross: bool) -> Array:
 			if gap > 0.0 and gap < 0.9 and cross and not wave.passed.has(man):
 				move = away.normalized()
 				dash = true
-		if dash and cross:
-			held = move
+				held = move
 		var f := kit.frame(move)
 		f.dodge = dash
 		b.step([f])
@@ -335,11 +355,11 @@ func _seed_follows() -> void:
 	b.free()
 
 
-## 站着不走会挨炸；停住以后走开，不用冲刺也来得及；一直乱跑的人继续跑也没事。
+## 逼人走位：一直在走的人接着走就没事；站着的人看见停住当步就走，刚好躲开；愣了 12 步的走不掉，要冲刺。
 func _seed_escapes() -> void:
 	var results := {}
-	for how: String in ["不走", "停住后走开", "冲刺", "一直走"]:
-		for wait in ([0] if how != "停住后走开" else [4, 8, 12]):
+	for how: String in ["不走", "走开", "冲刺", "一直走"]:
+		for wait in ([0, 12] if how == "走开" else [12]):
 			var p := pair()
 			var b: Battle = p[0]
 			var heart: Foe = p[2]
@@ -350,20 +370,21 @@ func _seed_escapes() -> void:
 				var f := kit.frame()
 				for seed: RefCounted in heart.seeds:
 					var since: int = seed.age - peanut.follow_ticks
-					if how == "停住后走开" and since >= wait and man.global_position.distance_to(seed.at) < peanut.radius + 0.4:
+					if how == "走开" and since >= wait and man.global_position.distance_to(seed.at) < peanut.radius + 0.4:
 						f = kit.frame(Vector3.RIGHT)
-					elif how == "冲刺" and since == 20:
+					elif how == "冲刺" and since == wait:
 						f = kit.frame(Vector3.RIGHT)
 						f.dodge = true
 				if how == "一直走":
-					f = kit.frame(Vector3.RIGHT * 0.7)
+					f = kit.frame(Vector3.RIGHT)
 				b.step([f])
 				hits += hits_on(b, man)
-			results["%s%s" % [how, wait if how == "停住后走开" else ""]] = hits
+			results["%s%s" % [how, wait if how == "走开" else ""]] = hits
 			b.free()
 	kit.expect(results["不走"] == 3, "站着不动，三颗都挨")
-	kit.expect(results["停住后走开4"] == 0 and results["停住后走开8"] == 0 and results["停住后走开12"] == 0, "看见停住，愣 12 步再从站定走开，三颗都躲得开：%s" % results)
-	kit.expect(results["冲刺"] == 0, "冲刺也躲得开")
+	kit.expect(results["一直走"] == 0, "一直在走的人接着走，三颗都躲得开")
+	kit.expect(results["走开0"] == 0, "站着的人看见停住当步就走，刚好躲开")
+	kit.expect(results["走开12"] == 3 and results["冲刺"] == 0, "愣了 12 步，走就来不及了，冲刺躲得开：%s" % results)
 
 
 func _seed_each() -> void:
@@ -398,7 +419,7 @@ func _summons() -> void:
 	var small := b.foes.slice(2)
 	kit.expect(warned == litter.warn_ticks and small.size() == litter.count and small.all(func(f: Foe) -> bool: return f.def == SMALL and f.keeper == bowl), "水面先动 %d 步，再从那几处冒出 %d 只" % [warned, small.size()])
 	var far: Array = spots.map(func(at: Vector3) -> float: return snappedf(at.distance_to(b.fighters[0].global_position), 0.1))
-	kit.expect(far.min() >= 2.4 and far.max() <= 4.6, "离人不近不远：%s 米" % [far])
+	kit.expect(far.min() >= litter.near.x - 0.05 and far.max() <= litter.near.y + 0.05 and far.min() > 2.4, "离人不近不远，法棍够不到：%s 米" % [far])
 	b.free()
 
 
@@ -446,37 +467,6 @@ func _small_is_harmless_to_rhythm() -> void:
 		logs.append(log)
 		b.free()
 	kit.expect(logs[0].size() >= 3 and logs[0] == logs[1], "小青团在不在场，首领出招时刻一步不差：%s" % [logs[0]])
-
-
-## 小青团蹦过来碾一下：先停住蓄力，跳出去以后方向不变，走开就躲得掉。
-func _small_hops() -> void:
-	var counts := {}
-	for away: bool in [false, true]:
-		var b := kit.field([Kit.BAGUETTE])
-		var man := b.fighters[0]
-		man.hp = 1e6
-		var foe := b.add_foe(SMALL, Vector3(0, 0, -1.9))
-		foe.state = S.ROAM
-		foe.rest = 0
-		var hits := 0
-		var began := false
-		var t := 0
-		while t < 200 and not (began and foe.state == S.ROAM):
-			var warned: bool = foe.run != null and foe.run.clock > 20
-			b.step([kit.frame(Vector3.RIGHT if away and warned else Vector3.ZERO)])
-			began = began or foe.run != null
-			hits += hits_on(b, man)
-			t += 1
-		counts[away] = hits
-		b.free()
-	kit.expect(counts == {false: 1, true: 0}, "站着会被碾一下，看见它蓄力就走开则躲得掉")
-	var c := kit.field([Kit.BAGUETTE])
-	var one := c.add_foe(SMALL, Vector3(0, 0, -3))
-	one.state = S.ROAM
-	c.deal(one, Vector3.ZERO, 10.0, 0.0, 1.0, {"action": 0, "strike": 0, "weapon": 1, "source": &"melee", "owner": c.fighters[0], "deed": null})
-	c.deal(one, Vector3.ZERO, 10.0, 0.0, 1.0, {"action": 0, "strike": 0, "weapon": 1, "source": &"melee", "owner": c.fighters[0], "deed": null})
-	kit.expect(not one.alive(), "法棍两下就倒")
-	c.free()
 
 
 func _small_gives_nothing() -> void:

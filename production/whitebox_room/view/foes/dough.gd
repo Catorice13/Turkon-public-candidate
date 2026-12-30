@@ -1,24 +1,25 @@
 extends RefCounted
-## 青团家的外皮，青团、青团碗、花生和小青团共用：同一套网格、同一种糯米皮、同一片裂缝。
+## 青团家的外皮，青团、青团碗和小青团共用：同一套网格、同一种翡翠色的糯米皮、同一片裂缝。
 ## 网格是一个球，每种外形只写“球面上朝这边的那一点挪到哪里”，所以不管几种外形都能连续变过去。
 
-const Models = preload("../models.gd")
+const JADE = preload("jade.gdshader")
 const RINGS := 28
 const AROUND := 44
 
 
-## 糯米皮。裂缝一直贴着，平时不亮；转换阶段时只调亮度，不换材质。
-static func skin() -> StandardMaterial3D:
-	var paint := Models.paint(Color.WHITE, 0.42)
-	paint.vertex_color_use_as_albedo = true
-	paint.rim_enabled = true
-	paint.rim = 0.35
-	paint.rim_tint = 0.6
-	paint.emission_enabled = true
-	paint.emission = Color("ffb04a")
-	paint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	paint.emission_texture = _cracks()
-	paint.emission_energy_multiplier = 0.0
+static var _lines: ImageTexture
+
+
+## 糯米皮。颜色都在 jade.gdshader 里调。裂缝一直贴着，平时不亮；转换阶段时只调 crack，不换材质。
+## thin 越大越透，给甩出去的小团用。
+static func skin(thin := 0.0) -> ShaderMaterial:
+	if _lines == null:
+		_lines = _cracks()
+	var paint := ShaderMaterial.new()
+	paint.shader = JADE
+	paint.set_shader_parameter("cracks", _lines)
+	paint.set_shader_parameter("crack", 0.0)
+	paint.set_shader_parameter("thin", thin)
 	return paint
 
 
@@ -29,10 +30,10 @@ static func ball(way: Vector3) -> Vector3:
 	return Vector3(way.x * wide, y + 0.753, way.z * wide)
 
 
-## 第 i 圈第 j 个顶点的颜色：艾草绿，带几点艾草碎，看得出它在转、在变形。
+## 第 i 圈第 j 个顶点把皮的颜色压暗多少：散着几点艾草碎，看得出它在转、在变形。
 static func herbs(i: int, j: int) -> Color:
 	var grain := fposmod(sin((i * 37 + (j % AROUND) * 91) * 12.9898) * 43758.5453, 1.0)
-	return Color("86ab7c").lerp(Color("4f7a55"), 0.75 if grain > 0.93 else 0.18 * grain)
+	return Color.WHITE.lerp(Color(0.40, 0.46, 0.34), 0.8 if grain > 0.93 else 0.14 * grain)
 
 
 ## 裂缝：细胞噪声里挨近边界的地方，其余全黑。

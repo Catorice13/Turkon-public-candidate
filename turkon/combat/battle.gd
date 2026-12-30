@@ -552,6 +552,11 @@ func deal(target: Node3D, from: Vector3, amount: float, knockback: float, poise:
 		info["by"] = triggers.cause.holder.rule.id if triggers.cause != null else &""
 	info["dealt"] = target.hurt(amount, away, knockback, poise, info)
 	note(&"hit", info)
+	# 武器一下打中共用一条血的两个身体，只报一次。道具带出来的不算。
+	if info.dealt and target is Foe and info.by == &"":
+		var first: Node3D = target.vitals.paired(info.get("action", 0), info.get("strike", -1), target)
+		if first != null:
+			note(&"both_hit", {"owner": info.get("owner"), "action": info.get("action", 0), "first": first, "second": target})
 	if not info.dealt and target is Fighter and target.dodging():
 		_perfect(target)
 	return info.dealt

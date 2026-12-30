@@ -8,6 +8,8 @@ const Ground = preload("../ground.gd")
 const Flow = preload("pose_flow.gd")
 const Peanut = preload("peanut.gd")
 const SPOT = preload("water_spot.gdshader")
+const SPOUT = preload("spout.gdshader")
+const RIPPLE = preload("../ripple.gdshader")
 
 const DT := 1.0 / 60.0
 ## 面片半边长。红圈从 1.75 倍处开始合拢，要装得下。
@@ -16,8 +18,12 @@ const FADE := 8
 ## 爆开时花生从水里蹿出来再落回去：第几步、中心多高。
 const LEAP := [[0, -0.7], [9, 1.25], [15, 1.15], [28, -0.8]]
 const LEAP_TICKS := 28
+## 水柱跟着花生起来，比它先落：第几步、多高。
+const COLUMN := [[0, 0.0], [7, 1.05], [12, 0.92], [24, 0.0]]
+## 爆开以后那圈涟漪荡到伤人范围的几倍。
+const RIPPLED := 1.7
 
-## 编号 → {seed, pool, nut, left, burst}。burst 是爆开以后过了几步，没爆是 -1。
+## 编号 → {seed, pool, nut, spout, ripple, left, burst}。burst 是爆开以后过了几步，没爆是 -1。
 var _shown := {}
 var _spare: Array[Array] = []
 var _beat := 0.0
@@ -34,7 +40,7 @@ func present(seeds: Array) -> void:
 		live[seed.id] = true
 		if not _shown.has(seed.id):
 			var parts := _take()
-			_shown[seed.id] = {"seed": seed, "pool": parts[0], "nut": parts[1], "left": 0, "burst": -1}
+			_shown[seed.id] = {"seed": seed, "pool": parts[0], "nut": parts[1], "spout": parts[2], "ripple": parts[3], "left": 0, "burst": -1}
 		var entry: Dictionary = _shown[seed.id]
 		entry.left = mini(entry.left + 2, FADE)
 		_draw(entry)
@@ -65,17 +71,32 @@ func _take() -> Array:
 		return _spare.pop_back()
 	var pool := Ground.plane(SPOT)
 	var nut := Models.part(Peanut.mesh(), Peanut.skin())
-	nut.hide()
-	add_child(pool)
-	add_child(nut)
-	return [pool, nut]
+	var tube := CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.0
+	tube.height = 1.0
+	tube.radial_segments = 28
+	tube.rings = 12
+	tube.cap_top = false
+	tube.cap_bottom = false
+	var paint := ShaderMaterial.new()
+	paint.shader = SPOUT
+	var spout := Models.part(tube, paint)
+	spout.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ripple := Ground.plane(RIPPLE)
+	ripple.material_override.set_shader_parameter("open", Ground.all_open())
+	for node: MeshInstance3D in [pool, nut, spout, ripple]:
+		node.hide()
+		add_child(node)
+	return [pool, nut, spout, ripple]
 
 
 func _put_away(id: int) -> void:
 	var entry: Dictionary = _shown[id]
-	entry.pool.hide()
-	entry.nut.hide()
-	_spare.append([entry.pool, entry.nut])
+	var parts := [entry.pool, entry.nut, entry.spout, entry.ripple]
+	for node: Node3D in parts:
+		node.hide()
+	_spare.append(parts)
 	_shown.erase(id)
 
 
@@ -88,13 +109,21 @@ func _draw(entry: Dictionary) -> void:
 		"progress": clampf(float(seed.age - seed.def.follow_ticks) / seed.def.hold_ticks, 0.0, 1.0), "strength": float(entry.left) / FADE})
 
 
-## 爆开：倒影没了，真的花生从水里蹿出来，水面荡两下就散。
+## 爆开：倒影没了，真的花生顶破水面蹿出来，带起一根水柱，一圈涟漪荡开，然后都落回去。水珠由 effects_view.gd 抛。
 func _leap(entry: Dictionary) -> void:
 	var at: Vector3 = entry.seed.at
 	var t := float(entry.burst) / LEAP_TICKS
 	entry.nut.show()
 	entry.nut.global_transform = Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.BACK, PI * 0.5 + entry.burst * 0.05), at + Vector3.UP * Flow.along(LEAP, entry.burst))
 	_paint(entry.pool, {"nut": 0.0, "ring": 0.0, "ripe": 0.0, "beat": _beat * 2.0, "radius": entry.seed.def.radius * lerpf(1.0, 1.5, t), "strength": 1.0 - t * t})
+	var tall := Flow.along(COLUMN, entry.burst)
+	entry.spout.visible = tall > 0.02
+	entry.spout.global_position = at
+	_paint(entry.spout, {"tall": tall, "wide": entry.seed.def.radius * lerpf(0.42, 0.62, t), "broken": smoothstep(0.35, 0.95, t), "clock": entry.burst * DT})
+	var far: float = entry.seed.def.radius * lerpf(0.35, RIPPLED, 1.0 - pow(1.0 - t, 2.0))
+	entry.ripple.show()
+	entry.ripple.global_transform = Transform3D(Basis.from_scale(Vector3(far * 2.0 + 0.2, 1, far * 2.0 + 0.2)), at + Vector3.UP * 0.034)
+	_paint(entry.ripple, {"radius": far, "half_size": far + 0.1, "strength": 1.6 * (1.0 - t)})
 
 
 static func _paint(pool: MeshInstance3D, values: Dictionary) -> void:
