@@ -406,8 +406,9 @@ func present(delta: float) -> void:
 		match e.kind:
 			&"hit":
 				if e.dealt and e.has("shield"):
-					# 被屏障挡下：身子不闪，也不飘数字，只有结晶的颜色。掉的那一片由它身边那一圈自己画。
-					_burst(e.at + Vector3.UP * chest(e.target), 0.7 if e.get("chipped", false) else 0.34, SHIELD, 0.14)
+					# 被屏障挡下：身子不闪，也不飘数字。火花迸在武器碰到水晶片的地方；碎掉的那一片由它身边那一圈自己画。
+					var broke: bool = e.get("chipped", false)
+					_burst(_face_of(e), (0.95 if e.shield == 0 else 0.70) if broke else 0.36, SHIELD, 0.16 if broke else 0.12)
 				elif e.dealt:
 					_burst(e.at + Vector3.UP * chest(e.target), 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
 					numbers.damage(e)
@@ -669,6 +670,14 @@ static func chest(body: Node3D) -> float:
 	if "nested" in body:
 		return 1.15 if body.nested else (0.4 if body.fallen else 1.15)
 	return 0.5 if body.get("duo") != null else 0.7
+
+
+## 武器碰到身子外面那层水晶片的地方。
+static func _face_of(e: Dictionary) -> Vector3:
+	var who: Variant = e.get("owner")
+	var way: Vector3 = who.global_position - e.at if is_instance_valid(who) else Vector3.ZERO
+	way.y = 0.0
+	return e.at + way.normalized() * minf(way.length(), e.target.def.radius + 0.22) + Vector3.UP * chest(e.target)
 
 
 ## 两头尖、中间粗的一条，长 1 米，沿 Z。

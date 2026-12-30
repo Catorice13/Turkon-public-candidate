@@ -8,10 +8,12 @@ const Flow = preload("foes/pose_flow.gd")
 const Dough = preload("foes/dough.gd")
 const SPAN = preload("span.gdshader")
 const SHEET = preload("goo.gdshader")
+const JADE = preload("foes/jade.gdshader")
 
-const TINT := Color("5f8f3e")
 const FADE := 0.16
 const LIFT := 2.2
+## 飞在半空时地上那圈范围的颜色：青团皮照到光的那一面，亮一点才看得清。
+const TINT := Color("5c9a1c")
 ## 落地那一下先摊过头，再弹回来晃一晃：从落地起第几步、有多大。以后要更 Q 弹就改这里。
 const SPLAT := [[0, 0.55], [5, 1.06], [10, 0.97], [15, 1.01], [20, 1.0]]
 ## 铺平以后多厚，单位米；落地那几步堆得多高，是它的几倍；弹回来时边上拉出丝，到第几步断。
@@ -68,9 +70,14 @@ func _take() -> Array:
 	if not _spare.is_empty():
 		return _spare.pop_back()
 	var range := Ground.plane(SPAN)
-	range.material_override.set_shader_parameter("tint", TINT)
 	var sheet := Ground.plane(SHEET)
-	# 不透明的画布，先画完，地上的红圈再盖上来。
+	# 颜色照抄青团的皮，那边调了这里自动跟着变。没有画面时拿不到，就用各自文件里写的。
+	for key: StringName in [&"shade", &"body", &"bright", &"gleam"]:
+		var color: Variant = RenderingServer.shader_get_parameter_default(JADE.get_rid(), key)
+		if color != null:
+			sheet.material_override.set_shader_parameter(key, color)
+	range.material_override.set_shader_parameter("tint", TINT)
+	# 比红圈先画，地上的红圈再盖上来。
 	sheet.material_override.render_priority = 0
 	var lump := Models.part(Models.ball(0.36), Dough.skin(0.8))
 	lump.hide()

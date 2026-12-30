@@ -1,10 +1,11 @@
 extends Node3D
 ## 撒出去的芝麻：青团碗和小青团共用，小青团的小一号。每枚规则弹画一小撮：一粒大的黑芝麻就在判定的位置上，
 ## 旁边跟着白的和小粒的，一路翻滚，从碗沿的高度拱出去落到地上，后面拖一道淡影。
-## 飞完没打中人的，在地上弹一下没了。碗歪过来时，还看得见芝麻从沿口往外倒。
+## 飞完没打中人的，在地上弹一下没了；脚下是镜面水时直接沉下去，溅起两三滴水、荡开一小圈。碗歪过来时，还看得见芝麻从沿口往外倒。
 
 const Models = preload("models.gd")
 const Toss = preload("toss.gd")
+const Pond = preload("pond.gd")
 
 const MOST := 640
 const DARK := Color("2f2823")
@@ -20,6 +21,8 @@ var chips := Toss.new(grain(), 260, {"pale": PALE, "dark": DARK, "gravity": 12.0
 
 ## 弹丸编号 → 那一撮里最大的一粒画在哪。
 var spots := {}
+## 芝麻落水溅起的水珠，有镜面水的房间才建。
+var spray: Toss
 
 var _grains := MultiMesh.new()
 var _tails := MultiMesh.new()
@@ -113,6 +116,19 @@ func show_off(at: Vector3) -> void:
 	_tails.visible_instance_count = 1
 	chips.throw(at + Vector3.UP, Vector3.UP, 0.1, 9.0)
 	chips.present(1.0 / 60.0)
+	if Pond.here():
+		_wet()
+		spray.throw(at + Vector3.UP * 0.5, Vector3.UP, 0.04, 9.0)
+		spray.present(1.0 / 60.0)
+
+
+## 水珠，和落在水里就不再弹的芝麻。
+func _wet() -> void:
+	if spray != null:
+		return
+	spray = Toss.new(grain(), 200, {"pale": Color("eefafa"), "dark": Color("9dc3c9"), "gravity": 9.0, "stretch": 0.7, "roughness": 0.05, "glow": 0.12})
+	add_child(spray)
+	chips.material_override.set_shader_parameter("bounce", 0.0)
 
 
 func rest() -> void:
@@ -121,6 +137,8 @@ func rest() -> void:
 	_grains.visible_instance_count = 0
 	_tails.visible_instance_count = 0
 	chips.rest()
+	if spray != null:
+		spray.rest()
 
 
 ## 沿口离地多高。
@@ -176,6 +194,8 @@ func present(battle: Node, delta: float, low: Callable) -> void:
 	for foe in battle.foes:
 		_spill(foe, low)
 	chips.present(delta)
+	if spray != null:
+		spray.present(delta)
 
 
 ## 歪过来的时候，芝麻从沿口往前倒。
@@ -192,18 +212,35 @@ func _spill(foe: Node3D, low: Callable) -> void:
 			var aside := (chips.odd(_seen) - 0.5) * wide * 1.3
 			var at: Vector3 = foe.global_position + foe.facing * wide * 0.92 + foe.facing.cross(Vector3.UP) * aside
 			var ground: Vector3 = low.call(at)
-			chips.throw(Vector3(at.x, ground.y + rim(foe), at.z), foe.facing * (0.8 + 1.6 * chips.odd(_seen + 3)) + Vector3.UP * 0.7 * chips.odd(_seen + 6), strike.shot.radius * (0.8 + 0.4 * chips.odd(_seen + 8)), 0.7, 1.0 if _seen % 3 else 0.0, ground.y)
+			var speed: Vector3 = foe.facing * (0.8 + 1.6 * chips.odd(_seen + 3)) + Vector3.UP * 0.7 * chips.odd(_seen + 6)
+			if Pond.here():
+				_wet()
+				var fall := (speed.y + sqrt(speed.y * speed.y + 24.0 * rim(foe))) / 12.0
+				Pond.splash(at + Vector3(speed.x, 0, speed.z) * fall, 0.07, fall)
+			chips.throw(Vector3(at.x, ground.y + rim(foe), at.z), speed, strike.shot.radius * (0.8 + 0.4 * chips.odd(_seen + 8)), 0.7, 1.0 if _seen % 3 else 0.0, ground.y)
 
 
 ## 飞完了落在地上，弹一下没了；撞上墙的往回弹。
 func land(shot: RefCounted, low: Callable) -> void:
 	var floor_at: Vector3 = low.call(shot.at)
+	if Pond.here() and shot.life <= 0:
+		_plop(shot, floor_at)
+		return
 	var on: Vector3 = shot.flight * (0.24 if shot.life <= 0 else -0.16)
 	for i in 3:
 		_seen += 1
 		var bit: Array = PINCH[i]
 		var aside := (chips.odd(_seen) - 0.5) * 0.9
 		chips.throw(Vector3(shot.at.x, floor_at.y + maxf(height(shot), 0.06), shot.at.z), on * (0.7 + 0.5 * chips.odd(_seen + 4)) + shot.flight.normalized().cross(Vector3.UP) * aside + Vector3.UP * (0.8 + 0.8 * chips.odd(_seen + 2)), shot.def.radius * 1.3 * bit[1], 0.55, 0.0 if bit[2] else 1.0, floor_at.y)
+
+
+func _plop(shot: RefCounted, floor_at: Vector3) -> void:
+	_wet()
+	Pond.splash(shot.at, shot.def.radius * 1.3)
+	for i in 3:
+		_seen += 1
+		var way := Vector3.RIGHT.rotated(Vector3.UP, _seen * 2.4)
+		spray.throw(Vector3(shot.at.x, floor_at.y + 0.02, shot.at.z) + way * 0.04, way * 0.45 * spray.odd(_seen) + shot.flight * 0.05 + Vector3.UP * (1.1 + 0.9 * spray.odd(_seen + 2)), 0.028 * (0.7 + 0.6 * spray.odd(_seen + 4)), 0.5, spray.odd(_seen + 6), floor_at.y)
 
 
 func _put(many: MultiMesh, i: int, at: Transform3D, color: Color) -> void:

@@ -11,12 +11,21 @@ const Dough = preload("dough.gd")
 const Hops = preload("hops.gd")
 const Crystal = preload("crystal.gd")
 const Pour = preload("pour.gd")
+const EYE = preload("eye.gdshader")
 
 ## 离地、高矮、前后倾、左右晃。
 enum { UP, TALL, TILT, SWAY, CHANNELS }
 const LIFT := 0.75
 ## 学着碗歪身子时歪得比碗还夸张，个子小也看得出来。
 const MIMIC := 1.15
+## 两粒芝麻眼：离中线多远、多高，按朝向的弧度；多大，按身子半径。看人时最多往旁边挪多少弧度。
+const EYES := Vector2(0.34, 0.24)
+const SESAME := Vector3(0.115, 0.175, 0.07)
+const ASIDE := 0.7
+
+## 隔多少步眨一次，一次几步。
+const BLINK := Vector2i(80, 220)
+const LID := 9.0
 ## 扑过来的落点圈仍由通用的预警圈画，这里只多画一把扇面。
 var own_warning := false
 
@@ -30,6 +39,16 @@ var shown: PackedFloat32Array:
 var _radius := 0.34
 var _source: Array = []
 var _curves := {}
+var _eyes: Array[MeshInstance3D] = []
+var _rng := RandomNumberGenerator.new()
+var _tick := -1
+var _blink := 0
+var _next := 60
+## 脸朝人偏了多少，闭了几成。
+var _turn := 0.0
+var _shut := 0.0
+
+static var _meshes := {}
 
 
 func _init(def: FoeDef) -> void:
@@ -37,9 +56,28 @@ func _init(def: FoeDef) -> void:
 
 
 func build() -> Node3D:
-	var dough := Models.part(Dough.mesh(func(way: Vector3, _key: StringName) -> Vector3: return Dough.ball(way) * _radius), Dough.skin())
+	if not _meshes.has(_radius):
+		var size := _radius
+		_meshes[_radius] = Dough.mesh(func(way: Vector3, _key: StringName) -> Vector3: return Dough.ball(way) * size)
+	var dough := Models.part(_meshes[_radius], Dough.skin(0.0, true))
 	dough.name = "Dough"
 	body.add_child(dough)
+	for side: float in [-1.0, 1.0]:
+		var paint := ShaderMaterial.new()
+		paint.shader = EYE
+		paint.set_shader_parameter("spark", 0.30)
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 14
+		ball.rings = 7
+		var eye := Models.part(ball, paint)
+		eye.name = "Eye_%d" % side
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eye.set_meta(&"skip_overlay", true)
+		body.add_child(eye)
+		_eyes.append(eye)
+	_show_eyes()
 	var gem := Models.part(Crystal.mesh(), Crystal.skin())
 	gem.name = "Crystal"
 	gem.set_meta(&"skip_edge", true)
@@ -73,6 +111,45 @@ func pose(foe: Foe, clock: float, gait: float) -> void:
 		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(wide, tall, wide)),
 		Vector3.UP * shown[UP])
 	pour.present(foe)
+	_look(foe)
+
+
+## 眼睛跟着人，隔一阵眨一下，挨打、落地时挤一下。规则停住时也停。
+func _look(foe: Foe) -> void:
+	if foe.battle.ticks == _tick or foe.frozen > 0 or foe.hold > 0:
+		return
+	if _tick < 0:
+		# 几只不一起眨。
+		_rng.seed = hash(foe.global_position)
+	_tick = foe.battle.ticks
+	_blink += 1
+	if _blink > _next:
+		_blink = 0
+		_next = _rng.randi_range(BLINK.x, BLINK.y)
+	var want := 0.0
+	if is_instance_valid(foe.target):
+		var way: Vector3 = foe.target.global_position - foe.global_position
+		way.y = 0.0
+		if way.length() > 0.1:
+			want = clampf(foe.facing.signed_angle_to(way, Vector3.UP), -ASIDE, ASIDE)
+	_turn = lerpf(_turn, want, 1.0 - exp(-10.0 * Flow.DT))
+	var t := _blink / LID
+	var shut := smoothstep(0.0, 0.35, t) * smoothstep(1.0, 0.5, t)
+	if foe.state == Foe.State.STAGGER or shown[TALL] < 0.7:
+		shut = maxf(shut, 0.75)
+	_shut = lerpf(_shut, shut, 0.6)
+	_show_eyes()
+
+
+func _show_eyes() -> void:
+	for i in _eyes.size():
+		var aside := EYES.x * (i * 2.0 - 1.0) + _turn
+		var way := Vector3(sin(aside) * cos(EYES.y), sin(EYES.y), cos(aside) * cos(EYES.y))
+		var right := Vector3.UP.cross(way).normalized()
+		var size := SESAME * _radius
+		size.y *= 1.0 - 0.86 * _shut
+		size.x *= 1.0 + 0.25 * _shut
+		_eyes[i].transform = Transform3D(Basis(right, way.cross(right), way).scaled_local(size), Dough.ball(way) * _radius)
 
 
 func _wanted(foe: Foe, clock: float, gait: float) -> PackedFloat32Array:

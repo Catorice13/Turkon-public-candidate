@@ -17,6 +17,7 @@ one bowl bowl_test &
 one bowl-moves bowl_moves_test &
 one small small_qingtuan_test &
 one bowl-views bowl_view_test &
+one alive alive_test &
 one enemy-views enemy_view_test &
 for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &

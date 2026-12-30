@@ -14,6 +14,7 @@ const Small = preload("../view/foes/small_qingtuan.gd")
 const Peanut = preload("../view/foes/peanut.gd")
 const Crystal = preload("../view/foes/crystal.gd")
 const Shards = preload("../view/foes/shards.gd")
+const Plate = preload("../view/foes/plate.gd")
 const PlayLog = preload("../play_log.gd")
 const QINGTUAN = preload("res://combat/content/qingtuan.tres")
 const BOWL = preload("res://combat/content/qingtuan_bowl.tres")
@@ -124,7 +125,7 @@ func dial(node: MeshInstance3D, key: String) -> Variant:
 # --- 着色器和模型 -------------------------------------------------------
 
 func _shaders() -> void:
-	for pair: Array in [["fan", "gap"], ["water_spot", "ripe"], ["crystal", "lit"], ["jade", "crack"], ["butter", "flow"], ["glass", "lit"], ["spout", "broken"]]:
+	for pair: Array in [["fan", "gap"], ["water_spot", "ripe"], ["crystal", "lit"], ["jade", "crack"], ["jade", "lid"], ["eye", "gaze"], ["filling", "bubble"], ["plate", "body_alpha"], ["butter", "flow"], ["glass", "lit"], ["spout", "broken"]]:
 		var shader: Shader = load("../production/whitebox_room/view/foes/%s.gdshader" % pair[0])
 		kit.expect(shader.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == pair[1]), pair[0] + " 着色器语法有效")
 	kit.expect(preload("../view/toss.gdshader").get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u.name == "now"), "水珠和碎渣的着色器语法有效")
@@ -153,7 +154,7 @@ func _meshes() -> void:
 			low = minf(low, point.y)
 			wide = maxf(wide, Vector2(point.x, point.z).length())
 		sizes.append([snappedf(low, 0.01), snappedf(wide, 0.01), signf(_volume(shape[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX])) == way])
-	kit.expect(sizes.size() == 3 and sizes.all(func(one: Array) -> bool: return absf(one[0]) < 0.011 and one[2]), "团子、碗、塌下来的碗：底都贴地，外皮都朝外 %s" % [sizes])
+	kit.expect(sizes.size() == 5 and sizes.all(func(one: Array) -> bool: return absf(one[0]) < 0.011 and one[2]), "团子、碗、塌下来的碗，左右挨打陷下去：底都贴地，外皮都朝外 %s" % [sizes])
 	kit.expect(absf(sizes[1][1] - BOWL.radius) < 0.02, "碗口和身体判定一样宽：%.2f 米" % sizes[1][1])
 	# 还是团子时，和第一阶段那颗一模一样。
 	var old := preload("../view/foes/qingtuan.gd").new(QINGTUAN)
@@ -172,6 +173,19 @@ func _meshes() -> void:
 	for i in range(0, points.size(), 3):
 		outward = outward and normals[i].dot(points[i] + points[i + 1] + points[i + 2]) > 0.0 and normals[i] == normals[i + 2]
 	kit.expect(outward and signf(_volume(points, PackedInt32Array(range(points.size())))) == way, "结晶每一面都朝外，一面一个方向，共 %d 面" % (points.size() / 3))
+	# 屏障的水晶片：每一块碎块自己都是封口的，面都朝外。
+	var plate := Plate.mesh().surface_get_arrays(0)
+	points = plate[Mesh.ARRAY_VERTEX]
+	normals = plate[Mesh.ARRAY_NORMAL]
+	var tags: PackedVector2Array = plate[Mesh.ARRAY_TEX_UV2]
+	outward = points.size() == Plate.PIECES * 36
+	for piece in Plate.PIECES:
+		var faces := range(points.size()).filter(func(i: int) -> bool: return int(tags[i].x) == piece)
+		outward = outward and signf(_volume(points, PackedInt32Array(faces))) == way
+		for i in range(0, faces.size(), 3):
+			var middle: Vector3 = (points[faces[i]] + points[faces[i + 1]] + points[faces[i + 2]]) / 3.0
+			outward = outward and normals[faces[i]].dot(middle - Plate.heart(piece)) > -0.02
+	kit.expect(outward, "水晶片碎成的 %d 块，每一块的面都朝外" % Plate.PIECES)
 	body.free()
 	before.free()
 
@@ -200,7 +214,7 @@ func _seam() -> void:
 	for way: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD, Vector3.ZERO]:
 		moved = maxf(moved, (was * way).distance_to(now * way))
 	kit.expect(moved < 0.05, "换形态那一步，身子最多动了 %.3f 米" % moved)
-	kit.expect(actor.dough.get_blend_shape_value(0) < 0.02 and not actor.sesame.visible and absf(actor._paint.get_shader_parameter("crack") - lit) < 0.2, "还是一颗团子，裂缝也一样亮")
+	kit.expect(actor.dough.get_blend_shape_value(0) < 0.02 and not actor.filling.visible and absf(actor._paint.get_shader_parameter("crack") - lit) < 0.2, "还是一颗团子，裂缝也一样亮")
 	var heart: RefCounted = stage.actor(b.foes[1])
 	kit.expect(not heart.body.visible or heart.shown[Heart.SIZE] < 0.6, "结晶这时还藏在团子里面")
 	b.free()
@@ -437,9 +451,14 @@ func _shards_meet_rules() -> void:
 			stage.b.foes[0].duo.barrier.settle()
 			stage.step()
 	kit.expect(right and rings[0].ring.size() == 3 and rings[1].ring.size() == 6 and rings[0].loose.is_empty(), "打碗就掉碗的，当步崩飞一片，随后碎掉；花生之心那一圈没动")
-	# 掉了几片以后，剩下的又匀开。
+	# 掉了几片以后，剩下的又匀开。碗的脸前面一直空着，花生之心没有脸，绕一整圈。
 	var angles: Array = rings[0].ring.map(func(s: RefCounted) -> float: return s.angle)
-	kit.expect(absf(angles[1] - angles[0] - TAU / 3.0) < 0.1 and absf(angles[2] - angles[1] - TAU / 3.0) < 0.1, "剩下的重新匀开")
+	var apart := (TAU - Shards.GAP) / 2.0
+	kit.expect(absf(angles[1] - angles[0] - apart) < 0.1 and absf(angles[2] - angles[1] - apart) < 0.1, "剩下的重新匀开")
+	var face: Vector3 = stage.b.foes[0].facing
+	kit.expect(angles.all(func(a: float) -> bool: return Vector3.RIGHT.rotated(Vector3.UP, a).angle_to(face) > Shards.GAP * 0.5 - 0.25), "没有一片挡在碗的眼睛前面")
+	angles = rings[1].ring.map(func(s: RefCounted) -> float: return s.angle)
+	kit.expect(range(1, 6).all(func(i: int) -> bool: return absf(angles[i] - angles[i - 1] - TAU / 6.0) < 0.1), "花生之心的六片绕一整圈匀开")
 	stage.b.free()
 
 

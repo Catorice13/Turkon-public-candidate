@@ -1,18 +1,19 @@
 extends RefCounted
-## 青团家的外皮，青团、青团碗和小青团共用：同一套网格、同一种翡翠色的糯米皮、同一片裂缝。
+## 青团家的外皮，青团、青团碗和小青团共用：同一套网格、同一种抹了油的艾草糯米皮、同一片裂缝。
 ## 网格是一个球，每种外形只写“球面上朝这边的那一点挪到哪里”，所以不管几种外形都能连续变过去。
 
 const JADE = preload("jade.gdshader")
-const RINGS := 28
-const AROUND := 44
+const RINGS := 44
+const AROUND := 64
+const LITTLE := {"dimple": 0.05, "uneven": 0.05, "strip": 0.0, "patch_size": 0.34}
 
 
 static var _lines: ImageTexture
 
 
 ## 糯米皮。颜色都在 jade.gdshader 里调。裂缝一直贴着，平时不亮；转换阶段时只调 crack，不换材质。
-## thin 越大越透，给甩出去的小团用。
-static func skin(thin := 0.0) -> ShaderMaterial:
+## thin 越大越透，给甩出去的小团用。little 是巴掌大的那些：油光只留完整的一块，皮上也少捏几下。
+static func skin(thin := 0.0, little := false) -> ShaderMaterial:
 	if _lines == null:
 		_lines = _cracks()
 	var paint := ShaderMaterial.new()
@@ -20,20 +21,45 @@ static func skin(thin := 0.0) -> ShaderMaterial:
 	paint.set_shader_parameter("cracks", _lines)
 	paint.set_shader_parameter("crack", 0.0)
 	paint.set_shader_parameter("thin", thin)
+	if little:
+		for key: String in LITTLE:
+			paint.set_shader_parameter(key, LITTLE[key])
 	return paint
 
 
-## 一个团子，按半径 1 米写：底下压平一点，像搁在盘子里。
+## 一个团子，按半径 1 米写：底下软软地摊开压平，顶上收得慢，圆得不那么规矩，像手搓的。
 static func ball(way: Vector3) -> Vector3:
 	var y := way.y if way.y > -0.5 else -0.5 - 0.32 * (1.0 - exp((way.y + 0.5) / 0.32))
-	var wide := 1.0 + 0.05 * (1.0 - way.y)
+	var turn := atan2(way.x, way.z)
+	var side := 1.0 - way.y * way.y
+	var wide := 1.0 + 0.05 * (1.0 - way.y) + side * (0.016 * sin(turn * 2.0 + 0.7) + 0.011 * sin(turn * 3.0 + 2.2)) - 0.02 * side
 	return Vector3(way.x * wide, y + 0.753, way.z * wide)
 
 
-## 第 i 圈第 j 个顶点把皮的颜色压暗多少：散着几点艾草碎，看得出它在转、在变形。
-static func herbs(i: int, j: int) -> Color:
-	var grain := fposmod(sin((i * 37 + (j % AROUND) * 91) * 12.9898) * 43758.5453, 1.0)
-	return Color.WHITE.lerp(Color(0.40, 0.46, 0.34), 0.8 if grain > 0.93 else 0.14 * grain)
+## 一侧挨了打，那里的皮往里陷，旁边挤得鼓起来一点。side 是 1 或 -1，high 是陷在多高的地方，深浅按米算。
+## 底下不动，贴着地。
+static func dent(way: Vector3, side: float, high: float) -> Vector3:
+	var hub := Vector3(side * 0.86, high, 0.42).normalized()
+	var off := way.angle_to(hub) / 0.5
+	var pull := exp(-off * off) - 0.34 * exp(-pow((off - 1.75) / 0.6, 2.0))
+	return -hub * 0.17 * pull * smoothstep(-0.92, -0.70, way.y)
+
+
+static func plain(_i: int, _j: int) -> Color:
+	return Color.WHITE
+
+
+## 皮上朝 way 的那一点现在在哪。shape 和 mesh() 用的是同一个，weights 是各种外形各占几成，
+## 所以贴在皮上的东西（眼睛）跟着皮一起变，不会滑脱。
+static func at(shape: Callable, way: Vector3, weights: Dictionary) -> Vector3:
+	var rest := 1.0
+	var out := Vector3.ZERO
+	for key: StringName in weights:
+		var part: float = weights[key]
+		if absf(part) > 0.0001:
+			rest -= part
+			out += shape.call(way, key) * part
+	return out if absf(rest) < 0.0001 else out + shape.call(way, &"") * rest
 
 
 ## 裂缝：细胞噪声里挨近边界的地方，其余全黑。
@@ -54,7 +80,7 @@ static func _cracks() -> ImageTexture:
 
 ## shape(名字, 朝向) 返回那一点的位置，名字为空就是平时的样子；keys 是要带的几种形变。
 ## even 里的形变只伸长缩短，明暗照平时的。tint(圈, 列) 给颜色。
-static func mesh(shape: Callable, keys: Array[StringName] = [], even: Array[StringName] = [], tint := herbs) -> ArrayMesh:
+static func mesh(shape: Callable, keys: Array[StringName] = [], even: Array[StringName] = [], tint := plain) -> ArrayMesh:
 	var indices := PackedInt32Array()
 	var row := AROUND + 1
 	for i in RINGS:
@@ -92,13 +118,7 @@ static func _surface(shape: Callable, indices: PackedInt32Array) -> Array:
 		for j in AROUND + 1:
 			var turn := TAU * (j % AROUND) / AROUND
 			points.append(shape.call(Vector3(sin(down) * cos(turn), cos(down), sin(down) * sin(turn))))
-	var normals := PackedVector3Array()
-	normals.resize(points.size())
-	for t in range(0, indices.size(), 3):
-		var a := points[indices[t]]
-		var out := (points[indices[t + 2]] - a).cross(points[indices[t + 1]] - a)
-		for k in 3:
-			normals[indices[t + k]] += out
+	var normals := lean(points, indices)
 	# 接缝两侧和两极各自合成一个方向，不留折痕。
 	for i in RINGS + 1:
 		var first := i * (AROUND + 1)
@@ -115,3 +135,15 @@ static func _surface(shape: Callable, indices: PackedInt32Array) -> Array:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	return arrays
+
+
+## 每个顶点朝外的方向，还没归一。
+static func lean(points: PackedVector3Array, indices: PackedInt32Array) -> PackedVector3Array:
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	for t in range(0, indices.size(), 3):
+		var a := points[indices[t]]
+		var out := (points[indices[t + 2]] - a).cross(points[indices[t + 1]] - a)
+		for k in 3:
+			normals[indices[t + k]] += out
+	return normals

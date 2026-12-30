@@ -44,6 +44,8 @@ const DT := 1.0 / 60.0
 ## 木桩立在走廊里，起点和房门之间。
 const DUMMY_AT := Vector3(-9.0, 0, -1.3)
 const DUMMY_RETURN := 60
+## 打碎屏障的震屏至少隔几步。
+const CHIP_GAP := 10
 const SLOT_NAMES := ["头", "中", "尾"]
 ## 按 H 摆出来的一排练习靶，相对木桩的位置。
 const ROW := [Vector3(1.6, 0, 0), Vector3(2.7, 0, 0), Vector3(3.8, 0, 0), Vector3(1.6, 0, 1.3)]
@@ -68,6 +70,8 @@ var show_speed := true
 var _dummy_wait := 0
 ## 上一次因为一下打中两个身体而震屏的是哪次出手。
 var _shook := 0
+## 上一次因为打碎屏障震屏是第几步。
+var _chipped := -1000
 
 
 func _init() -> void:
@@ -393,6 +397,10 @@ func _react() -> void:
 					camera.shake(0.10)
 				elif e.dealt and e.amount >= 20.0:
 					camera.shake(0.07)
+				elif e.dealt and e.get("chipped", false) and (e.shield == 0 or session.battle.ticks - _chipped >= CHIP_GAP):
+					# 打碎一层屏障：比打出血的那下轻一点，最后一层重一点。连着碎时隔一阵才再震。
+					_chipped = session.battle.ticks
+					camera.shake(0.09 if e.shield == 0 else 0.055)
 			&"reflect":
 				camera.shake(0.12)
 			&"slam":

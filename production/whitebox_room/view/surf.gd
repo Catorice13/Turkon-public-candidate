@@ -7,6 +7,7 @@ const Battle = preload("res://combat/battle.gd")
 const Models = preload("models.gd")
 const Toss = preload("toss.gd")
 const Ground = preload("ground.gd")
+const Pond = preload("pond.gd")
 const SHADER = preload("surf.gdshader")
 const RIPPLE = preload("ripple.gdshader")
 
@@ -75,6 +76,7 @@ static func make() -> Array:
 	var paint := ShaderMaterial.new()
 	paint.shader = SHADER
 	paint.set_shader_parameter("open", Ground.all_open())
+	Pond.dress(paint, &"surf")
 	var body := Models.part(mesh(), paint)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.custom_aabb = AABB(Vector3(-30, -1, -30), Vector3(60, 3, 60))
@@ -135,6 +137,8 @@ func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
 		if node.get_parent() == null:
 			add_child(node)
 		node.show()
+	# 脚下就是水时，余波由水面自己荡，不再另画白线。
+	pair[1].visible = not Pond.here()
 	var open := Ground.open_ways(battle, wave.at, wave.def.reach + 1.0)
 	pair[0].material_override.set_shader_parameter("open", open)
 	pair[1].material_override.set_shader_parameter("open", open)

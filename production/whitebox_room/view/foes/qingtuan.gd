@@ -11,10 +11,17 @@ const Marks = preload("qingtuan_marks.gd")
 const Flow = preload("pose_flow.gd")
 const Dough = preload("dough.gd")
 const Hops = preload("hops.gd")
+const Eyes = preload("eyes.gd")
+const Mood = preload("mood.gd")
 
 const DT := 1.0 / 60.0
 ## 长条直的那一段占多少顶点，剩下的给两头的圆头。
 const STRAIGHT := 0.6
+## 眼睛从正前方往头顶抬多少弧度；搓成长条以后两眼收到几成远。背对镜头时看不见就看不见，不翻上头顶。
+const EYES_HIGH := 0.40
+const EYES_ROLLED := 0.26
+## 瘫成一摊时再往上抬多少弧度。
+const EYES_FLAT := 0.42
 
 ## 离地、高矮、摊平、前后倾、左右晃、搓成长条、拖成水滴、整个身子往前挪多少米、整个鼓大几成、裂缝有多亮。
 enum { UP, TALL, SAG, TILT, SWAY, ROLL, DART, PUSH, SWELL, GLOW, CHANNELS }
@@ -22,6 +29,8 @@ enum { UP, TALL, SAG, TILT, SWAY, ROLL, DART, PUSH, SWELL, GLOW, CHANNELS }
 const SHAPES := {&"sag": SAG, &"roll": ROLL, &"dart": DART}
 ## 长条两头各再伸长一米。跟着判定的 arms 走，不另编动作。
 const ENDS: Array[StringName] = [&"right", &"left"]
+## 挨打那一侧陷下去。
+const DENTS: Array[StringName] = [&"dent_left", &"dent_right"]
 
 var body := Node3D.new()
 var dough: MeshInstance3D
@@ -31,6 +40,8 @@ var shown: PackedFloat32Array:
 	get:
 		return flow.shown
 var marks := Marks.new()
+var eyes := Eyes.new()
+var mood := Mood.new()
 
 var _radius := 0.85
 ## 长条多长、多粗，弹射时身子多粗：都取自招式数据，和判定一致。
@@ -43,6 +54,8 @@ var _was_down := false
 var _hops := {}
 var _curves := {}
 var _paint: ShaderMaterial
+
+static var _meshes := {}
 
 
 func _init(def: FoeDef) -> void:
@@ -75,11 +88,17 @@ func build() -> Node3D:
 	dough = MeshInstance3D.new()
 	dough.name = "Dough"
 	var keys: Array[StringName] = []
-	keys.assign(SHAPES.keys() + ENDS)
-	dough.mesh = Dough.mesh(func(way: Vector3, key: StringName) -> Vector3: return _shape(key, way), keys, ENDS)
+	keys.assign(SHAPES.keys() + ENDS + DENTS)
+	# 同样大小的只做一次，预热时做好，真上场时不用再做。
+	var key := [_radius, _long, _thick, _slim]
+	if not _meshes.has(key):
+		_meshes[key] = Dough.mesh(_shape, keys, ENDS)
+	dough.mesh = _meshes[key]
 	_paint = Dough.skin()
+	eyes.coat = _paint
 	dough.material_override = _paint
 	body.add_child(dough)
+	body.add_child(eyes)
 	return body
 
 
@@ -109,11 +128,15 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 	var tall := shown[TALL] + flow.jelly
 	var wide := 1.0 / sqrt(tall)
 	var rolled := clampf(shown[ROLL], 0.0, 1.0)
+	mood.step(foe, tall - 1.0)
+	# 搓成长条转起来以后，身子要和判定对得上，不跟着歪。
+	var tip := Basis.IDENTITY.slerp(mood.tipped(), 1.0 - rolled)
 	var facing := foe.facing
 	# 搓成长条以后长短只听判定的，不跟着压扁拉长。
 	body.transform = Transform3D(
-		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(lerpf(wide, 1.0, rolled), tall, wide) * (1.0 + shown[SWELL])),
-		Vector3.UP * shown[UP] + facing * shown[PUSH])
+		tip * Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]) * Basis.from_scale(Vector3(lerpf(wide, 1.0, rolled), tall, wide) * (1.0 + shown[SWELL])),
+		Vector3.UP * (shown[UP] + 0.45 * sin(mood.shove.length()) * (1.0 - rolled)) + facing * shown[PUSH])
+	_paint.set_shader_parameter("rolled", rolled)
 	_paint.set_shader_parameter("crack", 3.2 * maxf(shown[GLOW], 0.0))
 	for shape: StringName in SHAPES:
 		dough.set_blend_shape_value(dough.find_blend_shape_by_name(shape), shown[SHAPES[shape]])
@@ -121,7 +144,28 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 		_arms = foe.arms
 	for i in ENDS.size():
 		dough.set_blend_shape_value(dough.find_blend_shape_by_name(ENDS[i]), (_arms[i] - _long) * rolled)
+	for i in DENTS.size():
+		dough.set_blend_shape_value(dough.find_blend_shape_by_name(DENTS[i]), _dented(i))
+	_show_eyes(foe)
 	marks.present(foe, hops_of(foe.run.def) if foe.run != null else [], foe.global_position + facing * (shown[PUSH] + _slim) + Vector3.UP * 0.55)
+
+
+## 眼睛贴在皮上。
+func _show_eyes(foe: Foe) -> void:
+	var weights := {DENTS[0]: _dented(0), DENTS[1]: _dented(1)}
+	for shape: StringName in SHAPES:
+		weights[shape] = shown[SHAPES[shape]]
+	var rolled := clampf(shown[ROLL], 0.0, 1.0)
+	var free := 1.0 - rolled
+	# 瘫成一摊时眼睛浮到上面来，朝着天，不挂在边上。
+	var flat := clampf(shown[SAG], 0.0, 1.0)
+	eyes.place(func(way: Vector3) -> Vector3: return Dough.at(_shape, way, weights),
+		EYES_HIGH + mood.shown[Mood.RISE] * free + EYES_FLAT * flat, mood.shown[Mood.TURN] * free, lerpf(1.0, EYES_ROLLED, rolled) * lerpf(1.0, 0.8, flat), lerpf(1.0, 0.85, rolled) * (1.0 + 0.08 * mood.shown[Mood.WIDE]))
+	eyes.wear(mood, 0.0, foe.flash > 0)
+
+
+func _dented(side: int) -> float:
+	return mood.shown[Mood.DENT_LEFT + side] * (1.0 - clampf(shown[ROLL], 0.0, 1.0))
 
 
 func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
@@ -259,7 +303,7 @@ func _dart(way: Vector3) -> Vector3:
 	return Vector3(way.x * _slim * thin, 0.7 + way.y * 0.7 * thin, way.z * (_slim if way.z > 0.0 else 2.3))
 
 
-func _shape(key: StringName, way: Vector3) -> Vector3:
+func _shape(way: Vector3, key: StringName) -> Vector3:
 	match key:
 		&"sag":
 			return _sag(way) * _radius
@@ -271,4 +315,8 @@ func _shape(key: StringName, way: Vector3) -> Vector3:
 			return Dough.ball(way) * _radius + _bar(way, _long + 1.0, _long) - _bar(way, _long, _long)
 		&"left":
 			return Dough.ball(way) * _radius + _bar(way, _long, _long + 1.0) - _bar(way, _long, _long)
+		&"dent_left":
+			return Dough.ball(way) * _radius + Dough.dent(way, -1.0, 0.18)
+		&"dent_right":
+			return Dough.ball(way) * _radius + Dough.dent(way, 1.0, 0.18)
 	return Dough.ball(way) * _radius

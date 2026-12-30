@@ -22,12 +22,14 @@ enum { UP, TALL, TILT, SWAY, SPIN, SIZE, LIT, CHANNELS }
 ## 平时飘多高；躺在地上时中心多高；待在碗里时中心多高，下面的尖正好插进芝麻堆，碗改大小时跟着改。
 const FLOAT := 1.15
 const FLOOR := 0.40
-const NEST := 0.98
+const NEST := 1.10
 ## 躺在地上歪多少。
 const LYING := 1.12
 ## 一圈小片离中心多远，待在碗里时收拢到多远、比中心高多少。
-const ORBIT := 0.98
-const TUCKED := Vector2(0.66, 0.34)
+const ORBIT := 0.70
+const TUCKED := Vector2(0.58, 0.16)
+## 一片多宽多高。矮一些，只围着腰，上下两头和里面的花生酱都露着。
+const PLATE := Vector2(0.44, 0.54)
 ## 里面的花生酱占壳的几成大；亮着、暗着时每秒往下淌多少；壳歪了以后酱多快找到低处。
 const FILLED := 0.88
 const FLOWING := Vector2(0.17, 0.05)
@@ -84,6 +86,7 @@ static func _still() -> PackedFloat32Array:
 
 
 func build() -> Node3D:
+	ring.fit = PLATE
 	_glass = ShaderMaterial.new()
 	_glass.shader = GLASS
 	var gem := Models.part(Crystal.mesh(), _glass)

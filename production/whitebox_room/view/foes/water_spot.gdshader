@@ -18,6 +18,8 @@ uniform float progress = 0.0;
 uniform float nut = 1.0;
 uniform float ring = 1.0;
 uniform float strength = 1.0;
+// 1 是在旱地上画出这片水和水里的花生；脚下本来就是镜面水的房间写 0，只留红圈，花生由真倒影来画。
+uniform float patch = 1.0;
 // 涟漪走到哪了，由外面推进，画面停住时它也停住。
 uniform float beat = 0.0;
 
@@ -46,12 +48,12 @@ void fragment() {
 	// 水面的起伏：没停稳时一圈圈荡，静下来只剩一点点。
 	float phase = r * 13.0 - beat * 6.0;
 	float slope = cos(phase) * mix(0.05, 0.42, blur) + 0.05 * sin(at.x * 9.0 + beat * 3.0);
-	float pool = 1.0 - smoothstep(radius * 0.93, radius, r + 0.05 * sin(atan(at.y, at.x) * 5.0 + beat * 2.0));
+	float pool = patch * (1.0 - smoothstep(radius * 0.93, radius, r + 0.05 * sin(atan(at.y, at.x) * 5.0 + beat * 2.0)));
 	// 倒影跟着水面歪，越静越正。
 	p += vec2(sin(p.y * 9.0 + beat * 7.0) * 0.13 + sin(p.y * 21.0 - beat * 9.0) * 0.05, 0.10 * sin(phase)) * blur;
 	float body = outline(p);
 	float edge = mix(0.34, 0.025, ripe * ripe);
-	float seen = nut * (1.0 - smoothstep(-edge, edge, body)) * mix(0.12, 0.95, ripe);
+	float seen = patch * nut * (1.0 - smoothstep(-edge, edge, body)) * mix(0.12, 0.95, ripe);
 	// 按轮廓往里有多深，算出它鼓起来的样子，再从水里往上打光。
 	vec2 lean = vec2(outline(p + vec2(0.02, 0.0)) - body, outline(p + vec2(0.0, 0.02)) - body) / 0.02;
 	float round_up = sqrt(clamp(-body / 0.29, 0.0, 1.0));

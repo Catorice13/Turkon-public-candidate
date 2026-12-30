@@ -56,7 +56,7 @@ func build() -> Array[MeshInstance3D]:
 	strand = Models.part(long, paint)
 	strand.custom_aabb = AABB(Vector3(-2, -2, -1), Vector3(4, 4, 16))
 	strand.hide()
-	blob = Models.part(Models.ball(0.26), Dough.skin(0.8))
+	blob = Models.part(Models.ball(0.26), Dough.skin(0.8, true))
 	blob.hide()
 	out.append_array([strip, fan, strand, blob])
 	return out

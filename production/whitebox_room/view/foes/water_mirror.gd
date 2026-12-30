@@ -1,11 +1,12 @@
 extends Node3D
-## 水镜花生的占位画面，单独放在这里。对练房没有水镜，所以在脚下画一小片水面和倒着的花生；
-## 进了早市，换成 production/morning_room/view/mirror.gd 的真倒影，只需要换掉这个文件。
+## 水镜花生的画面，单独放在这里。对练房没有水镜，所以在脚下画一小片水面和倒着的花生；
+## 脚下本来就是镜面水的房间（见 ../pond.gd）只画红圈和爆开那一下，升上来的花生由那里的真倒影画。
 ## 跟着谁、停在哪、什么时候爆，全部读规则里的 MirrorSeed。
 
 const Models = preload("../models.gd")
 const Ground = preload("../ground.gd")
 const Flow = preload("pose_flow.gd")
+const Pond = preload("../pond.gd")
 const Peanut = preload("peanut.gd")
 const SPOT = preload("water_spot.gdshader")
 const SPOUT = preload("spout.gdshader")
@@ -70,6 +71,7 @@ func _take() -> Array:
 	if not _spare.is_empty():
 		return _spare.pop_back()
 	var pool := Ground.plane(SPOT)
+	pool.material_override.set_shader_parameter("patch", 0.0 if Pond.here() else 1.0)
 	var nut := Models.part(Peanut.mesh(), Peanut.skin())
 	var tube := CylinderMesh.new()
 	tube.top_radius = 1.0
@@ -81,6 +83,7 @@ func _take() -> Array:
 	tube.cap_bottom = false
 	var paint := ShaderMaterial.new()
 	paint.shader = SPOUT
+	Pond.dress(paint, &"spout")
 	var spout := Models.part(tube, paint)
 	spout.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ripple := Ground.plane(RIPPLE)
@@ -121,7 +124,7 @@ func _leap(entry: Dictionary) -> void:
 	entry.spout.global_position = at
 	_paint(entry.spout, {"tall": tall, "wide": entry.seed.def.radius * lerpf(0.42, 0.62, t), "broken": smoothstep(0.35, 0.95, t), "clock": entry.burst * DT})
 	var far: float = entry.seed.def.radius * lerpf(0.35, RIPPLED, 1.0 - pow(1.0 - t, 2.0))
-	entry.ripple.show()
+	entry.ripple.visible = not Pond.here()
 	entry.ripple.global_transform = Transform3D(Basis.from_scale(Vector3(far * 2.0 + 0.2, 1, far * 2.0 + 0.2)), at + Vector3.UP * 0.034)
 	_paint(entry.ripple, {"radius": far, "half_size": far + 0.1, "strength": 1.6 * (1.0 - t)})
 

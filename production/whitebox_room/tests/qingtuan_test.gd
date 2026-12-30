@@ -1300,7 +1300,7 @@ func _dough_is_whole() -> void:
 	var actor: RefCounted = preload("../view/foes/qingtuan.gd").new(QINGTUAN)
 	var body: Node3D = actor.build()
 	var mesh: ArrayMesh = actor.dough.mesh
-	kit.expect(mesh.get_blend_shape_count() == actor.SHAPES.size() + actor.ENDS.size() and mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED, "形状表里登记几种，模型就带几种形变")
+	kit.expect(mesh.get_blend_shape_count() == actor.SHAPES.size() + actor.ENDS.size() + actor.DENTS.size() and mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED, "形状表里登记几种，模型就带几种形变")
 	var arrays := mesh.surface_get_arrays(0)
 	var ball := SphereMesh.new()
 	kit.expect(_outward(arrays) > 0.99 and signf(_facing(arrays)) == signf(_facing(ball.get_mesh_arrays())), "外皮朝外，正反面和引擎自带的球一致")
