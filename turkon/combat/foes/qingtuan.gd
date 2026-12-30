@@ -1,16 +1,14 @@
-extends "boss.gd"
+extends "leaper.gd"
 ## 青团的三招，外形各不相同：一团、一线、一条。招式的身体动作决定走哪一套：
-## slam 跳跃碾压——lift 大于零的一段是一跳，它前面那段压扁蓄力；
+## slam 跳跃碾压——见 leaper.gd；
 ## thrust 拉丝弹射——lob 段瞄准，draw 段丝已经粘住、越绷越紧，thrust 段沿着丝弹过去；
-## spin 搓条横扫——搓成长条以后越转越快，同时慢一拍地追着人走，参数在打击的 whirl 里。
+## spin 搓条横扫——搓成长条以后越转越快，同时慢一拍地追着人走，参数在打击的 whirl 里；
+##   开转那一步往他要逃的那边丢一块粘脚的地毯，参数在 whirl 的 goo 里，铺在哪里见 goo_layer.gd。
 ## 时刻全在招式数据里，这里只管每一步站在哪、朝哪、身子盖住哪一段。
 
-## 贴墙留的缝。
-const GAP := 0.06
-## 直着跳不到时，依次试这些偏角，取离目标最近的落点。
-const DETOURS: Array[float] = [0.35, -0.35, 0.7, -0.7, 1.1, -1.1]
-## 空中位移在这一跳的前几成走完，剩下的时间悬在落点上方往下砸。
-const GLIDE := 0.8
+const Goo = preload("../goo.gd")
+const GooLayer = preload("goo_layer.gd")
+
 ## 丝粘在玩家身后多远、往一边偏多少。偏一点，三次才不会在同一条线上来回；线仍然压着玩家。
 ## 同一招里一直往自己的同一侧偏，折出来的角才够大；下一回换另一侧。
 const BEHIND := 2.5
@@ -22,32 +20,20 @@ const HALFWAY := 0.5
 ## 长条被墙挡短以后，每步最多长回这么多。
 const REGROW := 0.3
 
-## 这一跳砸在哪里，或丝粘在哪里。蓄力时每步更新，离地或甩出去以后不变。
-var landing := Vector3.ZERO
-var takeoff := Vector3.ZERO
 ## 搓成长条时，右手和左手两头各能伸多长。平时等于招式的 reach，碰到墙就短。
 var arms := Vector2.ZERO
 ## 现在每秒转多少度，正在往哪边冲、多快。
 var spin := 0.0
 var rush := Vector3.ZERO
 
-var _segment := -1
 var _fold := 1.0
 ## 要追的人最近每一步站在哪里，最早的在前。
 var _trail: Array[Vector3] = []
+## 这次横扫丢出去的地毯。
+var _goo: Goo
 
 
 # --- 给画面和战斗世界问的 -----------------------------------------------
-
-## 正在空中。
-func airborne() -> bool:
-	return state == State.ATTACK and run != null and _lift(run.segment_index()) > 0.0
-
-
-## 正在压扁或在空中，也就是地上该画落点。
-func hopping() -> bool:
-	return airborne() or (state == State.ATTACK and _crouching())
-
 
 ## 拉丝弹射里正走到哪一段，不在这一招时是空的。
 func slinging() -> String:
@@ -97,6 +83,10 @@ func contact_active() -> bool:
 func step() -> void:
 	var before := global_position
 	super()
+	# 转完了，或半路被打断，地毯都跟着化掉。
+	if _goo != null and not (rolling() and run.clock <= run.def.last_close()):
+		_goo.melt()
+		_goo = null
 	if state != State.ATTACK:
 		return
 	for i in run.def.strikes.size():
@@ -112,7 +102,6 @@ func step() -> void:
 
 func _begin(action: AttackRun.ActionDef) -> void:
 	super(action)
-	_segment = -1
 	_fold = -_fold
 	arms = Vector2.ZERO
 	spin = 0.0
@@ -122,8 +111,7 @@ func _begin(action: AttackRun.ActionDef) -> void:
 
 func _attack() -> Vector3:
 	run.advance(battle)
-	var fresh := run.segment_index() != _segment
-	_segment = run.segment_index()
+	var fresh := _fresh()
 	var motion := Vector3.ZERO
 	match run.def.gesture:
 		"thrust":
@@ -135,69 +123,6 @@ func _attack() -> Vector3:
 	if run.finished():
 		recover()
 	return motion
-
-
-# --- 跳跃碾压 -----------------------------------------------------------
-
-func _hop(fresh: bool) -> Vector3:
-	var motion := Vector3.ZERO
-	if airborne():
-		if fresh:
-			takeoff = global_position
-		var t := float(run.segment_clock()) / run.segment_ticks()
-		motion = takeoff.lerp(landing, smoothstep(0.0, GLIDE, t)) - global_position
-	elif _crouching():
-		if fresh:
-			landing = global_position
-			chase_next()
-		track(9.0)
-		if target != null:
-			landing = spot_for(ahead_of(target, run.def.lead * _ticks_of(run.segment_index() + 1)))
-	for strike in run.def.strikes:
-		if strike.shape == StrikeDef.Shape.RING and run.clock == strike.open_tick:
-			battle.note(&"slam", {"foe": self, "at": global_position, "strike": strike})
-	return motion
-
-
-## 这一段压扁着，下一段就要起跳。
-func _crouching() -> bool:
-	return run != null and run.clock > 0 and _lift(run.segment_index()) <= 0.0 and _lift(run.segment_index() + 1) > 0.0
-
-
-## 第 index 段一共几步。
-func _ticks_of(index: int) -> int:
-	var parts := run.def.segments
-	return (parts[index + 1].from_tick if index + 1 < parts.size() else run.def.total_ticks + 1) - parts[index].from_tick
-
-
-func _lift(index: int) -> float:
-	return run.def.segments[index].lift if index >= 0 and index < run.def.segments.size() else 0.0
-
-
-## 朝 goal 跳能落到哪里：不超过 aim_reach，整条路上身子都不碰墙和摆设，所以落点一定站得下。
-func spot_for(goal: Vector3) -> Vector3:
-	var from := global_position
-	var way := Vector3(goal.x - from.x, 0.0, goal.z - from.z)
-	var length := minf(way.length(), run.def.aim_reach)
-	if length < 0.05:
-		return from
-	way = way.normalized()
-	var best := _sweep(from, way * length)
-	if best.distance_to(from) >= length - 0.01:
-		return best
-	for turn in DETOURS:
-		var spot := _sweep(from, way.rotated(Vector3.UP, turn) * length)
-		if spot.distance_to(goal) < best.distance_to(goal) - 0.05:
-			best = spot
-	return best
-
-
-func _sweep(from: Vector3, motion: Vector3) -> Vector3:
-	var hit := KinematicCollision3D.new()
-	if not test_move(Transform3D(Basis.IDENTITY, from), motion, hit):
-		return from + motion
-	var free := maxf(Vector3(hit.get_travel().x, 0.0, hit.get_travel().z).length() - GAP, 0.0)
-	return from + motion.normalized() * free
 
 
 # --- 拉丝弹射 -----------------------------------------------------------
@@ -261,6 +186,8 @@ func _roll() -> Vector3:
 		track(9.0)
 	elif clock <= strike.close_tick:
 		_chase(whirl, smoothstep(0.0, 1.0, (clock - off) / whirl.chase_ramp_ticks) * left)
+	if clock == strike.open_tick and whirl.goo != null and target != null:
+		_goo = _lay(whirl.goo)
 	if clock >= strike.open_tick and clock <= strike.close_tick:
 		var going := clock - strike.open_tick + 1
 		spin = lerpf(whirl.spin_from, whirl.spin_to, pow(clampf(float(going) / whirl.ramp_ticks, 0.0, 1.0), 1.5)) * smoothstep(0.0, 1.0, left)
@@ -271,6 +198,23 @@ func _roll() -> Vector3:
 	var right := Vector3.UP.cross(facing)
 	arms = Vector2(_arm(arms.x, right, strike.reach), _arm(arms.y, -right, strike.reach))
 	return rush * DT
+
+
+## 往追的那个人正要逃的方向丢一块地毯。他站着不动，或正朝这边来，就按离开首领的方向算。
+func _lay(kind: Goo.GooDef) -> Goo:
+	var prey := target.global_position
+	var pace := pace_of(target)
+	var away := Vector3(prey.x - global_position.x, 0.0, prey.z - global_position.z)
+	away = away.normalized() if away.length() > 0.05 else -facing
+	var way := pace.normalized() if pace.length() > 0.5 else away
+	if way.dot(away) < -0.2:
+		way = away
+	var goo := GooLayer.plan(battle, global_position, prey, way, ahead_of(target, kind.flight_ticks), _fold, kind)
+	if goo != null:
+		goo.owner = self
+		battle.goos.append(goo)
+		battle.note(&"goo", {"goo": goo})
+	return goo
 
 
 ## 往他刚才站的地方滚。速度只能一点点改，所以他急转弯时会冲过头。

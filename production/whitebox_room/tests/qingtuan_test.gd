@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_ring_hits_once()
 	_ring_and_dodge()
 	_order()
+	_linked_moves()
 	_hop_locks()
 	_hop_leads()
 	_hop_wave_hits()
@@ -36,10 +37,15 @@ func _initialize() -> void:
 	_sling_follows_the_thread()
 	_sling_folds()
 	_sling_reads()
+	# 这几项量的是转和追本身，先把粘脚地毯收起来；地毯由 goo_test.gd 另测。
+	var whirl: Resource = named(&"qingtuan_roll").strikes[0].whirl
+	var carpet: Resource = whirl.goo
+	whirl.goo = null
 	_roll_speeds_up()
 	_roll_sweeps()
 	_roll_hunts()
 	_roll_and_dodge()
+	whirl.goo = carpet
 	_last_drop()
 	_changes_from_anywhere()
 	_wave_paint()
@@ -337,6 +343,64 @@ func _ring_and_dodge() -> void:
 
 # --- 出招顺序 -----------------------------------------------------------
 
+## 名单里标了连着打的几招，换多少种子、打多少轮都不拆开。
+func _linked_moves() -> void:
+	const JUMP := &"qingtuan_triple"
+	const SLING := &"qingtuan_sling"
+	const ROLL := &"qingtuan_roll"
+	# 真打：每个种子打四轮，看实际出手的先后。
+	var played := []
+	for seed_value in range(1, 7):
+		var b := boss(4.0)
+		b.rng.seed = seed_value
+		var foe: Foe = b.foes[0]
+		var order := []
+		var last: RefCounted
+		var spent := 0
+		while spent < 4:
+			b.step([])
+			if foe.run != null and foe.run != last:
+				last = foe.run
+				order.append(foe.run.def.id)
+			spent += noted(b, &"spent").size()
+		played.append(order)
+		b.free()
+	var kept := played.all(func(order: Array) -> bool:
+		return order.size() == 12 and order.slice(0, 3) == [&"qingtuan_hop", SLING, ROLL] and range(3, 12).all(func(i: int) -> bool: return order[i] != JUMP or order[i + 1] == SLING))
+	kit.expect(kept, "六个种子各打四轮：第一轮不变，之后三连跳下一招总是弹射")
+	# 只发名单，不打：种子和轮数多得多。
+	var seen := _dealt(QINGTUAN)
+	var total := 0
+	for count: int in seen.values():
+		total += count
+	kit.expect(seen.size() == 2 and seen.has([JUMP, SLING, ROLL]) and seen.has([ROLL, JUMP, SLING]), "四十个种子共 %d 轮只有两种顺序，横扫在后 %d 轮、在前 %d 轮" % [total, seen.get([JUMP, SLING, ROLL], 0), seen.get([ROLL, JUMP, SLING], 0)])
+	# 标记写在数据里，不认青团：换一对、反过来写，照样连着；不写就全部打乱。
+	var other: Resource = QINGTUAN.duplicate()
+	other.linked = [ROLL, JUMP] as Array[StringName]
+	seen = _dealt(other)
+	kit.expect(seen.size() == 2 and seen.has([ROLL, JUMP, SLING]) and seen.has([SLING, ROLL, JUMP]), "换成别的两招连着，也按标记里的先后")
+	other = QINGTUAN.duplicate()
+	other.linked = [] as Array[StringName]
+	kit.expect(_dealt(other).size() == 6, "没有标记的首领照旧全部打乱，六种顺序都有")
+
+
+## 四十个种子各发十三轮名单，数第二轮起每种顺序出现几次。
+func _dealt(def: Resource) -> Dictionary:
+	var seen := {}
+	for seed_value in 40:
+		var b := boss(4.0)
+		b.rng.seed = seed_value
+		var foe: Foe = b.foes[0]
+		foe.def = def
+		for i in 13:
+			foe._deal_round()
+			if i > 0:
+				var order: Array = foe.queue.map(func(a: Resource) -> StringName: return a.id)
+				seen[order] = seen.get(order, 0) + 1
+		b.free()
+	return seen
+
+
 func _order() -> void:
 	var b := boss(4.0)
 	# 别的近战已经占满出手名额，也不该让它等。
@@ -377,7 +441,8 @@ func _order() -> void:
 	var later := rounds.slice(1)
 	kit.expect(rounds[0] == [&"qingtuan_hop", &"qingtuan_sling", &"qingtuan_roll"], "第一轮固定是单跳、拉丝弹射、搓条横扫")
 	kit.expect(later.size() == 7 and later.all(func(r: Array) -> bool: return r.size() == 3 and names.all(func(n: StringName) -> bool: return r.has(n))) and spent == rounds.size(), "之后每轮三连跳、弹射、横扫各一次，打完累瘫一次")
-	kit.expect(later.any(func(r: Array) -> bool: return r != names), "后面的轮次会打乱")
+	var linked := later.all(func(r: Array) -> bool: return r.find(&"qingtuan_sling") == r.find(&"qingtuan_triple") + 1)
+	kit.expect(linked and later.any(func(r: Array) -> bool: return r[0] == &"qingtuan_roll") and later.any(func(r: Array) -> bool: return r[2] == &"qingtuan_roll"), "三连跳后面固定接拉丝弹射，横扫有时在前、有时在后")
 	kit.expect(idle_worst <= 1, "招与招之间不停手，也不等别的敌人让出名额：最多空 %d 步" % idle_worst)
 	kit.expect(waves.count(1) == rounds.size() and waves.max() == 1 and slams == 1 + later.size() * 3, "每轮只有跳跃碾压放一圈波，三连跳砸三次")
 	b.free()
@@ -847,7 +912,7 @@ func _count_kills(b: Battle) -> Array:
 		b.triggers.hold(0, Kit.Rule.make({"id": &"coin", "on": &"kill_reward", "effect": &"gold", "value": 5.0}))]
 
 
-## 血条最低锁在 1 滴：不算击杀，转换时打不动，演完才真正倒下，只算一次击杀。
+## 血条最低锁在 1 滴：不算击杀，转换时打不动，演完换第二阶段上场。之后的事见 bowl_test.gd。
 func _last_drop() -> void:
 	var b := boss(4.0)
 	var foe: Foe = b.foes[0]
@@ -864,7 +929,7 @@ func _last_drop() -> void:
 	var steady := true
 	var count := 1
 	var at := foe.global_position
-	while not b.foes.is_empty() and count < 1000:
+	while b.foes.has(foe) and count < 1000:
 		if foe.state == S.CHANGING:
 			lost += poke(b, foe, 99.0, 1e6)
 			steady = steady and foe.global_position == at and not foe.vulnerable()
@@ -873,13 +938,13 @@ func _last_drop() -> void:
 		count += 1
 		harmed += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.target is Fighter).size()
 	kit.expect(lost == 0.0 and steady and harmed == 0, "转换期间打不动，也不伤人")
-	kit.expect(count == QINGTUAN.change_ticks and noted(b, &"foe_down").size() == 1, "演满 %d 步才倒下" % count)
-	kit.expect(kills[0].fired == 1 and kills[1].fired == 1, "真正倒下时，击杀和奖励各算一次")
+	kit.expect(count == QINGTUAN.change_ticks and noted(b, &"foe_left").size() == 1 and noted(b, &"foe_down").is_empty() and b.foes[0].def == QINGTUAN.next_phase, "演满 %d 步，换第二阶段上场" % count)
+	kit.expect(kills[0].fired == 0 and kills[1].fired == 0, "旧身体离场不算击杀，也没有奖励")
 	b.free()
-	# 没写转换时长的首领和普通敌人照旧一下打倒。
+	# 没有下一阶段的首领和普通敌人照旧一下打倒。
 	var c := boss(4.0)
 	var plain := only(c, QINGTUAN.attacks)
-	plain.def.change_ticks = 0
+	plain.def.next_phase = null
 	poke(c, plain, 0.0, 1e6)
 	c.step([])
 	kit.expect(c.foes.is_empty() and noted(c, &"foe_down").size() == 1, "没有下一阶段的照旧直接倒下")
@@ -1326,9 +1391,16 @@ func _whole_room() -> void:
 		if t % 20 == 0:
 			await process_frame
 	kit.expect(s.rooms[0].phase != s.rooms[0].Phase.CLEARED and last.state == S.CHANGING and last.hp == 1.0, "血条打空后先演转换，门还没开")
-	for t in QINGTUAN.change_ticks:
+	for t in QINGTUAN.change_ticks + 260:
 		room.advance()
 		if t % 20 == 0:
 			await process_frame
-	kit.expect(s.rooms[0].phase == s.rooms[0].Phase.CLEARED and s.battle.waves.is_empty(), "打倒后清场开门")
+	var bowls: Array = s.battle.foes.filter(func(foe: Foe) -> bool: return foe.def == QINGTUAN.next_phase)
+	kit.expect(s.rooms[0].phase != s.rooms[0].Phase.CLEARED and bowls.size() == 1 and room.foe_views.size() == s.battle.foes.size(), "接着打第二阶段，门还是关着，场上每个身体都有画面")
+	poke(s.battle, bowls[0], 0.0, 1e6)
+	for t in 100:
+		room.advance()
+		if t % 20 == 0:
+			await process_frame
+	kit.expect(s.rooms[0].phase == s.rooms[0].Phase.CLEARED and s.battle.waves.is_empty() and room.foe_views.keys().all(func(foe: Foe) -> bool: return foe.def.practice), "第二阶段打倒后清场开门，画面也收干净")
 	room.free()

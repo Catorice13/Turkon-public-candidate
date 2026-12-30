@@ -1,10 +1,12 @@
 extends CharacterBody3D
 ## 敌人共用的移动、时间线和受击处理。特殊行为由定义选取子类。
 
-## BROKEN 是精英和首领被打空韧性，SPENT 是首领打完一轮自己累瘫，CHANGING 是首领血条打空后转换阶段。
-enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT, CHANGING }
+## BROKEN 是精英和首领被打空韧性，SPENT 是首领打完一轮自己累瘫，CHANGING 是首领血条打空后转换阶段，
+## CRACKED 是屏障被打碎后瘫倒，OPENING 是首领上场后还没开打。
+enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT, CHANGING, CRACKED, OPENING }
 
 const FoeDef = preload("data/foe_def.gd")
+const Vitals = preload("vitals.gd")
 const AttackRun = preload("attack_run.gd")
 const DT := 1.0 / 60.0
 const ENTER_TICKS := 40
@@ -16,14 +18,42 @@ var def: FoeDef
 var battle: Node
 var state := State.ENTER
 var state_ticks := 0
-var hp := 0.0
-var poise := 0.0
+## 血量和韧性。几个身体可以共用一份，下面这几个数都从里面读。
+var vitals := Vitals.new()
+var hp: float:
+	get:
+		return vitals.hp
+	set(value):
+		vitals.hp = value
+var poise: float:
+	get:
+		return vitals.poise
+	set(value):
+		vitals.poise = value
+## 破过几次韧；这一次一共倒多久、还剩多久。
+var breaks: int:
+	get:
+		return vitals.breaks
+	set(value):
+		vitals.breaks = value
+var broken_ticks: int:
+	get:
+		return vitals.broken_ticks
+	set(value):
+		vitals.broken_ticks = value
+var broken_left: int:
+	get:
+		return vitals.broken_left
+	set(value):
+		vitals.broken_left = value
+## 累瘫或破盾这一次一共躺多久。
+var down_ticks := 0
+## 谁把它叫出来的。那个倒下，它跟着散掉。
+var keeper: Node3D
+## 被别的形态换下去了，这一步结束就离场，不算倒下。
+var leaving := false
 ## 普通敌人硬直过后，还有多少步不会再被打断。
 var steady := 0
-## 破过几次韧；这一次一共倒多久、还剩多久。
-var breaks := 0
-var broken_ticks := 0
-var broken_left := 0
 var facing := Vector3.FORWARD
 var run: AttackRun
 var target: Node3D
@@ -47,6 +77,7 @@ var _side := 1.0
 
 func setup(definition: FoeDef, rng: RandomNumberGenerator) -> void:
 	def = definition
+	vitals.bodies.append(self)
 	hp = def.max_hp
 	poise = def.poise
 	rest = rng.randi_range(def.rest_ticks.x, def.rest_ticks.y)
@@ -64,12 +95,34 @@ func setup(definition: FoeDef, rng: RandomNumberGenerator) -> void:
 	add_child(collider)
 
 
+## 和 lead 共用一条血、一条韧性。自己原来那份不要了。
+func join(lead: Node3D) -> void:
+	vitals = lead.vitals
+	vitals.bodies.append(self)
+	lead.joined(self)
+
+
+## 有另一个身体加进来共用这条血。
+func joined(_mate: Node3D) -> void:
+	pass
+
+
 func radius() -> float:
 	return def.radius
 
 
 func alive() -> bool:
-	return hp > 0.0
+	return vitals.hp > 0.0
+
+
+## 没有倒下，但这一步结束就该离场。
+func gone() -> bool:
+	return leaving or (is_instance_valid(keeper) and not keeper.alive())
+
+
+## 血条上画多少。平时就是血量。
+func hp_shown() -> float:
+	return hp
 
 
 func vulnerable() -> bool:
@@ -99,7 +152,7 @@ func step() -> void:
 		return
 	flash = maxi(flash - 1, 0)
 	# 破韧自己走表：顿帧和冻结都不会让它停住或提前结束。
-	if state == State.BROKEN:
+	if state == State.BROKEN and vitals.leads(self):
 		_mend()
 	if frozen > 0:
 		frozen -= 1
@@ -119,7 +172,7 @@ func step() -> void:
 		match state:
 			State.ENTER:
 				if state_ticks >= ENTER_TICKS:
-					_enter(State.ROAM)
+					_arrive()
 			State.ROAM:
 				motion = _roam()
 			State.ATTACK:
@@ -128,9 +181,9 @@ func step() -> void:
 				if state_ticks >= def.stagger_ticks:
 					_brace()
 					_enter(State.ROAM)
-			State.SPENT:
-				if state_ticks >= def.spent_ticks:
-					_enter(State.ROAM)
+			State.SPENT, State.CRACKED:
+				if state_ticks >= down_ticks:
+					_wake()
 	var before := global_position
 	var slide: float = battle.floor_speed(before)
 	if state == State.ROAM and slide > 0.0:
@@ -138,7 +191,7 @@ func step() -> void:
 		motion = _glide
 	else:
 		_glide = motion if state == State.ROAM else Vector3.ZERO
-	battle.travel(self, motion + (push + swept) * DT)
+	battle.travel(self, motion + _drift() + (push + swept) * DT)
 	swept = Vector3.ZERO
 	last_motion = global_position - before
 
@@ -146,6 +199,28 @@ func step() -> void:
 func _enter(next: State) -> void:
 	state = next
 	state_ticks = 0
+
+
+## 落地了，可以开打。
+func _arrive() -> void:
+	_enter(State.ROAM)
+
+
+## 躺够了，站起来。
+func _wake() -> void:
+	_enter(State.ROAM)
+
+
+## 不管在做什么都会有的自己的移动，比如飘着的。
+func _drift() -> Vector3:
+	return Vector3.ZERO
+
+
+## 累瘫或破盾，躺 ticks 步。
+func _lie_down(how: State, ticks: int) -> void:
+	run = null
+	down_ticks = ticks
+	_enter(how)
 
 
 func _roam() -> Vector3:
@@ -321,9 +396,9 @@ func _break_length() -> int:
 	return def.break_for(breaks) + _down_left()
 
 
-## 不算破韧，本来还要在地上躺多久。累瘫、以后的破盾各记各的，在这里相加；它们都不妨碍削韧。
+## 不算破韧，本来还要在地上躺多久。累瘫和破盾都在这里算；它们都不妨碍削韧。
 func _down_left() -> int:
-	return maxi(def.spent_ticks - state_ticks, 0) if state == State.SPENT else 0
+	return maxi(down_ticks - state_ticks, 0) if state == State.SPENT or state == State.CRACKED else 0
 
 
 ## 韧性条从空慢慢长满，长满就醒。
@@ -331,4 +406,4 @@ func _mend() -> void:
 	broken_left -= 1
 	poise = def.poise * (1.0 - float(broken_left) / broken_ticks)
 	if broken_left <= 0:
-		_enter(State.ROAM)
+		_wake()

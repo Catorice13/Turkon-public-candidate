@@ -43,10 +43,37 @@ enum Rank { NORMAL, ELITE, BOSS }
 @export_group("Boss")
 ## 只在第一轮代替 attacks 的第一招。空着就照名单打。
 @export var opener: ActionDef
+## 打乱顺序时，这几招永远照这里的顺序连着打。写招的 id，空着就全部打乱。
+@export var linked: Array[StringName] = []
 ## 打完一轮招后自己累瘫多久。
 @export var spent_ticks := 150
-## 血条打空后，转换到下一阶段要演多久。大于 0 时血条最低锁在 1 滴，不算击杀，接着强制进入转换。
+## 上场后先演多久开场再开打，这段时间打不动，血条慢慢涨满。0 是一落地就开打。
+@export var opening_ticks := 0
+
+@export_group("Phases")
+## 血条打空以后变成谁。填了它，血条最低锁在 1 滴，不算击杀，演完 change_ticks 就换它上场。
+@export var next_phase: FoeDef
 @export var change_ticks := 0
+
+@export_group("Bodies")
+## 和它一起上场、共用它这条血和韧性的其他身体。血量和韧性以它写的为准。
+## 不想共用的别写在这里，和平时一样各自上场就有各自的血条。
+@export var bodies: Array[FoeDef] = []
+## 两个身体搭档出招时：前一个打到几成，后一个才接上。
+@export_range(0.0, 1.0, 0.05) var overlap := 0.5
+## 两边真正伤人的时刻至少错开几步，免得同时封死退路。
+@export var apart_ticks := 16
+## 开场、醒来以后歇几步再开始下一轮。
+@export var gather_ticks := 36
+
+@export_group("Shield")
+## 屏障几层，每多一名玩家再加几层。0 是没有。还在时不掉血也不削韧，武器每打中一次掉一层。
+@export var shield_layers := 0
+@export var shield_each := 0
+## 同一名玩家至少隔几步才能再打掉一层。可乐喷得最快时隔四步多，不能比它长。
+@export var shield_gap_ticks := 4
+## 屏障打碎以后瘫倒多久。醒来时屏障整个长回来。
+@export var crack_ticks := 200
 
 @export_group("Dummy")
 ## 木桩：照常挨打、死亡、触发战斗效果，但不给任何带得走的好处，也不影响清场。

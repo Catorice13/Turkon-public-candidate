@@ -1,0 +1,238 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/shockwave_def.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+[ext_resource type="Script" path="res://combat/data/fan_def.gd" id="fan"]
+[ext_resource type="Script" path="res://combat/foes/qingtuan_bowl.gd" id="bowl"]
+[ext_resource type="Resource" path="res://combat/content/peanut_heart.tres" id="heart"]
+
+[sub_resource type="Resource" id="sesame"]
+script = ExtResource("shot")
+id = &"sesame"
+look = &"sesame"
+speed = 10.0
+radius = 0.13
+life_ticks = 70
+damage = 10.0
+poise = 0.0
+knockback = 0.15
+
+[sub_resource type="Resource" id="spread"]
+script = ExtResource("fan")
+cells = 5
+cell_deg = 26.0
+per_cell = 4
+first_gap = 1
+gap_step = 1
+warn_ticks = 34
+
+[sub_resource type="Resource" id="pour1"]
+script = ExtResource("strike")
+shape = 8
+open_tick = 48
+close_tick = 48
+hold_ticks = 0
+reach = 0.8
+cuts_shots = false
+shot = SubResource("sesame")
+fan = SubResource("spread")
+
+[sub_resource type="Resource" id="pour2"]
+script = ExtResource("strike")
+shape = 8
+open_tick = 102
+close_tick = 102
+hold_ticks = 0
+reach = 0.8
+cuts_shots = false
+shot = SubResource("sesame")
+fan = SubResource("spread")
+
+[sub_resource type="Resource" id="pour3"]
+script = ExtResource("strike")
+shape = 8
+open_tick = 156
+close_tick = 156
+hold_ticks = 0
+reach = 0.8
+cuts_shots = false
+shot = SubResource("sesame")
+fan = SubResource("spread")
+
+[sub_resource type="Resource" id="bowl_sesame"]
+script = ExtResource("action")
+id = &"bowl_sesame"
+label = "撒芝麻"
+gesture = "lob"
+strikes = Array[ExtResource("strike")]([SubResource("pour1"), SubResource("pour2"), SubResource("pour3")])
+commit_tick = 14
+total_ticks = 186
+chain_tick = 186
+cancel_tick = 186
+lunge = 0.0
+aim_reach = 10.0
+
+[sub_resource type="Resource" id="splash"]
+script = ExtResource("wave")
+id = &"splash"
+start = 0.74
+reach = 11.0
+speed = 6.0
+band = 0.35
+damage = 12.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="one_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 64
+close_tick = 66
+damage = 14.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.3
+cuts_shots = false
+
+[sub_resource type="Resource" id="one_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 70
+close_tick = 70
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("splash")
+
+[sub_resource type="Resource" id="one_squash"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+lead = 0.6
+
+[sub_resource type="Resource" id="one_air"]
+script = ExtResource("segment")
+from_tick = 30
+gesture = "slam"
+lift = 1.1
+
+[sub_resource type="Resource" id="one_land"]
+script = ExtResource("segment")
+from_tick = 64
+gesture = "slam"
+
+[sub_resource type="Resource" id="two_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 122
+close_tick = 124
+damage = 14.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.3
+cuts_shots = false
+
+[sub_resource type="Resource" id="two_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 128
+close_tick = 128
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("splash")
+
+[sub_resource type="Resource" id="two_squash"]
+script = ExtResource("segment")
+from_tick = 76
+gesture = "slam"
+lead = 0.6
+
+[sub_resource type="Resource" id="two_air"]
+script = ExtResource("segment")
+from_tick = 88
+gesture = "slam"
+lift = 1.1
+
+[sub_resource type="Resource" id="two_land"]
+script = ExtResource("segment")
+from_tick = 122
+gesture = "slam"
+
+[sub_resource type="Resource" id="last_slam"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 192
+close_tick = 194
+damage = 16.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.35
+cuts_shots = false
+
+[sub_resource type="Resource" id="last_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 198
+close_tick = 198
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("splash")
+
+[sub_resource type="Resource" id="last_squash"]
+script = ExtResource("segment")
+from_tick = 136
+gesture = "slam"
+lead = 0.0
+
+[sub_resource type="Resource" id="last_air"]
+script = ExtResource("segment")
+from_tick = 154
+gesture = "slam"
+lift = 1.1
+
+[sub_resource type="Resource" id="last_land"]
+script = ExtResource("segment")
+from_tick = 192
+gesture = "slam"
+
+[sub_resource type="Resource" id="bowl_skip"]
+script = ExtResource("action")
+id = &"bowl_skip"
+label = "打水漂"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("one_slam"), SubResource("one_wave"), SubResource("two_slam"), SubResource("two_wave"), SubResource("last_slam"), SubResource("last_wave")])
+segments = Array[ExtResource("segment")]([SubResource("one_squash"), SubResource("one_air"), SubResource("one_land"), SubResource("two_squash"), SubResource("two_air"), SubResource("two_land"), SubResource("last_squash"), SubResource("last_air"), SubResource("last_land")])
+commit_tick = 30
+total_ticks = 218
+chain_tick = 218
+cancel_tick = 218
+lunge = 0.0
+aim_reach = 8.0
+lead = 0.6
+
+[resource]
+script = ExtResource("foe")
+id = &"qingtuan_bowl"
+label = "青团碗 · 花生之心"
+description = "早市首领的第二阶段。外皮缩成一只装芝麻的碗，花生之心飘在远处，两个身体共用一条血、一条韧性。"
+effect = "碗：撒芝麻连撒三波扇形，跟着缺口走；打水漂连跳三下，每次碰水一圈冲击波。两边各自的两招打完就一起累倒，花生之心会落回碗里。韧性打空，碗受伤加五成。"
+rank = 2
+behavior = ExtResource("bowl")
+max_hp = 900.0
+radius = 0.74
+poise = 30.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("bowl_sesame"), SubResource("bowl_skip")])
+look = &"qingtuan_bowl"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 180
+opening_ticks = 180
+bodies = Array[ExtResource("foe")]([ExtResource("heart")])
+overlap = 0.5
+apart_ticks = 16
+gather_ticks = 36

@@ -6,7 +6,9 @@
 [ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
 [ext_resource type="Script" path="res://combat/data/shockwave_def.gd" id="wave"]
 [ext_resource type="Script" path="res://combat/data/whirl_def.gd" id="whirl"]
+[ext_resource type="Script" path="res://combat/data/goo_def.gd" id="goo"]
 [ext_resource type="Script" path="res://combat/foes/qingtuan.gd" id="qingtuan"]
+[ext_resource type="Resource" path="res://combat/content/qingtuan_bowl.tres" id="bowl"]
 
 [sub_resource type="Resource" id="ripple"]
 script = ExtResource("wave")
@@ -285,6 +287,24 @@ lunge = 0.0
 aim_reach = 11.0
 lead = 0.5
 
+[sub_resource type="Resource" id="carpet"]
+script = ExtResource("goo")
+flight_ticks = 24
+melt_ticks = 18
+slow = 0.6
+heavy = 0.32
+stretch = 0.9
+pull = 5.0
+recoil = 0.18
+recoil_ticks = 14
+radius = 1.25
+length = 3.0
+lap = 0.6
+margin = 0.5
+path_width = 1.8
+path_length = 4.0
+least_size = 0.6
+
 [sub_resource type="Resource" id="whirl"]
 script = ExtResource("whirl")
 spin_from = 60.0
@@ -295,6 +315,7 @@ chase_speed = 3.8
 chase_ramp_ticks = 30
 chase_grip = 5.0
 lag_ticks = 12
+goo = SubResource("carpet")
 
 [sub_resource type="Resource" id="turning"]
 script = ExtResource("strike")
@@ -336,6 +357,7 @@ radius = 0.85
 poise = 30.0
 weight = 12.0
 opener = SubResource("qingtuan_hop")
+linked = Array[StringName]([&"qingtuan_triple", &"qingtuan_sling"])
 attacks = Array[ExtResource("action")]([SubResource("qingtuan_triple"), SubResource("qingtuan_sling"), SubResource("qingtuan_roll")])
 attack_range = 100.0
 keep_range = Vector2(0, 100)
@@ -346,4 +368,5 @@ break_shrink = 0.8
 break_least_ticks = 120
 break_damage = 1.5
 spent_ticks = 150
+next_phase = ExtResource("bowl")
 change_ticks = 150

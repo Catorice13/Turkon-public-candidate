@@ -2,6 +2,8 @@ class_name WhirlDef
 extends Resource
 ## 越转越快、同时追着人走。时间单位为 60 Hz 物理步，长度为米，角度为度。
 
+const GooDef = preload("goo_def.gd")
+
 @export_group("Spin")
 ## 窗口打开时每秒转多少度，加速完以后每秒转多少度。
 @export var spin_from := 60.0
@@ -20,3 +22,7 @@ extends Resource
 @export_range(0.5, 60.0, 0.5) var chase_grip := 5.0
 ## 追的是他多少步以前站的地方。
 @export_range(0, 60) var lag_ticks := 12
+
+@export_group("Goo")
+## 开转时往人要逃的那边丢一块粘脚的东西，转完就化掉。空着就不丢。
+@export var goo: GooDef

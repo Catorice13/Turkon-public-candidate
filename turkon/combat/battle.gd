@@ -7,6 +7,7 @@ const Fighter = preload("fighter.gd")
 const Foe = preload("foe.gd")
 const Shot = preload("shot.gd")
 const Wave = preload("wave.gd")
+const Goo = preload("goo.gd")
 const AttackRun = preload("attack_run.gd")
 const WeaponPath = preload("weapon_path.gd")
 const PartyFrame = preload("party_frame.gd")
@@ -53,6 +54,8 @@ class Patch:
 	var expires: int
 
 var patches: Array[Patch] = []
+## 地上粘脚的东西。和打滑的 patches 分开记、分开算。
+var goos: Array[Goo] = []
 
 var _reporter := Reporter.new(self, triggers)
 var _effects := Effects.new(self, triggers)
@@ -78,17 +81,22 @@ func add_fighter(fighter: Fighter, at: Vector3) -> void:
 	fighter.global_position = at
 
 
-func add_foe(def: FoeDef, at: Vector3) -> Foe:
+## lead 是和它共用一条血的领头身体，平时空着。定义里写了 bodies 的，其余身体跟着一起上场。
+func add_foe(def: FoeDef, at: Vector3, lead: Foe = null) -> Foe:
 	var foe: Foe = def.behavior.new() if def.behavior != null else Foe.new()
 	foe.setup(def, rng)
 	foe.battle = self
 	foes.append(foe)
 	add_child(foe)
 	foe.global_position = at
+	if lead != null:
+		foe.join(lead)
 	var player := nearest_fighter(at)
 	if player != null and player.global_position.distance_to(at) > 0.1:
 		foe.facing = at.direction_to(player.global_position)
 	note(&"foe_enter", {"foe": foe})
+	for other in def.bodies:
+		add_foe(other, at, foe)
 	return foe
 
 
@@ -100,6 +108,10 @@ func step(frames: Array) -> void:
 	for i in range(patches.size() - 1, -1, -1):
 		if ticks > patches[i].expires:
 			patches.remove_at(i)
+	if not goos.is_empty():
+		for goo in goos:
+			goo.step()
+		goos = goos.filter(func(goo: Goo) -> bool: return not goo.over())
 	triggers.begin(ticks)
 	for fighter in fighters:
 		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
@@ -116,15 +128,20 @@ func step(frames: Array) -> void:
 	triggers.settle()
 	var fell := false
 	for foe: Foe in foes.duplicate():
-		if not foe.alive():
-			fell = true
-			foes.erase(foe)
+		var down := not foe.alive()
+		if not down and not foe.gone():
+			continue
+		fell = true
+		foes.erase(foe)
+		if down:
 			foe.on_down()
-			note(&"foe_down", {"foe": foe, "at": foe.global_position})
-			foe.queue_free()
+		# 共用一条血的几个身体一起倒，只算倒下一个。换了形态的、跟着主人散掉的，只是离场。
+		note(&"foe_down" if down and foe.vitals.leads(foe) else &"foe_left", {"foe": foe, "at": foe.global_position})
+		foe.queue_free()
 	# 清场以后，还在路上的冲击波不再伤人。
 	if fell and enemies_left() == 0:
 		waves.clear()
+		goos.clear()
 
 
 ## 一切事件的唯一出口：画面和触发系统看到的是同一件事。
@@ -142,6 +159,7 @@ func clear_foes() -> void:
 	waves.clear()
 	beams.clear()
 	patches.clear()
+	goos.clear()
 
 
 ## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
@@ -186,6 +204,16 @@ func floor_speed(at: Vector3) -> float:
 	return speed
 
 
+## 站在 at 的人脚下粘着什么，没粘住是空的。叠在一起时按最粘的算。
+## 粘住的时候不看冰面，两样不会互相抵消，见 fighter._travel。敌人不问这个，所以不受影响。
+func goo_at(at: Vector3) -> Goo.GooDef:
+	var worst: Goo.GooDef = null
+	for goo in goos:
+		if goo.sticks(at) and (worst == null or goo.def.heavy < worst.heavy):
+			worst = goo.def
+	return worst
+
+
 func reach_to_wall(at: Vector3, way: Vector3, length: float) -> float:
 	var wall := _wall_hit(at + CHEST, at + CHEST + way * length)
 	return length if wall.is_empty() else at.distance_to(wall.position - CHEST)
@@ -227,9 +255,10 @@ func nearest_downed(from: Fighter, reach: float) -> Fighter:
 func may_attack(foe: Foe) -> bool:
 	if foe.def.role != "brawler":
 		return clear_line(foe.global_position, foe.target.global_position)
+	# 首领有自己的节奏，不占小怪轮流上前的名额。
 	var busy := 0
 	for other in foes:
-		if other.def.role == "brawler" and other.state == Foe.State.ATTACK:
+		if other.def.rank != FoeDef.Rank.BOSS and other.def.role == "brawler" and other.state == Foe.State.ATTACK:
 			busy += 1
 	return busy <= living().size()
 
@@ -370,8 +399,8 @@ func _targets(team: StringName) -> Array:
 ## 结算一次打击窗口的一步，返回顿帧。
 func strike(run: AttackRun, index: int) -> int:
 	var s := run.def.strikes[index]
-	if s.shape in [StrikeDef.Shape.CONTACT, StrikeDef.Shape.SWEEP]:
-		# 接触和身子扫过在移动到新位置之后算。
+	if s.shape in [StrikeDef.Shape.CONTACT, StrikeDef.Shape.SWEEP] or s.cast_by_owner():
+		# 接触和身子扫过在移动到新位置之后算；带缺口的扇形之类由出招者自己放。
 		return 0
 	if s.shape == StrikeDef.Shape.WAVE:
 		if run.clock == s.open_tick:
@@ -709,6 +738,13 @@ func fan(owner: Node3D, def: ShotDef, reach: float, count: int, spread_deg: floa
 		var shot := _launch(def, owner.team, _muzzle(owner.global_position, way, reach) if ring else muzzle, way, owner)
 		fired.append(shot)
 	return fired
+
+
+## 朝给定的每个方向各发一颗，都从身子中间往外算。自己排方向的招用它，比如带缺口的扇形。
+func fire_along(run: AttackRun, s: StrikeDef, ways: Array[Vector3]) -> void:
+	for way in ways:
+		_sign(_launch(s.shot, run.owner.team, _muzzle(run.owner.global_position, way, s.reach), way, run.owner), run)
+	note(&"fire", {"owner": run.owner, "at": run.owner.global_position, "facing": run.owner.facing, "shot": s.shot})
 
 
 ## 贴墙开火时从墙前发出，不会把弹丸生成在墙后。

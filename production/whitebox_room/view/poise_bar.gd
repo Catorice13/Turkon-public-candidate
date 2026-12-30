@@ -11,6 +11,9 @@ const TIP := Color("fff3cf")
 
 static func draw(on: CanvasItem, box: Rect2, foe: Foe, clock: float) -> void:
 	var ratio := clampf(foe.poise / foe.def.poise, 0.0, 1.0)
+	if foe.hp > 0.0:
+		# 新形态开场时，跟着血条一起从空涨满。
+		ratio *= foe.hp_shown() / foe.hp
 	var broken := foe.state == Foe.State.BROKEN
 	match foe.def.look:
 		# &"qingtuan": 图案定下来以后接在这里。

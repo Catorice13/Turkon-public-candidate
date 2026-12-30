@@ -48,7 +48,8 @@ func register_surface(source: MeshInstance3D) -> void:
 
 func present(foe: Foe) -> void:
 	var next := NONE
-	if foe.alive() and foe.state != Foe.State.ENTER:
+	# 登场、转换和开场时打不动，也就不亮。
+	if foe.vulnerable():
 		if dangerous(foe):
 			next = WARNING
 		else:
@@ -79,8 +80,10 @@ static func dangerous(foe: Foe) -> bool:
 	if not foe.alive() or foe.state != Foe.State.ATTACK or foe.run == null:
 		return false
 	for strike in foe.run.def.strikes:
-		# 弹和冲击波放出去以后，危险在它们自己身上，不在敌人身上。
-		if strike.shape == Strike.Shape.WAVE or (strike.shape == Strike.Shape.SHOT and strike.beam == null):
+		# 弹、冲击波和水镜花生放出去以后，危险在它们自己身上，不在敌人身上。叫小的出来不伤人。
+		if strike.shape == Strike.Shape.SUMMON:
+			continue
+		if strike.shape in [Strike.Shape.WAVE, Strike.Shape.FAN, Strike.Shape.SEED] or (strike.shape == Strike.Shape.SHOT and strike.beam == null):
 			if _pending_shot(strike, foe.run.clock):
 				return true
 		elif foe.run.clock <= strike.close_tick:

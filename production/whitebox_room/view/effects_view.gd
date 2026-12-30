@@ -20,6 +20,7 @@ const MELT_SECONDS := 0.78
 const NumbersView = preload("numbers_view.gd")
 const MoveMarks = preload("move_marks.gd")
 const SauceShots = preload("sauce_shots.gd")
+const GooView = preload("goo_view.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
 const StrikeDef = preload("res://combat/data/strike_def.gd")
@@ -29,6 +30,8 @@ const SPLAT = preload("splat.gdshader")
 ## 道具造成的一切统一用青色，武器用暖白。
 const TRIGGER := Color("23b5a6")
 const WEAPON := Color("fff6e0")
+## 花生之心的屏障。
+const SHIELD := Color("ffd98a")
 const MAX_SPARKS := 256
 const MAX_RIBBONS := 4
 const MAX_SPLATS := 96
@@ -39,6 +42,8 @@ var battle: Battle
 var numbers := NumbersView.new()
 ## 分段招式的尘、风和斩痕。
 var moves := MoveMarks.new()
+## 粘脚的地毯。
+var carpets := GooView.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -114,6 +119,7 @@ func _init() -> void:
 		_ribbon_age.append(0.0)
 	add_child(numbers)
 	add_child(moves)
+	add_child(carpets)
 
 
 func setup(target: Battle) -> void:
@@ -167,6 +173,14 @@ func _make(look: StringName, radius: float) -> Node3D:
 			for i in 5:
 				root.add_child(Models.part(Models.ball(radius * 0.24), Models.paint(Color("7fae52"), 0.5), Vector3.UP.rotated(Vector3.RIGHT, i * 1.26) * radius * 0.86))
 			return root
+		&"sesame":
+			# 黑芝麻，外面一圈浅边，在浅色地面和绿皮上都看得清。
+			var grain := Models.part(Models.ball(radius), Models.paint(Color("2f2823"), 0.35))
+			grain.scale = Vector3(0.85, 0.6, 1.6)
+			var husk := Models.part(Models.ball(radius), Models.paint(Color("f1e2bd"), 0.5, 0.25), Vector3.DOWN * radius * 0.28)
+			husk.scale = Vector3(1.25, 0.8, 1.12)
+			grain.add_child(husk)
+			return grain
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -220,6 +234,7 @@ func show_off(at: Vector3) -> void:
 	_ribbon(at, at + Vector3.RIGHT)
 	numbers.show_off(at)
 	moves.show_off(at)
+	carpets.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -236,6 +251,7 @@ func rest() -> void:
 		ribbon.visible = false
 	numbers.rest()
 	moves.rest()
+	carpets.rest()
 
 
 func _exit_tree() -> void:
@@ -378,7 +394,10 @@ func present(delta: float) -> void:
 	for e in battle.events:
 		match e.kind:
 			&"hit":
-				if e.dealt:
+				if e.dealt and e.has("shield"):
+					# 被屏障挡下：不飘数字，剩几层看它身边那圈小片。
+					_burst(e.at + Vector3.UP * 1.15, 0.6, SHIELD, 0.14)
+				elif e.dealt:
 					_burst(e.at + Vector3.UP * 0.7, 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
 					numbers.damage(e)
 			&"cut":
@@ -411,6 +430,18 @@ func present(delta: float) -> void:
 					_spill(e.run)
 			&"foe_down":
 				_burst(e.at + Vector3.UP * 0.5, 1.1, Color("f7efe2"), 0.34)
+			&"foe_left":
+				_burst(e.at + Vector3.UP * 0.6, 2.4 if e.foe.leaving else 0.9, SHIELD if e.foe.leaving else Color("f7efe2"), 0.34)
+			&"foe_enter":
+				if e.foe.keeper != null:
+					_burst(e.foe.global_position + Vector3.UP * 0.2, 0.9, Color("c3e2e6"), 0.24)
+			&"cracked":
+				_burst(e.foe.global_position + Vector3.UP * 1.0, 1.9, SHIELD, 0.36)
+				numbers.word(e.foe.global_position, "破盾", NumbersView.Look.WORD)
+			&"shield_back":
+				_burst(e.foe.global_position + Vector3.UP * 1.1, 1.2, SHIELD, 0.26)
+			&"seed_burst":
+				_burst(e.at + Vector3.UP * 0.4, e.seed.def.radius * 1.3, Color("c3e2e6"), 0.26)
 			&"broken":
 				_burst(e.foe.global_position + Vector3.UP * 0.8, 1.6, Color("ffe08a"), 0.34)
 				numbers.word(e.foe.global_position, "破韧", NumbersView.Look.WORD)
@@ -440,6 +471,7 @@ func present(delta: float) -> void:
 	_show_ribbons(delta)
 	numbers.present(delta)
 	moves.present(battle.events, delta)
+	carpets.present(battle.goos, delta)
 
 
 func _show_melts(delta: float) -> void:

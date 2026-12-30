@@ -29,7 +29,8 @@ func _initialize() -> void:
 		var near := false
 		var red := false
 		var released := false
-		for i in 275:
+		# 有开场的首领要先演完才出招。
+		for i in 275 + def.opening_ticks:
 			battle.step([])
 			view.present(Kit.Battle.DT)
 			var state := view.edge.current

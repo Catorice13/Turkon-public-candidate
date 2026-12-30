@@ -401,8 +401,17 @@ func _react() -> void:
 				camera.shake(0.12)
 			&"changing":
 				camera.shake(0.16)
+			&"cracked":
+				camera.shake(0.12)
+			&"seed_burst":
+				camera.shake(0.06)
 			&"foe_down":
 				_drop(e.foe)
+			&"foe_left":
+				# 换了形态，或跟着主人散掉：画面照样收走，不算打倒。
+				_drop(e.foe)
+				if e.foe.leaving:
+					camera.shake(0.18)
 			&"room_locked":
 				hud.say("开战")
 			&"room_cleared":

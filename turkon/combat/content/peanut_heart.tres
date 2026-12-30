@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="FoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/seed_def.gd" id="seed"]
+[ext_resource type="Script" path="res://combat/data/summon_def.gd" id="summon"]
+[ext_resource type="Script" path="res://combat/foes/peanut_heart.gd" id="heart"]
+[ext_resource type="Resource" path="res://combat/content/xiao_qingtuan.tres" id="small"]
+
+[sub_resource type="Resource" id="peanut"]
+script = ExtResource("seed")
+follow_ticks = 50
+hold_ticks = 52
+radius = 0.95
+damage = 16.0
+knockback = 0.5
+
+[sub_resource type="Resource" id="plant1"]
+script = ExtResource("strike")
+shape = 9
+open_tick = 24
+close_tick = 24
+hold_ticks = 0
+cuts_shots = false
+seed = SubResource("peanut")
+
+[sub_resource type="Resource" id="plant2"]
+script = ExtResource("strike")
+shape = 9
+open_tick = 84
+close_tick = 84
+hold_ticks = 0
+cuts_shots = false
+seed = SubResource("peanut")
+
+[sub_resource type="Resource" id="plant3"]
+script = ExtResource("strike")
+shape = 9
+open_tick = 144
+close_tick = 144
+hold_ticks = 0
+cuts_shots = false
+seed = SubResource("peanut")
+
+[sub_resource type="Resource" id="heart_mirror"]
+script = ExtResource("action")
+id = &"heart_mirror"
+label = "水镜花生"
+gesture = "draw"
+strikes = Array[ExtResource("strike")]([SubResource("plant1"), SubResource("plant2"), SubResource("plant3")])
+commit_tick = 14
+total_ticks = 254
+chain_tick = 254
+cancel_tick = 254
+lunge = 0.0
+
+[sub_resource type="Resource" id="litter"]
+script = ExtResource("summon")
+foe = ExtResource("small")
+count = 3
+limit = 4
+limit_each = 1
+near = Vector2(3, 4.5)
+warn_ticks = 30
+
+[sub_resource type="Resource" id="scatter"]
+script = ExtResource("strike")
+shape = 10
+open_tick = 48
+close_tick = 48
+hold_ticks = 0
+cuts_shots = false
+summon = SubResource("litter")
+
+[sub_resource type="Resource" id="heart_summon"]
+script = ExtResource("action")
+id = &"heart_summon"
+label = "召唤小青团"
+gesture = "spin"
+strikes = Array[ExtResource("strike")]([SubResource("scatter")])
+commit_tick = 18
+total_ticks = 84
+chain_tick = 84
+cancel_tick = 84
+lunge = 0.0
+
+[resource]
+script = ExtResource("foe")
+id = &"peanut_heart"
+label = "花生之心"
+description = "从青团里迸出来的花生，外面裹着一层屏障。血条和韧性条与青团碗共用。"
+effect = "屏障还在时不掉血也不削韧，每打中一次掉一层。打碎后两边一起瘫倒，它从空中掉到地上。水镜花生：等倒影停住再走开。召唤小青团：先清掉，别让场面越来越挤。"
+rank = 2
+behavior = ExtResource("heart")
+role = "shooter"
+max_hp = 900.0
+radius = 0.55
+poise = 30.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("heart_mirror"), SubResource("heart_summon")])
+keep_range = Vector2(6.5, 9)
+look = &"peanut_heart"
+break_damage = 1.0
+opening_ticks = 180
+shield_layers = 12
+shield_each = 6
+shield_gap_ticks = 4
+crack_ticks = 200

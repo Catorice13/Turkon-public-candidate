@@ -10,6 +10,9 @@ const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
 const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const Qingtuan = preload("foes/qingtuan.gd")
+const QingtuanBowl = preload("foes/qingtuan_bowl.gd")
+const PeanutHeart = preload("foes/peanut_heart.gd")
+const SmallQingtuan = preload("foes/small_qingtuan.gd")
 const StandIn = preload("foes/stand_in.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
@@ -31,6 +34,8 @@ var _meshes: Array[MeshInstance3D] = []
 var _warn: MeshInstance3D
 var _paint := ShaderMaterial.new()
 var _actor: RefCounted
+## 地上的提示由它自己画，不用这里的通用预警圈。
+var _own_marks := false
 var _beam: Beam
 var _stride := 0.0
 
@@ -50,6 +55,12 @@ func setup(target: Foe) -> void:
 		_actor = Tea.new()
 	elif key == &"qingtuan":
 		_actor = Qingtuan.new(foe.def)
+	elif key == &"qingtuan_bowl":
+		_actor = QingtuanBowl.new()
+	elif key == &"peanut_heart":
+		_actor = PeanutHeart.new()
+	elif key == &"xiao_qingtuan":
+		_actor = SmallQingtuan.new(foe.def)
 	elif key in [&"lasagna", &"ice"]:
 		push_warning("缺少 %s 模型，暂用动作替身。" % key)
 		_actor = StandIn.new(key)
@@ -94,7 +105,8 @@ func setup(target: Foe) -> void:
 	_warn = Models.part(plane, _paint)
 	_warn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_warn)
-	if _actor is Qingtuan:
+	_own_marks = _actor != null and _actor.has_method("ground")
+	if _own_marks:
 		for mark in _actor.ground():
 			add_child(mark)
 
@@ -105,7 +117,7 @@ func show_off(with_frost := false) -> void:
 	edge.set_edge(Edge.WARNING)
 	_warn.visible = true
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
-	if _actor is Qingtuan:
+	if _own_marks:
 		_actor.show_off()
 	for mesh in _meshes:
 		mesh.material_overlay = _flash
@@ -194,8 +206,8 @@ func present(delta: float) -> void:
 
 func _show_warning(t: float, on: bool) -> void:
 	# 一招好几跳，地上的提示由它自己画。
-	_warn.visible = on and not _actor is Qingtuan
-	if _actor is Qingtuan:
+	_warn.visible = on and not _own_marks
+	if _own_marks:
 		return
 	var strike := foe.run.def.strikes[0]
 	var facing := foe.facing

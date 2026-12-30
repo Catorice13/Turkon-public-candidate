@@ -243,9 +243,17 @@ func step(events: Array, logic_ms: float) -> void:
 			&"broken":
 				line("%s 第 %d 次破韧，倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.nth, e.ticks / 60.0, e.foe.hp])
 			&"changing":
-				line("%s 血条打空，锁在 1 滴，进入转换 %.1f 秒（第二阶段还没做，演完就倒下）" % [e.foe.def.label, e.ticks / 60.0])
+				line("%s 血条打空，锁在 1 滴，进入转换 %.1f 秒，之后换第二阶段" % [e.foe.def.label, e.ticks / 60.0])
 			&"spent":
 				line("%s 打完一轮累瘫，剩 %.0f 血" % [e.foe.def.label, e.foe.hp])
+			&"cracked":
+				line("%s 的屏障打碎，瘫倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.ticks / 60.0, e.foe.hp])
+			&"shield_back":
+				line("%s 的屏障长回 %d 层" % [e.foe.def.label, e.foe.shield])
+			&"seeds":
+				_first("水镜花生")
+			&"seed_burst":
+				_first("水镜花生爆开")
 			&"wave":
 				_first("冲击波 " + e.wave.def.id)
 			&"fire":

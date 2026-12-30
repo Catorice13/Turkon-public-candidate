@@ -27,6 +27,8 @@ enum Goal {
 ## 这一段最高离地多少米、向前翻几圈。只影响画面，判定不分高度。
 @export var lift := 0.0
 @export var flips := 0.0
+## 只给首领的跳用：写在起跳前压扁的那一段，这一跳按目标的走向预判多少。负数照整招的 lead。
+@export var lead := -1.0
 
 @export_group("Travel")
 @export var goal := Goal.FRONT

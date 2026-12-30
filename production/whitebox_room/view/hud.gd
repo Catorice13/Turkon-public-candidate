@@ -82,7 +82,7 @@ func _draw() -> void:
 		_text(Vector2(x + 96, y + 43), "金币 %d" % fighter.gold, 14, Color("a8700f"), 104, false)
 		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
 		_over_head(fighter, tint)
-	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS)
+	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS and foe.vitals.leads(foe))
 	for i in chiefs.size():
 		_chief(chiefs[i], i)
 	for foe in session.battle.foes:
@@ -106,7 +106,7 @@ func _draw() -> void:
 		_text(Vector2(0, size.y * 0.20), note, 26, Color(ink, minf(_note_left * 2.0, 1.0)), size.x, true)
 
 
-## 首领：名字、血条，下面一条很细的韧性条。几个首领就往下排几组。
+## 首领：名字、血条，下面一条很细的韧性条。几个首领就往下排几组；几个身体共用一条血的只画一组。
 func _chief(foe: Node3D, row: int) -> void:
 	var wide := clampf(size.x * 0.46, 320.0, 680.0)
 	var x := (size.x - wide) * 0.5
@@ -118,8 +118,10 @@ func _chief(foe: Node3D, row: int) -> void:
 		_text(Vector2(x, y - 8), "破韧　伤害 ×%s" % String.num(foe.def.break_damage), 15, Color("a8700f"), wide, true)
 	elif foe.state == foe.State.CHANGING:
 		_text(Vector2(x, y - 8), "转换阶段", 15, Color("a8700f"), wide, true)
+	elif foe.state == foe.State.CRACKED:
+		_text(Vector2(x, y - 8), "破盾", 15, Color("a8700f"), wide, true)
 	# 登场时血条跟着它落下来一起涨满。
-	var shown: float = foe.hp / foe.def.max_hp
+	var shown: float = foe.hp_shown() / foe.def.max_hp
 	if foe.state == foe.State.ENTER:
 		shown *= smoothstep(0.0, 1.0, float(foe.state_ticks) / foe.ENTER_TICKS)
 	draw_rect(Rect2(x, y, wide, 13), Color(0, 0, 0, 0.22))

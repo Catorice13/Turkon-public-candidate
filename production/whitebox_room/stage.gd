@@ -16,6 +16,7 @@ const DUELS := {
 	"chocolate": preload("res://combat/content/chocolate.tres"),
 	"tea": preload("res://combat/content/tea.tres"),
 	"qingtuan": preload("res://combat/content/qingtuan.tres"),
+	"qingtuan2": preload("res://combat/content/qingtuan_bowl.tres"),
 }
 const THICK := 0.4
 const TALL := 3.0

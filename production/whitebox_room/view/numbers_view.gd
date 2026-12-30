@@ -121,7 +121,7 @@ func _put(at: Vector3, text: String, look: Look) -> int:
 ## 预热用：每种字号把会用到的字先画一遍。
 func show_off(at: Vector3) -> void:
 	for look: Look in STYLES:
-		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+金完美闪避", look)
+		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+金完美闪避破韧盾", look)
 
 
 func rest() -> void:

@@ -7,14 +7,12 @@ const Foe = preload("res://combat/foe.gd")
 const ActionDef = preload("res://combat/data/action_def.gd")
 const StrikeDef = preload("res://combat/data/strike_def.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
-const Models = preload("../models.gd")
 const Marks = preload("qingtuan_marks.gd")
+const Flow = preload("pose_flow.gd")
+const Dough = preload("dough.gd")
+const Hops = preload("hops.gd")
 
 const DT := 1.0 / 60.0
-const RINGS := 28
-const AROUND := 44
-## 姿势差收掉的快慢，约四分之一秒收完。
-const SETTLE := 18.0
 ## 长条直的那一段占多少顶点，剩下的给两头的圆头。
 const STRAIGHT := 0.6
 
@@ -25,22 +23,13 @@ const SHAPES := {&"sag": SAG, &"roll": ROLL, &"dart": DART}
 ## 长条两头各再伸长一米。跟着判定的 arms 走，不另编动作。
 const ENDS: Array[StringName] = [&"right", &"left"]
 
-## 一跳里画面用得到的几个时刻。
-class Hop:
-	extends RefCounted
-	var squash := 0
-	var takeoff := 0
-	var land := 0
-	var lift := 0.0
-	var reach := 0.0
-	## 不带波时是 -1。
-	var wave := -1
-	var wave_def: Resource
-
 var body := Node3D.new()
 var dough: MeshInstance3D
+var flow := Flow.new(_still())
 ## 现在的姿势，按上面的通道排。
-var shown := _still()
+var shown: PackedFloat32Array:
+	get:
+		return flow.shown
 var marks := Marks.new()
 
 var _radius := 0.85
@@ -49,13 +38,8 @@ var _long := 3.4
 var _thick := 0.36
 var _slim := 0.6
 var _arms := Vector2.ZERO
-var _speed := _zeros()
-var _gap := _zeros()
-var _gap_speed := _zeros()
 var _source: Array = []
 var _was_down := false
-var _jelly := 0.0
-var _jelly_speed := 0.0
 var _hops := {}
 var _curves := {}
 var _paint: StandardMaterial3D
@@ -90,20 +74,11 @@ static func _still() -> PackedFloat32Array:
 func build() -> Node3D:
 	dough = MeshInstance3D.new()
 	dough.name = "Dough"
-	dough.mesh = _mesh()
-	var paint := Models.paint(Color.WHITE, 0.42)
-	paint.vertex_color_use_as_albedo = true
-	paint.rim_enabled = true
-	paint.rim = 0.35
-	paint.rim_tint = 0.6
-	# 裂缝一直贴着，平时不亮；转换阶段时只调亮度，不换材质。
-	paint.emission_enabled = true
-	paint.emission = Color("ffb04a")
-	paint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	paint.emission_texture = _cracks()
-	paint.emission_energy_multiplier = 0.0
-	_paint = paint
-	dough.material_override = paint
+	var keys: Array[StringName] = []
+	keys.assign(SHAPES.keys() + ENDS)
+	dough.mesh = Dough.mesh(func(way: Vector3, key: StringName) -> Vector3: return _shape(key, way), keys, ENDS)
+	_paint = Dough.skin()
+	dough.material_override = _paint
 	body.add_child(dough)
 	return body
 
@@ -125,29 +100,13 @@ func pose(foe: Foe, clock: float, _gait: float) -> void:
 		_was_down = not _source.is_empty() and _source[0] == Foe.State.SPENT
 	var want := _wanted(foe, clock)
 	if _source.is_empty():
-		shown = want.duplicate()
-	elif source != _source:
-		for i in CHANNELS:
-			_gap[i] = shown[i] - want[i]
-			_gap_speed[i] = _speed[i]
+		flow.snap(want)
+	var changed := not _source.is_empty() and source != _source
 	_source = source
 	if foe.flash == 6:
-		_jelly_speed -= 0.9
-	_jelly_speed += (-420.0 * _jelly - 14.0 * _jelly_speed) * DT
-	_jelly += _jelly_speed * DT
-	var fade := exp(-SETTLE * DT)
-	for i in CHANNELS:
-		var pull := _gap_speed[i] + SETTLE * _gap[i]
-		_gap[i] = (_gap[i] + pull * DT) * fade
-		_gap_speed[i] = (_gap_speed[i] - SETTLE * pull * DT) * fade
-		var now := want[i] + _gap[i]
-		if i == UP:
-			now = maxf(now, 0.0)
-		elif i == TALL:
-			now = maxf(now, 0.3)
-		_speed[i] = (now - shown[i]) / DT
-		shown[i] = now
-	var tall := shown[TALL] + _jelly
+		flow.kick(-0.9)
+	flow.step(want, changed, {UP: 0.0, TALL: 0.3})
+	var tall := shown[TALL] + flow.jelly
 	var wide := 1.0 / sqrt(tall)
 	var rolled := clampf(shown[ROLL], 0.0, 1.0)
 	var facing := foe.facing
@@ -171,75 +130,45 @@ func _wanted(foe: Foe, clock: float) -> PackedFloat32Array:
 		Foe.State.ENTER:
 			var k := clampf(foe.state_ticks / 32.0, 0.0, 1.0)
 			out[UP] = 3.2 * (1.0 - k * k)
-			out[TALL] = _along([[0, 1.1], [31, 1.22], [34, 0.62], [40, 1.0]], foe.state_ticks)
+			out[TALL] = Flow.along([[0, 1.1], [31, 1.22], [34, 0.62], [40, 1.0]], foe.state_ticks)
 		Foe.State.ATTACK:
 			var at := foe.run.clock
 			var curves := _curves_of(foe.run.def)
 			for channel: int in curves:
-				out[channel] = _along(curves[channel], at)
-			for hop: Hop in hops_of(foe.run.def):
+				out[channel] = Flow.along(curves[channel], at)
+			for hop: Hops.Hop in hops_of(foe.run.def):
 				if at >= hop.takeoff and at < hop.land:
-					out[UP] = hop.lift * _arc(float(at - hop.takeoff + 1) / (hop.land - hop.takeoff))
+					out[UP] = hop.lift * Hops.arc(float(at - hop.takeoff + 1) / (hop.land - hop.takeoff))
 		Foe.State.SPENT:
 			# 越蹲越矮，软软地摊开；快醒时先往回收，再伸一下。
 			var last := foe.def.spent_ticks
-			out[SAG] = _along([[0, 0.0], [20, 1.08], [32, 0.96], [44, 1.0], [last - 38, 1.0], [last - 13, -0.10], [last, 0.0]], foe.state_ticks)
-			out[TALL] = _along([[0, 1.0], [last - 34, 1.0], [last - 12, 1.10], [last, 1.0]], foe.state_ticks) + 0.05 * out[SAG] * sin(foe.state_ticks * 0.085)
+			out[SAG] = Flow.along([[0, 0.0], [20, 1.08], [32, 0.96], [44, 1.0], [last - 38, 1.0], [last - 13, -0.10], [last, 0.0]], foe.state_ticks)
+			out[TALL] = Flow.along([[0, 1.0], [last - 34, 1.0], [last - 12, 1.10], [last, 1.0]], foe.state_ticks) + 0.05 * out[SAG] * sin(foe.state_ticks * 0.085)
 		Foe.State.BROKEN:
 			var t := foe.broken_ticks - foe.broken_left
 			var last := foe.broken_ticks
 			# 本来就瘫着的，只被打得再扁一下。
 			var fall := [[0, 1.0], [6, 1.16], [16, 0.97], [26, 1.0]] if _was_down else [[0, 0.0], [10, 1.16], [18, 0.93], [28, 1.0]]
-			out[SAG] = _along(fall + [[last - 38, 1.0], [last - 13, -0.10], [last, 0.0]], t)
-			out[TALL] = _along([[0, 1.0], [last - 34, 1.0], [last - 12, 1.10], [last, 1.0]], t) + 0.03 * out[SAG] * sin(t * 0.16)
+			out[SAG] = Flow.along(fall + [[last - 38, 1.0], [last - 13, -0.10], [last, 0.0]], t)
+			out[TALL] = Flow.along([[0, 1.0], [last - 34, 1.0], [last - 12, 1.10], [last, 1.0]], t) + 0.03 * out[SAG] * sin(t * 0.16)
 			out[SWAY] = 0.09 * out[SAG] * sin(t * 0.11)
 		Foe.State.CHANGING:
 			# 先缩一下稳住，一下比一下鼓得大，裂缝跟着亮，最后绷到最满。
 			var last := float(foe.def.change_ticks)
 			var t := foe.state_ticks
-			out[SWELL] = _along([[0, 0.0], [last * 0.2, -0.08], [last * 0.36, 0.12], [last * 0.46, 0.05], [last * 0.62, 0.24], [last * 0.72, 0.16], [last * 0.93, 0.46], [last, 0.5]], t)
-			out[GLOW] = _along([[0, 0.0], [last * 0.2, 0.0], [last * 0.36, 0.3], [last * 0.46, 0.18], [last * 0.62, 0.6], [last * 0.72, 0.45], [last, 1.0]], t)
-			out[SWAY] = 0.05 * smoothstep(0.2, 1.0, t / last) * sin(t * 0.3)
+			out[SWELL] = Flow.along([[0, 0.0], [last * 0.2, -0.08], [last * 0.36, 0.12], [last * 0.46, 0.05], [last * 0.62, 0.24], [last * 0.72, 0.16], [last * 0.93, 0.46], [last, 0.5]], t)
+			out[GLOW] = Flow.along([[0, 0.0], [last * 0.2, 0.0], [last * 0.36, 0.3], [last * 0.46, 0.18], [last * 0.62, 0.6], [last * 0.72, 0.45], [last, 1.0]], t)
+			out[SWAY] = 0.05 * smoothstep(0.2, 0.8, t / last) * smoothstep(1.0, 0.9, t / last) * sin(t * 0.3)
 		_:
 			out[TALL] = 1.0 + 0.015 * sin(clock * 3.0)
 	return out
 
 
-## 离地高度：蹿得快，顶上悬一下，砸得更快。
-static func _arc(t: float) -> float:
-	return 1.0 - pow(1.0 - t / 0.55, 2.0) if t < 0.55 else 1.0 - pow((t - 0.55) / 0.45, 2.2)
-
-
-## 招式里有几跳，时刻全部从招式数据读。
+## 招式里有几跳。
 func hops_of(def: ActionDef) -> Array:
-	if _hops.has(def):
-		return _hops[def]
-	var out := []
-	for i in range(1, def.segments.size()):
-		var air := def.segments[i]
-		if air.lift <= 0.0:
-			continue
-		var hop := Hop.new()
-		hop.squash = def.segments[i - 1].from_tick
-		hop.takeoff = air.from_tick
-		hop.land = def.segments[i + 1].from_tick if i + 1 < def.segments.size() else def.total_ticks
-		hop.lift = air.lift
-		var after := def.total_ticks + 1
-		for k in range(i + 1, def.segments.size()):
-			if def.segments[k].lift > 0.0:
-				after = def.segments[k].from_tick
-				break
-		for strike in def.strikes:
-			if strike.open_tick < hop.land or strike.open_tick >= after:
-				continue
-			if strike.shape == StrikeDef.Shape.RING:
-				hop.reach = strike.reach
-			elif strike.shape == StrikeDef.Shape.WAVE:
-				hop.wave = strike.open_tick
-				hop.wave_def = strike.wave
-		out.append(hop)
-	_hops[def] = out
-	return out
+	if not _hops.has(def):
+		_hops[def] = Hops.read(def)
+	return _hops[def]
 
 
 ## 通道 → 曲线。没写到的通道保持平时的样子。
@@ -255,21 +184,9 @@ func _curves_of(def: ActionDef) -> Dictionary:
 	return _curves[def]
 
 
-## 跳得越高，压得越扁。
 func _hop_curves(def: ActionDef) -> Dictionary:
-	var tall := [[0, 1.0]]
-	var tilt := [[0, 0.0]]
-	for hop: Hop in hops_of(def):
-		var deep := clampf(1.02 - 0.17 * hop.lift, 0.42, 0.75)
-		var flat := clampf(0.72 - 0.08 * hop.lift, 0.42, 0.6)
-		var ready := hop.squash - 1 + 0.62 * (hop.takeoff - hop.squash)
-		var top := hop.takeoff + 0.55 * (hop.land - hop.takeoff)
-		tall += [[ready, deep * 1.04], [hop.takeoff - 4, deep], [hop.takeoff + 3, 1.26 + 0.04 * hop.lift], [top, 0.96],
-			[hop.land - 3, 1.24], [hop.land - 1, 1.22], [hop.land + 2, flat], [hop.land + 9, 1.16 + 0.02 * hop.lift]]
-		tilt += [[ready, -0.10], [hop.takeoff - 4, -0.12], [hop.takeoff + 4, 0.16], [top, 0.04], [hop.land - 2, -0.06], [hop.land + 4, 0.0]]
-	var end: float = tall[-1][0]
-	tall += [[end + 6, 0.95], [end + 12, 1.02], [end + 18, 1.0]]
-	return {TALL: tall, TILT: tilt}
+	var curves := Hops.curves(hops_of(def))
+	return {TALL: curves[0], TILT: curves[1]}
 
 
 ## 每一次：往后仰着瞄准，甩出去；丝绷紧时整个往后坐；弹出去拖成水滴，到头拍扁再鼓回来。
@@ -316,39 +233,7 @@ func _roll_curves(def: ActionDef) -> Dictionary:
 	return {TALL: tall, TILT: tilt, ROLL: roll}
 
 
-## 穿过每个 [时刻, 值] 的平滑曲线：速度也连续，两点之间不会冲过头。
-static func _along(keys: Array, at: float) -> float:
-	if at <= keys[0][0]:
-		return keys[0][1]
-	for i in range(1, keys.size()):
-		if at <= keys[i][0]:
-			var span: float = keys[i][0] - keys[i - 1][0]
-			return _hermite(keys[i - 1][1], keys[i][1], _slope(keys, i - 1) * span, _slope(keys, i) * span, (at - keys[i - 1][0]) / span)
-	return keys[-1][1]
-
-
-static func _slope(keys: Array, i: int) -> float:
-	if i == 0 or i == keys.size() - 1:
-		return 0.0
-	var before: float = (keys[i][1] - keys[i - 1][1]) / (keys[i][0] - keys[i - 1][0])
-	var after: float = (keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0])
-	return 0.0 if before * after <= 0.0 else 2.0 * before * after / (before + after)
-
-
-static func _hermite(a: float, b: float, a_out: float, b_in: float, t: float) -> float:
-	var t2 := t * t
-	var t3 := t2 * t
-	return a * (2 * t3 - 3 * t2 + 1) + a_out * (t3 - 2 * t2 + t) + b * (3 * t2 - 2 * t3) + b_in * (t3 - t2)
-
-
 # --- 模型 ---------------------------------------------------------------
-
-static func _rest(way: Vector3) -> Vector3:
-	# 底下压平一点，像搁在盘子里。
-	var y := way.y if way.y > -0.5 else -0.5 - 0.32 * (1.0 - exp((way.y + 0.5) / 0.32))
-	var wide := 1.0 + 0.05 * (1.0 - way.y)
-	return Vector3(way.x * wide, y + 0.753, way.z * wide)
-
 
 ## 瘫成一摊：矮下去，往四周淌开，胖瘦加起来差不多还是那么多。
 static func _sag(way: Vector3) -> Vector3:
@@ -383,91 +268,7 @@ func _shape(key: StringName, way: Vector3) -> Vector3:
 		&"dart":
 			return _dart(way)
 		&"right":
-			return _rest(way) * _radius + _bar(way, _long + 1.0, _long) - _bar(way, _long, _long)
+			return Dough.ball(way) * _radius + _bar(way, _long + 1.0, _long) - _bar(way, _long, _long)
 		&"left":
-			return _rest(way) * _radius + _bar(way, _long, _long + 1.0) - _bar(way, _long, _long)
-	return _rest(way) * _radius
-
-
-## 裂缝：细胞噪声里挨近边界的地方，其余全黑。
-static func _cracks() -> ImageTexture:
-	var noise := FastNoiseLite.new()
-	noise.seed = 5
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
-	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	noise.frequency = 0.035
-	var image := noise.get_seamless_image(128, 64)
-	for x in image.get_width():
-		for y in image.get_height():
-			var edge := smoothstep(0.13, 0.05, image.get_pixel(x, y).r)
-			image.set_pixel(x, y, Color(edge, edge, edge))
-	return ImageTexture.create_from_image(image)
-
-
-func _mesh() -> ArrayMesh:
-	var indices := PackedInt32Array()
-	var row := AROUND + 1
-	for i in RINGS:
-		for j in AROUND:
-			var a := i * row + j
-			indices.append_array([a, a + row, a + 1, a + 1, a + row, a + row + 1])
-	var tint := PackedColorArray()
-	for i in RINGS + 1:
-		for j in row:
-			# 几点艾草碎，看得出它在转、在变形。
-			var grain := fposmod(sin((i * 37 + (j % AROUND) * 91) * 12.9898) * 43758.5453, 1.0)
-			tint.append(Color("86ab7c").lerp(Color("4f7a55"), 0.75 if grain > 0.93 else 0.18 * grain))
-	var arrays := _surface(&"", indices)
-	arrays[Mesh.ARRAY_COLOR] = tint
-	var uv := PackedVector2Array()
-	for i in RINGS + 1:
-		for j in row:
-			uv.append(Vector2(float(j) / AROUND, float(i) / RINGS))
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-	var shapes: Array[Array] = []
-	for key: StringName in SHAPES.keys() + ENDS:
-		mesh.add_blend_shape(key)
-		var shape := _surface(key, indices)
-		if key in ENDS:
-			# 只是伸长缩短，明暗不变。
-			shape[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
-		shapes.append(shape)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
-	return mesh
-
-
-## 一个形状的顶点和法线。
-func _surface(key: StringName, indices: PackedInt32Array) -> Array:
-	var points := PackedVector3Array()
-	for i in RINGS + 1:
-		var down := PI * i / RINGS
-		for j in AROUND + 1:
-			var turn := TAU * (j % AROUND) / AROUND
-			points.append(_shape(key, Vector3(sin(down) * cos(turn), cos(down), sin(down) * sin(turn))))
-	var normals := PackedVector3Array()
-	normals.resize(points.size())
-	for t in range(0, indices.size(), 3):
-		var a := points[indices[t]]
-		var out := (points[indices[t + 2]] - a).cross(points[indices[t + 1]] - a)
-		for k in 3:
-			normals[indices[t + k]] += out
-	# 接缝两侧和两极各自合成一个方向，不留折痕。
-	for i in RINGS + 1:
-		var first := i * (AROUND + 1)
-		var seam := normals[first] + normals[first + AROUND]
-		normals[first] = seam
-		normals[first + AROUND] = seam
-	for j in AROUND + 1:
-		normals[j] = Vector3.UP
-		normals[RINGS * (AROUND + 1) + j] = Vector3.DOWN
-	for i in normals.size():
-		normals[i] = normals[i].normalized()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	return arrays
+			return Dough.ball(way) * _radius + _bar(way, _long, _long + 1.0) - _bar(way, _long, _long)
+	return Dough.ball(way) * _radius

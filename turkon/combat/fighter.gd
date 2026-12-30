@@ -10,6 +10,7 @@ const InputFrame = preload("input_frame.gd")
 const AttackRun = preload("attack_run.gd")
 const WeaponInstance = preload("weapon_instance.gd")
 const DodgeTrail = preload("dodge_trail.gd")
+const Tether = preload("tether.gd")
 const DT := 1.0 / 60.0
 const TURN_RATE := deg_to_rad(1080.0)
 const STEER := 40.0
@@ -40,6 +41,8 @@ var push := Vector3.ZERO
 var move_ticks := 0
 var travel_ticks := 0
 var run_mix := 0.0
+## 踩在粘脚的东西上时，身后拖着的那根丝。
+var tether := Tether.new()
 var dodge_dir := Vector3.FORWARD
 var dodge_cool := 0
 var trail := DodgeTrail.new()
@@ -364,13 +367,34 @@ func _travel(extra: Vector3) -> void:
 	else:
 		move_ticks = 0
 		travel_ticks = 0
+	# 踩着粘脚的东西跑不起来，已经在跑的也掉回走路。闪避时完全不粘，冲完还停在上面才慢下来。
+	var goo: Tether.GooDef = null if state == State.DODGE or state == State.DOWN else battle.goo_at(global_position)
+	if goo == null:
+		tether.loose()
+	else:
+		travel_ticks = 0
+		run_mix = 0.0
 	run_mix = move_toward(run_mix, 1.0 if travel_ticks > def.run_after_ticks else 0.0, 1.0 / def.run_ramp_ticks)
 	var ramp := 1.0 - pow(1.0 - clampf(float(move_ticks) / def.walk_ramp_ticks, 0.0, 1.0), 3.0)
 	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix)
+	if goo != null:
+		speed *= tether.pace(goo)
 	var want := input.move * speed * factor if moving else Vector3.ZERO
-	var slide: float = battle.floor_speed(global_position)
-	var grip := (STEER if moving else def.brake) if slide == 0.0 else (12.0 if moving else 5.0)
-	steer = steer.move_toward(want * maxf(slide, 1.0), grip * DT)
+	if goo != null:
+		# 粘住脚就不打滑：踩进去马上慢下来，起步、拐弯都费劲，松手当场停住再被扯回去一点。
+		if moving:
+			steer = steer.move_toward(want, (STEER if steer.length() > want.length() else goo.pull) * DT)
+			tether.drag(steer * DT, goo)
+		else:
+			steer = Vector3.ZERO
+			if state == State.FREE:
+				extra += tether.snap_back(goo)
+			else:
+				tether.loose()
+	else:
+		var slide: float = battle.floor_speed(global_position)
+		var grip := (STEER if moving else def.brake) if slide == 0.0 else (12.0 if moving else 5.0)
+		steer = steer.move_toward(want * maxf(slide, 1.0), grip * DT)
 	push = push.move_toward(Vector3.ZERO, PUSH_FADE * DT)
 	var before := global_position
 	battle.travel(self, (steer + push) * DT + extra)
