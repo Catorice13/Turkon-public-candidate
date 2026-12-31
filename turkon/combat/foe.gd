@@ -116,6 +116,21 @@ func alive() -> bool:
 	return vitals.hp > 0.0
 
 
+## 会不会和别人互相推开。飞着的小东西不会。
+func solid() -> bool:
+	return true
+
+
+## 现在武器碰到它也当没有，照样穿过去。只有飞着的小东西用。
+func untouchable() -> bool:
+	return false
+
+
+## 倒下算不算一次击杀。几只算一个首领的，只有最后倒下的那只算。
+func counts_as_kill() -> bool:
+	return true
+
+
 ## 没有倒下，但这一步结束就该离场。
 func gone() -> bool:
 	return leaving or (is_instance_valid(keeper) and not keeper.alive())
@@ -344,9 +359,8 @@ func _face(direction: Vector3, rate: float) -> void:
 func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: Dictionary) -> bool:
 	if not vulnerable() or (run != null and run.safe()):
 		return false
-	if state == State.BROKEN:
-		amount *= def.break_damage
-		info["amount"] = amount
+	amount *= _taken()
+	info["amount"] = amount
 	hp = maxf(hp - amount, last_hp())
 	flash = 6
 	if armored() or frozen > 0:
@@ -354,6 +368,11 @@ func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: D
 	push += away * sqrt(2.0 * PUSH_FADE * knockback / def.weight)
 	_wear(impact)
 	return true
+
+
+## 最终受到几成伤害。增伤和减伤都在这一个乘区里相加，不影响削韧。
+func _taken() -> float:
+	return def.break_damage if state == State.BROKEN else 1.0
 
 
 # --- 韧性 ---------------------------------------------------------------

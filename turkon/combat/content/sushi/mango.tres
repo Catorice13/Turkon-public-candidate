@@ -1,0 +1,154 @@
+[gd_resource type="Resource" script_class="MangoDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/mango_def.gd" id="mango"]
+[ext_resource type="Script" path="res://combat/foes/mango.gd" id="behavior"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/foes/mango_slice.gd" id="b_mango_slice"]
+
+[sub_resource type="Resource" id="slices_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 42
+close_tick = 42
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="slices"]
+script = ExtResource("action")
+id = &"slices"
+label = "甩头飞片"
+gesture = "swing"
+strikes = Array[ExtResource("strike")]([SubResource("slices_go")])
+commit_tick = 42
+total_ticks = 142
+chain_tick = 142
+cancel_tick = 142
+lunge = 0.0
+lead = 0.5
+
+[sub_resource type="Resource" id="guard_push"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 62
+close_tick = 64
+damage = 5.0
+knockback = 2.6
+hold_ticks = 0
+reach = 2.4
+cuts_shots = false
+
+[sub_resource type="Resource" id="guard_squash"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="guard_air"]
+script = ExtResource("segment")
+from_tick = 30
+gesture = "slam"
+lift = 2.2
+
+[sub_resource type="Resource" id="guard_land"]
+script = ExtResource("segment")
+from_tick = 62
+gesture = "slam"
+
+[sub_resource type="Resource" id="guard"]
+script = ExtResource("action")
+id = &"guard"
+label = "护驾"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("guard_push")])
+segments = Array[ExtResource("segment")]([SubResource("guard_squash"), SubResource("guard_air"), SubResource("guard_land")])
+commit_tick = 30
+total_ticks = 96
+chain_tick = 96
+cancel_tick = 96
+lunge = 0.0
+aim_reach = 11.0
+lead = 0.7
+
+[sub_resource type="Resource" id="encore_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 56
+close_tick = 56
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="encore"]
+script = ExtResource("action")
+id = &"encore"
+label = "安可独奏"
+gesture = "spin"
+strikes = Array[ExtResource("strike")]([SubResource("encore_go")])
+commit_tick = 56
+total_ticks = 512
+chain_tick = 300
+cancel_tick = 300
+lunge = 0.0
+
+[sub_resource type="Resource" id="mango_slice"]
+script = ExtResource("foe")
+id = &"mango_slice"
+label = "芒果片"
+behavior = ExtResource("b_mango_slice")
+max_hp = 1.0
+radius = 0.38
+poise = 1000.0
+look = &"mango_slice"
+practice = true
+
+[resource]
+script = ExtResource("mango")
+id = &"mango_sushi"
+label = "芒果寿司"
+description = "披头士盾卫。料还在头上时，场上每只都少受三成半的伤。"
+effect = "甩头飞片：三片去回各打一次，回来的路上打落两片就掉料，全场护盾一起消失。护驾：跳到挨打的同伴前面，把人推开。安可独奏：跟着缺口进圈，贴着它走。"
+rank = 2
+behavior = ExtResource("behavior")
+max_hp = 420.0
+speed = 1.1
+radius = 0.8
+poise = 20.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("slices"), SubResource("guard")])
+ultimate = SubResource("encore")
+attack_range = 100.0
+keep_range = Vector2(3.5, 6.0)
+look = &"mango_sushi"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 180
+slice_reach = 7.0
+slice_out_ticks = 36
+slice_back_ticks = 46
+slice_turn = 22.0
+slice_damage = 12.0
+slice_knockback = 0.3
+slice_catch = 2.0
+slices_needed = 2
+guard_memory = 150
+encore_from = 56
+beats = Array[int]([96, 84, 72, 60, 50])
+ring = Vector2(2.6, 6.5)
+ring_beyond = 1.4
+ring_most = 13.0
+ring_band = 0.5
+gaps = 2
+gap_deg = 58.0
+spin_deg = 28.0
+glide_speed = 3.0
+last_reach = 9.5
+last_out_ticks = 32
+last_back_ticks = 42
+ring_damage = 10.0
+ring_knockback = 0.4
+bare_ticks = 210
+elbow = 3.6
+slice = SubResource("mango_slice")

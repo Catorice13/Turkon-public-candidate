@@ -8,6 +8,8 @@ const Foe = preload("foe.gd")
 const Shot = preload("shot.gd")
 const Wave = preload("wave.gd")
 const Goo = preload("goo.gd")
+const Surge = preload("surge.gd")
+const Pool = preload("pool.gd")
 const AttackRun = preload("attack_run.gd")
 const WeaponPath = preload("weapon_path.gd")
 const PartyFrame = preload("party_frame.gd")
@@ -56,6 +58,12 @@ class Patch:
 var patches: Array[Patch] = []
 ## 地上粘脚的东西。和打滑的 patches 分开记、分开算。
 var goos: Array[Goo] = []
+## 横贯全场、留着缺口的浪。
+var surges: Array[Surge] = []
+## 地上拖慢出手的果汁。
+var pools: Array[Pool] = []
+## 几只算一个首领的那种战斗，由它管谁上场、轮到谁出手。平时是空的。
+var encounter: RefCounted
 
 var _reporter := Reporter.new(self, triggers)
 var _effects := Effects.new(self, triggers)
@@ -100,6 +108,13 @@ func add_foe(def: FoeDef, at: Vector3, lead: Foe = null) -> Foe:
 	return foe
 
 
+## 开一场几只算一个首领的战斗。shape 是场地轮廓，spot 按身子多大给一个上场的位置。
+func open_encounter(def: Resource, shape: PackedVector2Array, spot := Callable()) -> RefCounted:
+	encounter = def.behavior.new(self, def, shape, spot)
+	encounter.open()
+	return encounter
+
+
 ## frames 按玩家槽位排列，缺席的槽位可以为 null。
 func step(frames: Array) -> void:
 	ticks += 1
@@ -112,17 +127,24 @@ func step(frames: Array) -> void:
 		for goo in goos:
 			goo.step()
 		goos = goos.filter(func(goo: Goo) -> bool: return not goo.over())
+	if not pools.is_empty():
+		for pool in pools:
+			pool.age += 1
+		pools = pools.filter(func(pool: Pool) -> bool: return not pool.over())
 	triggers.begin(ticks)
 	for fighter in fighters:
 		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
 		fighter.step(frame if frame != null else InputFrame.new())
 	_reached.clear()
+	if encounter != null:
+		encounter.step()
 	for foe in foes:
 		foe.step()
 	_separate()
 	_reached.clear()
 	_step_shots()
 	_step_waves()
+	_step_surges()
 	# 触发在清理死者之前结算完，道具打死的敌人当步就按死亡处理。
 	_reporter.close_step()
 	triggers.settle()
@@ -136,12 +158,17 @@ func step(frames: Array) -> void:
 		if down:
 			foe.on_down()
 		# 共用一条血的几个身体一起倒，只算倒下一个。换了形态的、跟着主人散掉的，只是离场。
-		note(&"foe_down" if down and foe.vitals.leads(foe) else &"foe_left", {"foe": foe, "at": foe.global_position})
+		note(&"foe_down" if down and foe.vitals.leads(foe) and foe.counts_as_kill() else &"foe_left", {"foe": foe, "at": foe.global_position})
 		foe.queue_free()
 	# 清场以后，还在路上的冲击波不再伤人。
 	if fell and enemies_left() == 0:
 		waves.clear()
 		goos.clear()
+		surges.clear()
+		if encounter != null:
+			encounter.close()
+			note(&"encounter_won", {"encounter": encounter})
+			encounter = null
 
 
 ## 一切事件的唯一出口：画面和触发系统看到的是同一件事。
@@ -160,6 +187,9 @@ func clear_foes() -> void:
 	beams.clear()
 	patches.clear()
 	goos.clear()
+	surges.clear()
+	pools.clear()
+	encounter = null
 
 
 ## 重新开局：清掉敌人和飞行物，触发规则的计数与连续记录回到起点。
@@ -179,7 +209,8 @@ func enemies_left() -> int:
 	for shot in shots:
 		if shot.def.charge_ticks > 0 and shot.team == &"foes":
 			count += 1
-	return count
+	# 候补还没上场也算，中间场上空着时不会开门。
+	return count + (encounter.waiting.size() if encounter != null else 0)
 
 
 func stain(at: Vector3, radius: float, duration: int, speed: float) -> void:
@@ -212,6 +243,21 @@ func goo_at(at: Vector3) -> Goo.GooDef:
 		if goo.sticks(at) and (worst == null or goo.def.heavy < worst.heavy):
 			worst = goo.def
 	return worst
+
+
+## 站在这里出手有多快，1 是平常。叠在一起时只算最慢的那一滩。
+func attack_pace(at: Vector3) -> float:
+	var pace := 1.0
+	for pool in pools:
+		if pool.def.attack_pace < pace and pool.covers(at):
+			pace = pool.def.attack_pace
+	return pace
+
+
+func spill(def: Pool.PoolDef, at: Vector3) -> void:
+	var pool := Pool.new(def, Vector3(at.x, 0.0, at.z))
+	pools.append(pool)
+	note(&"pool", {"pool": pool})
 
 
 func reach_to_wall(at: Vector3, way: Vector3, length: float) -> float:
@@ -284,7 +330,7 @@ func soft_aim(fighter: Fighter, wish: Vector3) -> Vector3:
 	var reach := 9.0 if fighter.weapon.def.attack_source == "ranged" else 3.2
 	var best := wish
 	var best_score := INF
-	for foe in foes:
+	for foe: Foe in _targets(fighter.team):
 		var away := foe.global_position - fighter.global_position
 		away.y = 0.0
 		var angle := absf(wish.angle_to(away))
@@ -369,7 +415,7 @@ func _separate() -> void:
 	for fighter in fighters:
 		if fighter.alive() and fighter.state != Fighter.State.DODGE and not (fighter.run != null and fighter.run.passing()):
 			bodies.append(fighter)
-	bodies.append_array(foes)
+	bodies.append_array(foes if encounter == null else foes.filter(func(foe: Foe) -> bool: return foe.solid()))
 	for i in bodies.size():
 		for j in range(i + 1, bodies.size()):
 			var a := bodies[i]
@@ -393,7 +439,9 @@ func _separate() -> void:
 # --- 命中 ---------------------------------------------------------------
 
 func _targets(team: StringName) -> Array:
-	return foes if team == &"crew" else living()
+	if team != &"crew":
+		return living()
+	return foes if encounter == null else foes.filter(func(foe: Foe) -> bool: return not foe.untouchable())
 
 
 ## 结算一次打击窗口的一步，返回顿帧。
@@ -781,6 +829,7 @@ func launch_wave(def: ShockwaveDef, team: StringName, at: Vector3, run: AttackRu
 		wave.owner = run.owner
 		wave.action_id = run.id
 		wave.source = run.source
+		wave.way = run.owner.facing
 	waves.append(wave)
 	note(&"wave", {"wave": wave, "at": wave.at})
 	return wave
@@ -801,12 +850,26 @@ func _step_waves() -> void:
 	waves = waves.filter(func(wave: Wave) -> bool: return not wave.over)
 
 
+## 浪横着推过来。身子还在浪里时一直算，冲刺的无敌一过还没出去就会挨；打中过的不再打第二次。
+func _step_surges() -> void:
+	for surge in surges:
+		var before := surge.advance()
+		for target: Node3D in living():
+			if surge.struck.has(target) or not surge.sweeps(before, target.global_position, target.radius()):
+				continue
+			if deal(target, target.global_position - surge.way, surge.def.damage, surge.def.knockback, 0.0, {
+				"action": surge.action_id, "strike": -1, "weapon": 0, "source": &"ranged",
+				"owner": surge.owner, "surge": surge.id, "safe_ticks": surge.def.safe_ticks}):
+				surge.struck[target] = true
+	surges = surges.filter(func(surge: Surge) -> bool: return not surge.over())
+
+
 func _step_shots() -> void:
 	# 这一步里新爆开的子弹丸下一步才飞。
 	var count := shots.size()
 	if count == 0:
 		return
-	var near_foes := _grid(foes)
+	var near_foes := _grid(_targets(&"crew"))
 	var near_crew := _grid(living())
 	var grazing := _dodge_open(true)
 	for i in count:

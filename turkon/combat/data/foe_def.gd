@@ -48,6 +48,8 @@ enum Rank { NORMAL, ELITE, BOSS }
 ## 打乱顺序时，这几招永远照这里的顺序连着打。写招的 id，空着就全部打乱。
 ## 两个身体搭档时写在领头的这里，可以跨着两边写：前一招打过以后，后一招的主人下一次出手一定是它。
 @export var linked: Array[StringName] = []
+## 独门绝技，什么时候用由它自己的脚本定。
+@export var ultimate: ActionDef
 ## 打完一轮招后自己累瘫多久。
 @export var spent_ticks := 150
 ## 上场后先演多久开场再开打，这段时间打不动，血条慢慢涨满。0 是一落地就开打。

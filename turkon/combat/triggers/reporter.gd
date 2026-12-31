@@ -90,8 +90,9 @@ func _hit(e: Dictionary) -> void:
 		_struck(e)
 		return
 	var slot: int = e.owner.slot
+	var killed: bool = not e.target.alive() and e.target.counts_as_kill()
 	if e.get("transferred", false):
-		if not e.target.alive():
+		if killed:
 			_tell_hit(&"kill_reward", e, slot, null, Tags.FOOD)
 		return
 	var deed: Deed = e.get("deed")
@@ -111,7 +112,7 @@ func _hit(e: Dictionary) -> void:
 	if e.has("shot"):
 		tags |= Tags.SHOT
 	_tell_hit(&"hit", e, slot, deed, tags)
-	if not e.target.alive():
+	if killed:
 		_tell_hit(&"kill", e, slot, deed, tags)
 		_tell_hit(&"kill_reward", e, slot, deed, tags)
 

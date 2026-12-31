@@ -32,7 +32,7 @@ lunge_ticks = 12
 [resource]
 script = ExtResource("3_vi8j6")
 id = &"bun"
-label = "肉包"
+label = "大肉包"
 radius = 0.5
 weight = 1.4
 attacks = Array[ExtResource("1_rb5fc")]([SubResource("Resource_4n2sp")])

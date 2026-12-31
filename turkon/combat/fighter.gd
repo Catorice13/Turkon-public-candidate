@@ -61,6 +61,7 @@ var _asked_kind: StringName
 var _asked_wait := 0
 var _press_alive := false
 var _rescue_locked := false
+var _charge_part := 0.0
 
 
 func setup(index: int, definition: FighterDef, held: WeaponInstance) -> void:
@@ -214,7 +215,11 @@ func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
 
 
 func _step_charge() -> void:
-	charge_ticks += 1
+	# 脚下有果汁时蓄力也跟着慢，不然改按蓄力就绕过去了。
+	_charge_part += battle.attack_pace(global_position)
+	if _charge_part >= 1.0:
+		_charge_part -= 1.0
+		charge_ticks += 1
 	look = LOOK_TICKS
 	if _dodge_wait > 0 and dodge_cool == 0:
 		_try_dodge()
@@ -237,7 +242,7 @@ func _step_attack() -> Vector3:
 		hold -= 1
 		return Vector3.ZERO
 	var forward := Vector3.ZERO
-	for beat in run.beats():
+	for beat in run.beats(battle.attack_pace(global_position)):
 		var on := run
 		forward += _beat_attack()
 		# 转成蓄力、闪避、接下一段、收招或顿帧以后，这一步剩下的格子不再走。
@@ -252,6 +257,7 @@ func _beat_attack() -> Vector3:
 	if run.kind == &"combo" and _press_alive and not run.committed and recipe.charge != null and run.clock + 1 >= recipe.hold_tick:
 		run = null
 		charge_ticks = 0
+		_charge_part = 0.0
 		_enter(State.CHARGE)
 		return Vector3.ZERO
 	var was_committed := run.committed

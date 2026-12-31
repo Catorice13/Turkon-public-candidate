@@ -3,8 +3,10 @@ rem Morning market boss room. Double-click to play.
 rem Extra words are passed on, for example:  Play.cmd duo   /   Play.cmd foe=qingtuan2 weapon=corn
 setlocal
 set "HERE=%~dp0"
-set "WORDS=%*"
-if defined WORDS if not "%WORDS:foe=%"=="%WORDS%" goto start
+if "%~1"=="" goto ask
+echo %* | findstr /i /c:"foe=" >nul
+if not errorlevel 1 goto start
+:ask
 echo   0. Qingtuan (boss), from the first phase
 echo   Q. Qingtuan, second phase only
 choice /c 0Q /n /m "Choose [0, Q]: "

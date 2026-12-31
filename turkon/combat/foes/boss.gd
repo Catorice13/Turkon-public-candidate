@@ -37,7 +37,7 @@ func step() -> void:
 	_stepping = false
 	if state == State.CHANGING and state_ticks >= def.change_ticks:
 		_finish_change()
-	elif state == State.OPENING and state_ticks >= def.opening_ticks:
+	elif state == State.OPENING and state_ticks >= _opening_ticks():
 		_wake()
 	if duo != null and duo.lead == self:
 		duo.step()
@@ -63,6 +63,11 @@ func hp_shown() -> float:
 	if def.opening_ticks == 0 or (state != State.ENTER and state != State.OPENING):
 		return hp
 	return hp * smoothstep(FILL.x, FILL.y, float(state_ticks) / def.opening_ticks) if state == State.OPENING else 0.0
+
+
+## 罩着不能打的那段演多久。
+func _opening_ticks() -> int:
+	return def.opening_ticks
 
 
 ## 上场落地：有开场的先演开场。搭档的等领头的一起。

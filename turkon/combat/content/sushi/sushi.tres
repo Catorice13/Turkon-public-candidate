@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="SushiPartyDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/sushi_party_def.gd" id="party"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Resource" path="res://combat/content/sushi/mango.tres" id="mango"]
+[ext_resource type="Resource" path="res://combat/content/sushi/roe.tres" id="roe"]
+[ext_resource type="Resource" path="res://combat/content/sushi/eel.tres" id="eel"]
+[ext_resource type="Resource" path="res://combat/content/sushi/avocado.tres" id="avocado"]
+[ext_resource type="Script" path="res://combat/foes/sushi_counter.gd" id="behavior"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+
+[sub_resource type="Resource" id="plate"]
+script = ExtResource("shot")
+id = &"plate"
+look = &"plate"
+speed = 1.0
+radius = 0.3
+life_ticks = 44
+damage = 0.0
+poise = 0.0
+knockback = 0.5
+arc_height = 2.2
+blast_radius = 1.4
+blast_damage = 12.0
+
+[sub_resource type="Resource" id="throw_go"]
+script = ExtResource("strike")
+shape = 3
+open_tick = 28
+close_tick = 28
+hold_ticks = 0
+cuts_shots = false
+reach = 0.4
+shot = SubResource("plate")
+
+[sub_resource type="Resource" id="throw"]
+script = ExtResource("action")
+id = &"throw"
+label = "转盘合击"
+gesture = "lob"
+strikes = Array[ExtResource("strike")]([SubResource("throw_go")])
+commit_tick = 28
+total_ticks = 54
+chain_tick = 54
+cancel_tick = 54
+lunge = 0.0
+lead = 0.6
+
+[resource]
+script = ExtResource("party")
+label = "泗寿司"
+roster = Array[ExtResource("foe")]([ExtResource("mango"), ExtResource("roe"), ExtResource("eel"), ExtResource("avocado")])
+on_stage = Array[int]([2, 3, 4, 4])
+opening_ticks = 90
+entry_ticks = 150
+rage_ticks = 90
+gap_ticks = 45
+far_most = 6.5
+rage_gap_ticks = 16
+wide = Array[StringName]([&"guard", &"slam", &"bombs", &"big_roe"])
+guard = 0.35
+belt_inset = 1.2
+belt_speed = 3.4
+ride_after = 2
+hop_ticks = 32
+least_throws = 4
+throw_gap_ticks = 8
+stop_ticks = 24
+id = &"sushi"
+description = "四只寿司，各有血条，全部击败才算赢。单人场上两只，双人三只，倒下一只补一只，顺序随机。"
+behavior = ExtResource("behavior")
+throw = SubResource("throw")

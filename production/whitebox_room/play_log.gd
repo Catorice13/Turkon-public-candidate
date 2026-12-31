@@ -3,6 +3,7 @@ extends Node
 ## 逐行落盘，中途崩溃也不丢。只读战斗状态，不影响规则。不写用户名和本机路径。
 
 const Fighter = preload("res://combat/fighter.gd")
+const Sushi = preload("res://combat/foes/sushi.gd")
 const Models = preload("view/models.gd")
 const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
 	Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW]
@@ -72,7 +73,13 @@ var _moves := {}
 ## 有搭档的首领和它叫出来的小的：各身体掉了几层屏障、挪了几片、一下打中两个几次、小的冒出几只、清掉几只、打中人几次。
 var _duel := {}
 var _room_ticks := 0
-
+## 泗寿司：每招 → 出手、命中、被躲、被打掉各几次；三种窗口、打错分身、翻板各几次。
+var _bouts := {}
+var _windows := {}
+var _slipped := {}
+## 每招打掉的是什么，写进日志的说法。
+const CUTS := {&"小鱼籽": "打爆", &"大鱼籽": "打爆", &"甩头飞片": "打落", &"滚核保龄": "打回", &"果核对攻": "打回"}
+const HOWS := {&"slices": "打落飞片", &"big_roe": "头上打爆大鱼籽", &"shades": "认出真身", &"crash": "引到场边翻板", &"bowl": "果核打回去撞到它", &"duel": "赢下对攻"}
 
 func open(target: Node3D, options: PackedStringArray, seed_used: int) -> void:
 	room = target
@@ -255,11 +262,37 @@ func step(events: Array, logic_ms: float) -> void:
 				_count("moved")
 			&"shed":
 				line("%s 甩面后 %.1f 血，余 %d 张" % [e.foe.def.label, e.hp, e.sheets])
+			&"topping_off":
+				_opening(e.foe, "掉料（%s）" % HOWS.get(e.how, e.how), e.ticks)
+			&"enraged":
+				line("%s 进入狂暴，%.0f 血" % [e.foe.def.label, e.foe.hp])
+			&"sushi_down":
+				line("%s 倒下，还剩 %d 只" % [e.foe.def.label, e.left])
+			&"ride":
+				line("一起跳上传送带")
+			&"slice_down":
+				_bout(&"甩头飞片", "cut")
+			&"roe_burst":
+				_bout(&"大鱼籽", "cut")
+				line("大鱼籽%s被打爆" % ("还在头上就" if e.head else "飞出来以后"))
+			&"roe_pop":
+				if e.get("cut", false):
+					_bout(&"小鱼籽", "cut")
+			&"pit_back":
+				_bout(&"果核对攻" if e.has("returns") else &"滚核保龄", "cut")
+			&"fooled":
+				line("第 %d 次打中假的影分身" % e.nth)
 			&"broken":
+				if e.foe is Sushi:
+					_opening(e.foe, "破韧", e.ticks)
+					continue
 				line("%s 第 %d 次破韧，倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.nth, e.ticks / 60.0, e.foe.hp])
 			&"changing":
 				line("%s 血条打空，锁在 1 滴，进入转换 %.1f 秒，之后换第二阶段" % [e.foe.def.label, e.ticks / 60.0])
 			&"spent":
+				if e.foe is Sushi:
+					_opening(e.foe, "转晕", e.ticks)
+					continue
 				line("%s 打完一轮累瘫，剩 %.0f 血" % [e.foe.def.label, e.foe.hp])
 			&"cracked":
 				line("%s 的屏障打碎，瘫倒 %.1f 秒，剩 %.0f 血" % [e.foe.def.label, e.ticks / 60.0, e.foe.hp])
@@ -281,6 +314,8 @@ func step(events: Array, logic_ms: float) -> void:
 				else:
 					_first("%s出手（预警圈）" % e.run.owner.def.label)
 					_moves[e.run.id] = e.run.def.label
+					if e.run.owner is Sushi:
+						_bout(e.run.def.label, "thrown")
 					if _moves.size() > 200:
 						_moves.erase(_moves.keys()[0])
 			&"hit":
@@ -317,6 +352,8 @@ func step(events: Array, logic_ms: float) -> void:
 
 
 func _hit(e: Dictionary) -> void:
+	if e.target is Fighter and is_instance_valid(e.get("owner")) and e.owner is Sushi:
+		_against(e)
 	if not e.dealt:
 		return
 	_first("命中数字（%s）" % ("武器" if e.by == &"" else "道具"))
@@ -342,9 +379,34 @@ func _hit(e: Dictionary) -> void:
 		_add(e.owner, "damage" if e.by == &"" else "item_damage", e.amount)
 
 
+## 泗寿司的一下：打中了，或者被冲刺躲开。同一下擦过去会连着报好几步，隔半秒以上才算又一次。
+func _against(e: Dictionary) -> void:
+	var move := StringName(_moves.get(e.get("action", 0), "其他"))
+	if e.dealt:
+		_bout(move, "landed")
+	elif e.target.dodging():
+		var key := [move, e.target.slot]
+		if _room_ticks - _slipped.get(key, -100) > 30:
+			_bout(move, "slipped")
+		_slipped[key] = _room_ticks
+
+
+func _bout(move: StringName, what: String) -> void:
+	var row: Dictionary = _bouts.get_or_add(move, {})
+	row[what] = row.get(what, 0) + 1
+
+
+func _opening(foe: Node3D, what: String, ticks: int) -> void:
+	line("%s %s %.1f 秒，剩 %.0f 血" % [foe.def.label, what, ticks / 60.0, foe.hp])
+	_windows[what] = _windows.get(what, 0) + 1
+
+
 ## 领头的那个定义里写着两个身体的名字，分开记时只用它自己的那一半。
 static func _name_of(body: Node3D) -> String:
-	return body.def.label.get_slice(" · ", 0) if "label" in body.def else "其他"
+	# 血条上两个阶段同名，日志里要分得出打的是碗还是花生之心。
+	if body.def.get("id") == &"qingtuan_bowl":
+		return "青团碗"
+	return body.def.label if "label" in body.def else "其他"
 
 
 func _count(what: String) -> void:
@@ -400,6 +462,15 @@ func _write_sheet(title: String) -> void:
 		line("  屏障：%s，挪给碗 %d 片；一下打中两个 %d 次；小青团冒出 %d 只、被清掉 %d 只、打中人 %d 次" % [
 			"，".join(peeled.keys().map(func(who: String) -> String: return "%s掉 %d 层" % [who, peeled[who]])) if not peeled.is_empty() else "没打掉过",
 			n.call("moved"), n.call("both"), n.call("came"), n.call("cleared"), n.call("stung")])
+	for move: StringName in _bouts:
+		var row: Dictionary = _bouts[move]
+		line("  %s：出手 %d，命中 %d，被冲刺躲开 %d%s" % [move, row.get("thrown", 0), row.get("landed", 0), row.get("slipped", 0),
+			"，被%s %d" % [CUTS[move], row.get("cut", 0)] if CUTS.has(move) else ""])
+	if not _bouts.is_empty():
+		line("  窗口：%s" % ("，".join(_windows.keys().map(func(what: String) -> String: return "%s %d 次" % [what, _windows[what]])) if not _windows.is_empty() else "一次也没有"))
+	_bouts.clear()
+	_windows.clear()
+	_slipped.clear()
 	_sheet.clear()
 	_duel.clear()
 	_room_ticks = 0

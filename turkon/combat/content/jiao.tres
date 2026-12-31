@@ -74,7 +74,7 @@ lunge = 0.0
 [resource]
 script = ExtResource("4_niduc")
 id = &"jiao"
-label = "水饺"
+label = "猪猪玉米水饺"
 role = "shooter"
 max_hp = 42.0
 speed = 1.7

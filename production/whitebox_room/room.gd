@@ -11,6 +11,7 @@ extends Node3D
 ##   sauces=tomato,,cola  开局就给 1P 的武器装酱，依次是头、中、尾
 ##   spar        配合 demo：先打一会儿木桩再进房
 ##   cold        跳过开场预热，用来对比卡顿
+##   foe=sushi   北房换成泗寿司。order=mango,roe 指定出场顺序；last=eel 只上这一只、直接从狂暴开始；last=eel ult 第一招就是绝技
 
 const Session = preload("res://rooms/floor_session.gd")
 const Fighter = preload("res://combat/fighter.gd")
@@ -39,6 +40,8 @@ const Hud = preload("view/hud.gd")
 const PlayLog = preload("play_log.gd")
 const WarmUp = preload("warm_up.gd")
 const Cover = preload("view/cover.gd")
+const SushiView = preload("view/sushi_view.gd")
+const SushiPartyDef = preload("res://combat/data/sushi_party_def.gd")
 const Crossing = preload("res://crossing/crossing.gd")
 const DT := 1.0 / 60.0
 ## 木桩立在走廊里，起点和房门之间。
@@ -61,6 +64,8 @@ var hud: Hud
 var actors: Array[ActorView] = []
 var coats: Array[SauceView] = []
 var foe_views := {}
+## 泗寿司那一场的传送带、浪和飞行物。这一局里没有它就不建。
+var sushi: SushiView
 var pilots: Array[Pilot] = []
 var ticks := 0
 ## 有人在玩：开场预热、显示帧率、写日志。自动测试和录制时关闭。
@@ -98,6 +103,10 @@ func _ready() -> void:
 	_build_place()
 	add_child(effects)
 	effects.setup(session.battle)
+	if not WarmUp.find(session.rooms.map(func(r: Node3D) -> Array: return r.waves), SushiPartyDef).is_empty():
+		sushi = SushiView.new()
+		add_child(sushi)
+		sushi.setup(session.battle, effects)
 	add_child(camera)
 	camera.make_current()
 	# 项目已禁止自动退到 OpenGL；只有用参数强制走 OpenGL 时才关抗锯齿，Forward+ 画面不变。
@@ -150,6 +159,7 @@ func _build_place() -> void:
 	for option in _options():
 		if option.begins_with("foe="):
 			duel = option.trim_prefix("foe=")
+	stage.options = _options()
 	stage.build(session, duel)
 	room_view = RoomView.new()
 	add_child(room_view)
@@ -248,6 +258,8 @@ func advance() -> void:
 		actors[slot].present(DT, camera.global_basis.z)
 		coats[slot].present(DT, session.battle)
 	for foe in session.battle.foes:
+		if foe is SushiView.Morsel:
+			continue
 		if not foe_views.has(foe):
 			var view := FoeView.new()
 			add_child(view)
@@ -257,6 +269,8 @@ func advance() -> void:
 	_frame()
 	camera.advance(DT)
 	effects.present(DT)
+	if sushi != null:
+		sushi.present(DT)
 	_present_place()
 	hud.present(DT)
 
@@ -439,8 +453,16 @@ func _react() -> void:
 			&"foe_left":
 				# 换了形态，或跟着主人散掉：画面照样收走，不算打倒。
 				_drop(e.foe)
-				if e.foe.leaving:
+				if e.foe.leaving and not e.foe is SushiView.Morsel:
 					camera.shake(0.18)
+			&"sushi_down", &"crash":
+				camera.shake(0.16)
+			&"topping_off", &"enraged", &"roe_burst":
+				camera.shake(0.12)
+			&"juice_burst", &"pit_back", &"parry":
+				camera.shake(0.05)
+			&"surge", &"pit_burst":
+				camera.shake(0.09)
 			&"room_locked":
 				hud.say("开战")
 			&"room_cleared":

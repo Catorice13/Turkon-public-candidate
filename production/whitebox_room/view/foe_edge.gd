@@ -48,8 +48,8 @@ func register_surface(source: MeshInstance3D) -> void:
 
 func present(foe: Foe) -> void:
 	var next := NONE
-	# 登场、转换和开场时打不动，也就不亮。
-	if foe.vulnerable():
+	# 登场、转换和开场时打不动，也就不亮。影分身时三个身子要一个样，真身也不亮。
+	if foe.vulnerable() and not (foe.has_method("split") and foe.split()):
 		if dangerous(foe):
 			next = WARNING
 		else:
@@ -83,7 +83,7 @@ static func dangerous(foe: Foe) -> bool:
 		# 弹、冲击波和水镜花生放出去以后，危险在它们自己身上，不在敌人身上。叫小的出来不伤人。
 		if strike.shape == Strike.Shape.SUMMON:
 			continue
-		if strike.shape in [Strike.Shape.WAVE, Strike.Shape.FAN, Strike.Shape.SEED] or (strike.shape == Strike.Shape.SHOT and strike.beam == null):
+		if strike.shape in [Strike.Shape.WAVE, Strike.Shape.FAN, Strike.Shape.SEED, Strike.Shape.CAST] or (strike.shape == Strike.Shape.SHOT and strike.beam == null):
 			if _pending_shot(strike, foe.run.clock):
 				return true
 		elif foe.run.clock <= strike.close_tick:

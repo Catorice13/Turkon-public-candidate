@@ -18,6 +18,8 @@ const DUELS := {
 	"qingtuan": preload("res://combat/content/qingtuan.tres"),
 	"qingtuan2": preload("res://combat/content/qingtuan_bowl.tres"),
 }
+## 泗寿司这一场：四只算一个首领。只放在北房，它是整块长方形，和首领房一样大。
+const SUSHI := preload("res://combat/content/sushi/sushi.tres")
 const THICK := 0.4
 const TALL := 3.0
 const DOOR := 3.2
@@ -38,6 +40,8 @@ const STALLS := [
 var stalls: Array = STALLS
 ## 供画面使用的墙段：起点、终点、是否远侧高墙。
 var walls: Array[Array] = []
+## 启动参数，泗寿司从里面读出场顺序。搭房间以前给；首领房也接着这份搭，所以不加在 build 的参数里。
+var options := PackedStringArray()
 
 
 func build(session: Session, duel := "") -> void:
@@ -53,11 +57,31 @@ func build(session: Session, duel := "") -> void:
 			stalls = []
 		for i in session.start_points.size():
 			session.start_points[i] += Vector3(10, 0, -1)
+	elif duel == "sushi":
+		north.waves = [[party(options)]] as Array[Array]
+		stalls = []
+		for i in session.start_points.size():
+			session.start_points[i] += Vector3(10, 0, -1)
 	_ring(session, NORTH, [NORTH_DOOR], true)
 	_ring(session, SOUTH, [SOUTH_DOOR], false)
 	_ring(session, HALL, [NORTH_DOOR, SOUTH_DOOR], false)
 	for stall in stalls:
 		_box(session, stall[0] + Vector3.UP * stall[1].y * 0.5, stall[1], stall[2])
+
+
+## 试招用的几种开法：order=mango,roe 指定出场顺序，没写到的随机排在后面；last=eel 只上这一只，直接从狂暴开始；
+## 再加 ult，第一招就是绝技。都不写就是正式那一场。改的是一份抄件，按 R 重来也照样有效。
+static func party(asked: PackedStringArray) -> Resource:
+	var def := SUSHI.duplicate()
+	for option in asked:
+		if option.begins_with("order=") or option.begins_with("last="):
+			var line: Array[StringName] = []
+			for word in option.get_slice("=", 1).split(",", false):
+				line.append(StringName(word.trim_suffix("_sushi") + "_sushi"))
+			def.order = line
+			def.only_last = option.begins_with("last=") and not line.is_empty()
+	def.ultimate_first = "ult" in asked and def.only_last
+	return def
 
 
 func _room(session: Session, id: StringName, outline: Array, door: Vector3, inward: Vector3) -> BattleRoom:

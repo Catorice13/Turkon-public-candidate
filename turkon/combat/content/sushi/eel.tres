@@ -1,0 +1,250 @@
+[gd_resource type="Resource" script_class="EelDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/eel_def.gd" id="eel"]
+[ext_resource type="Script" path="res://combat/foes/eel.gd" id="behavior"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/shockwave_def.gd" id="wave"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/surge_def.gd" id="surge"]
+
+[sub_resource type="Resource" id="charge_run"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 44
+close_tick = 120
+damage = 18.0
+knockback = 0.9
+hold_ticks = 0
+width = 1.5
+cuts_shots = false
+
+[sub_resource type="Resource" id="charge"]
+script = ExtResource("action")
+id = &"charge"
+label = "踩板冲锋"
+gesture = "thrust"
+strikes = Array[ExtResource("strike")]([SubResource("charge_run")])
+commit_tick = 44
+total_ticks = 154
+chain_tick = 154
+cancel_tick = 154
+lunge = 0.0
+lead = 0.85
+
+[sub_resource type="Resource" id="slam_hit"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 142
+close_tick = 144
+damage = 16.0
+knockback = 0.6
+hold_ticks = 0
+reach = 1.4
+cuts_shots = false
+
+[sub_resource type="Resource" id="crescent"]
+script = ExtResource("wave")
+id = &"sauce"
+start = 0.9
+reach = 6.0
+speed = 7.0
+band = 0.45
+damage = 10.0
+knockback = 0.3
+arc_deg = 110.0
+
+[sub_resource type="Resource" id="slam_wave"]
+script = ExtResource("strike")
+shape = 6
+open_tick = 150
+close_tick = 150
+hold_ticks = 0
+cuts_shots = false
+wave = SubResource("crescent")
+
+[sub_resource type="Resource" id="slam_on"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+lift = 1.2
+
+[sub_resource type="Resource" id="slam_ride"]
+script = ExtResource("segment")
+from_tick = 27
+gesture = "thrust"
+
+[sub_resource type="Resource" id="slam_squash"]
+script = ExtResource("segment")
+from_tick = 76
+gesture = "slam"
+
+[sub_resource type="Resource" id="slam_air"]
+script = ExtResource("segment")
+from_tick = 100
+gesture = "slam"
+lift = 2.8
+
+[sub_resource type="Resource" id="slam_land"]
+script = ExtResource("segment")
+from_tick = 142
+gesture = "slam"
+
+[sub_resource type="Resource" id="slam"]
+script = ExtResource("action")
+id = &"slam"
+label = "借浪跳劈"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("slam_hit"), SubResource("slam_wave")])
+segments = Array[ExtResource("segment")]([SubResource("slam_on"), SubResource("slam_ride"), SubResource("slam_squash"), SubResource("slam_air"), SubResource("slam_land")])
+commit_tick = 100
+total_ticks = 192
+chain_tick = 192
+cancel_tick = 192
+lunge = 0.0
+aim_reach = 13.0
+lead = 0.8
+
+[sub_resource type="Resource" id="surge_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 90
+close_tick = 90
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="surge"]
+script = ExtResource("action")
+id = &"surge"
+label = "三连怒涛"
+gesture = "thrust"
+strikes = Array[ExtResource("strike")]([SubResource("surge_go")])
+commit_tick = 90
+total_ticks = 1100
+chain_tick = 300
+cancel_tick = 300
+lunge = 0.0
+
+[sub_resource type="Resource" id="charge_again_run"]
+script = ExtResource("strike")
+shape = 7
+open_tick = 34
+close_tick = 110
+damage = 18.0
+knockback = 0.9
+hold_ticks = 0
+width = 1.5
+cuts_shots = false
+
+[sub_resource type="Resource" id="charge_again"]
+script = ExtResource("action")
+id = &"charge_again"
+label = "踩板冲锋 · 第二次"
+gesture = "thrust"
+strikes = Array[ExtResource("strike")]([SubResource("charge_again_run")])
+commit_tick = 34
+total_ticks = 144
+chain_tick = 144
+cancel_tick = 144
+lunge = 0.0
+lead = 0.85
+
+[sub_resource type="Resource" id="dive_hit"]
+script = ExtResource("strike")
+shape = 2
+open_tick = 64
+close_tick = 66
+damage = 16.0
+knockback = 0.7
+hold_ticks = 0
+reach = 1.6
+cuts_shots = false
+
+[sub_resource type="Resource" id="dive_squash"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="dive_air"]
+script = ExtResource("segment")
+from_tick = 28
+gesture = "slam"
+lift = 2.4
+
+[sub_resource type="Resource" id="dive_land"]
+script = ExtResource("segment")
+from_tick = 64
+gesture = "slam"
+
+[sub_resource type="Resource" id="dive"]
+script = ExtResource("action")
+id = &"dive"
+label = "浪尖俯冲"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("dive_hit")])
+segments = Array[ExtResource("segment")]([SubResource("dive_squash"), SubResource("dive_air"), SubResource("dive_land")])
+commit_tick = 28
+total_ticks = 100
+chain_tick = 100
+cancel_tick = 100
+lunge = 0.0
+aim_reach = 16.0
+lead = 0.7
+
+[sub_resource type="Resource" id="three"]
+script = ExtResource("surge")
+count = 3
+every_ticks = 190
+first_tick = 34
+warn_ticks = 56
+layers = 2
+layer_ticks = 31
+speed = 7.0
+band = 0.6
+gap_width = 3.4
+shift = 0.7
+aside = Vector2(2.2, 3.8)
+damage = 15.0
+knockback = 0.5
+safe_ticks = -1
+past = 1.2
+
+[resource]
+script = ExtResource("eel")
+id = &"eel_sushi"
+label = "鳗鱼寿司"
+description = "海盗冲浪手。海苔带当眼罩，出手时翻过来踩着鳗鱼板。"
+effect = "踩板冲锋：连冲两次，引到场边它刹不住就翻板掉料，踩了果汁更容易翻。借浪跳劈：沿传送带滑一段再拍下。三连怒涛：一次两层浪，跟着缺口走。"
+rank = 2
+behavior = ExtResource("behavior")
+max_hp = 420.0
+speed = 1.1
+radius = 0.8
+poise = 20.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("charge"), SubResource("slam")])
+ultimate = SubResource("surge")
+attack_range = 100.0
+keep_range = Vector2(3.5, 6.0)
+look = &"eel_sushi"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 180
+charges = 2
+charge_from = 5.0
+charge_top = 17.0
+charge_ramp = 34
+charge_lock = 0.7
+charge_past = 2.8
+charge_most = 15.0
+slick = 1.3
+slick_extra = 3.0
+belt_speed = 8.0
+rush_speed = 17.0
+bare_ticks = 210
+elbow = 3.6
+charge_again = SubResource("charge_again")
+dive = SubResource("dive")
+surge = SubResource("three")

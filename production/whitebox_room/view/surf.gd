@@ -17,6 +17,8 @@ const ROWS := 12
 const FALL := 0.3
 ## 余波在浪后面多远开始。
 const BEHIND := 0.45
+## 不是清水的浪各自什么颜色：深处、薄处、浪沫。没写到的照着色器里的水色。
+const TINTS := {&"sauce": [Color("3a1408"), Color("b0601f"), Color("ffe9c8")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("f6ffd8")]}
 
 ## 冲击波编号 → {node, ripple, at, radius, band, speed, tall, open, left, live, age}。
 var shown := {}
@@ -140,6 +142,15 @@ func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
 	# 脚下就是水时，余波由水面自己荡，不再另画白线。
 	pair[1].visible = not Pond.here()
 	var open := Ground.open_ways(battle, wave.at, wave.def.reach + 1.0)
+	if wave.def.arc_deg < 360.0:
+		# 只有半边的浪：朝向之外打不到，也就不画。
+		for i in Ground.RAYS:
+			var turn := TAU * i / Ground.RAYS
+			if Vector3(cos(turn), 0, sin(turn)).angle_to(wave.way) > deg_to_rad(wave.def.arc_deg) * 0.5:
+				open[i] = 0.0
+	var tints: Array = TINTS.get(wave.def.id, [null, null, null])
+	for i in 3:
+		pair[0].material_override.set_shader_parameter(["deep", "clear", "foam"][i], tints[i])
 	pair[0].material_override.set_shader_parameter("open", open)
 	pair[1].material_override.set_shader_parameter("open", open)
 	# 圈越大浪越高，但不高过膝盖，不挡住后面的人和地上的提示。

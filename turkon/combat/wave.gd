@@ -14,6 +14,8 @@ var radius := 0.0
 var owner: Node3D
 var action_id := 0
 var source: StringName = &"melee"
+## 只有半边时朝哪边。
+var way := Vector3.FORWARD
 ## 已经从谁身上过去了。打中、闪过都算，每人只算一次。
 var passed := {}
 var over := false
@@ -39,4 +41,6 @@ func sweeps(before: float, point: Vector3, body: float) -> bool:
 	var away := point - at
 	away.y = 0.0
 	var distance := away.length()
+	if def.arc_deg < 360.0 and distance > body and absf(way.signed_angle_to(away, Vector3.UP)) > deg_to_rad(def.arc_deg) * 0.5:
+		return false
 	return distance + body >= before - def.band * 0.5 and distance - body <= radius + def.band * 0.5

@@ -14,7 +14,8 @@ const SummonDef = preload("summon_def.gd")
 ## SWEEP 跟着出招者的身子走：窗口期间由他每步报来身子盖住的一段，粗 width，两头是圆的，见 battle.sweep。
 ## 最后三种在 open_tick 那一步由出招者自己放出来，之后各走各的：FAN 撒一把带缺口的弹，见 fan 和 shot；
 ## SEED 给每名玩家脚下放一颗水镜花生，见 seed；SUMMON 叫几只小的出来，见 summon。
-enum Shape { ARC, LINE, RING, SHOT, BOX, CONTACT, WAVE, SWEEP, FAN, SEED, SUMMON }
+## CAST 放什么由那只敌人自己的脚本认，数写在它自己的定义里，这里只管哪一步放。
+enum Shape { ARC, LINE, RING, SHOT, BOX, CONTACT, WAVE, SWEEP, FAN, SEED, SUMMON, CAST }
 ## 落在哪里。FRONT 是身前。AIM 是提交那一刻锁定的瞄准处，之后不跟着敌人跑。
 ## PATH 是这一招各段走过的路，半边宽 width 的一半；形状不起作用。
 ## 后两种只管打人，不切弹、不发弹。

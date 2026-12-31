@@ -14,6 +14,7 @@ const QingtuanBowl = preload("foes/qingtuan_bowl.gd")
 const PeanutHeart = preload("foes/peanut_heart.gd")
 const SmallQingtuan = preload("foes/small_qingtuan.gd")
 const StandIn = preload("foes/stand_in.gd")
+const Sushi = preload("foes/sushi.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
 const WARNING = preload("warning.gdshader")
@@ -68,6 +69,8 @@ func setup(target: Foe) -> void:
 		_actor = PeanutHeart.new()
 	elif key == &"xiao_qingtuan":
 		_actor = SmallQingtuan.new(foe.def)
+	elif Sushi.COLORS.has(key):
+		_actor = Sushi.new(key)
 	elif key in [&"lasagna", &"ice"]:
 		push_warning("缺少 %s 模型，暂用动作替身。" % key)
 		_actor = StandIn.new(key)

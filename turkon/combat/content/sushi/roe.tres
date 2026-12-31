@@ -1,0 +1,206 @@
+[gd_resource type="Resource" script_class="RoeDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/roe_def.gd" id="roe"]
+[ext_resource type="Script" path="res://combat/foes/roe.gd" id="behavior"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/foes/small_roe.gd" id="b_small_roe"]
+[ext_resource type="Script" path="res://combat/foes/big_roe.gd" id="b_big_roe_piece"]
+[ext_resource type="Script" path="res://combat/foes/roe_shade.gd" id="b_roe_shade"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="shot"]
+
+[sub_resource type="Resource" id="string_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 36
+close_tick = 36
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="string"]
+script = ExtResource("action")
+id = &"string"
+label = "小鱼籽"
+gesture = "fire"
+strikes = Array[ExtResource("strike")]([SubResource("string_go")])
+commit_tick = 36
+total_ticks = 112
+chain_tick = 112
+cancel_tick = 112
+lunge = 0.0
+
+[sub_resource type="Resource" id="big_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 98
+close_tick = 98
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="big_crouch"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="big_back"]
+script = ExtResource("segment")
+from_tick = 12
+gesture = "slam"
+lift = 1.6
+
+[sub_resource type="Resource" id="big_rub"]
+script = ExtResource("segment")
+from_tick = 34
+gesture = "rise"
+
+[sub_resource type="Resource" id="big_roe"]
+script = ExtResource("action")
+id = &"big_roe"
+label = "大鱼籽"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("big_go")])
+segments = Array[ExtResource("segment")]([SubResource("big_crouch"), SubResource("big_back"), SubResource("big_rub")])
+commit_tick = 98
+total_ticks = 126
+chain_tick = 126
+cancel_tick = 126
+lunge = 0.0
+aim_reach = 4.2
+
+[sub_resource type="Resource" id="shades_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 40
+close_tick = 40
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="shades_smoke"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "vault"
+safe = true
+
+[sub_resource type="Resource" id="shades_throw"]
+script = ExtResource("segment")
+from_tick = 40
+gesture = "fire"
+
+[sub_resource type="Resource" id="shades"]
+script = ExtResource("action")
+id = &"shades"
+label = "海苔影分身"
+gesture = "vault"
+strikes = Array[ExtResource("strike")]([SubResource("shades_go")])
+segments = Array[ExtResource("segment")]([SubResource("shades_smoke"), SubResource("shades_throw")])
+commit_tick = 40
+total_ticks = 700
+chain_tick = 300
+cancel_tick = 300
+lunge = 0.0
+lead = 0.9
+
+[sub_resource type="Resource" id="small_roe"]
+script = ExtResource("foe")
+id = &"small_roe"
+label = "小鱼籽"
+behavior = ExtResource("b_small_roe")
+max_hp = 1.0
+radius = 0.17
+poise = 1000.0
+look = &"small_roe"
+practice = true
+
+[sub_resource type="Resource" id="big_roe_piece"]
+script = ExtResource("foe")
+id = &"big_roe_piece"
+label = "大鱼籽"
+behavior = ExtResource("b_big_roe_piece")
+max_hp = 15.0
+radius = 0.5
+poise = 1000.0
+look = &"big_roe"
+practice = true
+
+[sub_resource type="Resource" id="roe_shade"]
+script = ExtResource("foe")
+id = &"roe_shade"
+label = "假身"
+behavior = ExtResource("b_roe_shade")
+max_hp = 1.0
+radius = 0.75
+poise = 1000.0
+look = &"roe_shade"
+practice = true
+
+[sub_resource type="Resource" id="star"]
+script = ExtResource("shot")
+id = &"nori_star"
+look = &"nori_star"
+speed = 9.0
+radius = 0.17
+life_ticks = 80
+damage = 8.0
+poise = 0.0
+knockback = 0.15
+
+[resource]
+script = ExtResource("roe")
+id = &"roe_sushi"
+label = "鱼籽寿司"
+description = "海苔忍者。遮着嘴，只露两只眼睛。"
+effect = "小鱼籽：一串追踪弹，挨一下就破。大鱼籽：越追越快，躲不掉，要打爆；还在它头上时打爆就掉料。影分身：头上有鱼籽的是真身。"
+rank = 2
+behavior = ExtResource("behavior")
+max_hp = 420.0
+speed = 1.1
+radius = 0.8
+poise = 20.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("string"), SubResource("big_roe")])
+ultimate = SubResource("shades")
+attack_range = 100.0
+keep_range = Vector2(3.5, 6.0)
+look = &"roe_sushi"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 180
+small_count = 5
+small_every = 10
+small_speed = 6.2
+small_turn = 130.0
+small_life = 270
+small_damage = 5.0
+big_from = 3.0
+big_top = 24.0
+big_ramp = 420
+big_curve = 2.0
+big_return = Array[int]([62, 44, 24])
+big_past = 0.4
+big_damage = 24.0
+big_radius = 1.5
+big_knockback = 0.8
+burst_radius = 2.6
+burst_damage = 12.0
+smoke_ticks = 40
+shade_far = 4.5
+star_every = 38
+star_warn = 24
+star_volleys = 12
+star_regroup = 4
+star_count = 3
+star_spread = 30.0
+rage_warn = 14
+rage_count = 11
+rage_spread = 110.0
+fury = 1.5
+bare_ticks = 210
+elbow = 3.6
+small = SubResource("small_roe")
+big = SubResource("big_roe_piece")
+shade = SubResource("roe_shade")
+star = SubResource("star")

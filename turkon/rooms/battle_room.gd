@@ -6,6 +6,7 @@ enum Phase { IDLE, FIGHT, CLEARED }
 const Battle = preload("res://combat/battle.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
+const PartyDef = preload("res://combat/data/sushi_party_def.gd")
 ## 踏过门线多深才算进房，避免在门口蹭一下就触发。
 const ENTER_DEPTH := 0.7
 const ARRIVE_DEPTH := 1.6
@@ -25,7 +26,7 @@ var id: StringName
 ## 房内地面轮廓，x 对应世界 x，y 对应世界 z。支持任意形状。
 var floor_shape := PackedVector2Array()
 var doors: Array[Door] = []
-## 每一波是一组 FoeDef。
+## 每一波是一组 FoeDef，或者一场 SushiPartyDef。
 var waves: Array[Array] = []
 var phase := Phase.IDLE
 var wave := 0
@@ -91,8 +92,12 @@ func step(battle: Battle) -> void:
 		_set_blocked(false)
 		battle.note(&"room_cleared", {"room": self})
 		return
-	for def: FoeDef in waves[wave]:
-		battle.add_foe(def, _foe_spot(battle, def.radius))
+	for def: Resource in waves[wave]:
+		if def is PartyDef:
+			# 几只算一个首领的，谁先上、谁补位由它自己安排。
+			battle.open_encounter(def, floor_shape, _foe_spot)
+		else:
+			battle.add_foe(def, _foe_spot(battle, def.radius))
 	wave += 1
 	_gap = WAVE_GAP
 

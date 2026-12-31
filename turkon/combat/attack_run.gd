@@ -60,8 +60,9 @@ func open_deed() -> void:
 
 
 ## 这个物理步里动作时钟该走几格。攻击越快，走两格的步就越多，时间线上的每一格都不会跳过。
-func beats() -> int:
-	_part += rate
+## slow 是脚下的果汁之类临时拖慢几成，不拖是 1。
+func beats(slow := 1.0) -> int:
+	_part += rate * slow
 	var whole := int(_part)
 	_part -= whole
 	return whole

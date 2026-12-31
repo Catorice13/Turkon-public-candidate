@@ -23,6 +23,8 @@ one effects fx_test &
 one enemy-views enemy_view_test &
 for part in hits room; do one "looks-$part" look_input_test "$part" & done
 one triggers trigger_test &
+for part in whole crowd "fill together last warm windows guard" "mango encore roe chase shades" "eel surge avocado duel ride juice room"; do one "sushi-${part%% *}" sushi_test $part & done
+for part in "menu whole" crowd ults log; do one "sushi-looks-${part%% *}" sushi_view_test $part & done
 one mall-items mall_item_test &
 one sauces sauce_test &
 for part in gate leash arrive clear; do one "$part" party_test "$part" & done

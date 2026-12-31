@@ -16,6 +16,7 @@ const SauceView = preload("view/sauce_view.gd")
 const BeamView = preload("view/beam_view.gd")
 const Models = preload("view/models.gd")
 const Surf = preload("view/surf.gd")
+const Fighting = preload("view/sushi_view.gd")
 const GATE = preload("view/gate_mist.gdshader")
 const DT := 1.0 / 60.0
 ## 每种弹丸先备好的枚数。
@@ -53,6 +54,11 @@ func gather(sources: Array) -> Array[Array]:
 	if once(&"effects"):
 		out.append(["命中火花、光带和数字", func(shelf: Node3D, at: Vector3) -> void: _room.effects.show_off(shelf.global_position + at)])
 		out.append(["门上的雾", _gate])
+		if _room.sushi != null:
+			for party in find(sources, _room.SushiPartyDef):
+				for def: FoeDef in party.roster:
+					out.append(["敌人 " + def.label, _foe.bind(def)])
+			out.append(["泗寿司的飞行物、浪和果汁", func(shelf: Node3D, at: Vector3) -> void: _room.sushi.show_off(shelf.global_position + at)])
 	return out
 
 
@@ -62,9 +68,14 @@ func finish() -> void:
 		_room.effects.put_back(pair[0], pair[1])
 	_stock.clear()
 	_room.effects.rest()
+	if _room.sushi != null:
+		_room.sushi.put_away()
 
 
 func _foe(shelf: Node3D, at: Vector3, def: FoeDef) -> void:
+	if def.look in Fighting.LOOKS or def.look == &"roe_shade":
+		# 寿司放出来的小东西由 sushi_view.gd 一起备好。
+		return
 	var foe: Foe = def.behavior.new() if def.behavior != null else Foe.new()
 	foe.setup(def, RandomNumberGenerator.new())
 	foe.collision_layer = 0

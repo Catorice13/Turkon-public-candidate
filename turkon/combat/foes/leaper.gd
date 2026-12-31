@@ -55,11 +55,16 @@ func _hop(fresh: bool) -> Vector3:
 			_mark_prey()
 		track(9.0)
 		if target != null:
-			landing = spot_for(ahead_of(target, _lead() * _ticks_of(run.segment_index() + 1)))
+			landing = spot_for(_hop_goal())
 	for strike in run.def.strikes:
 		if strike.shape == StrikeDef.Shape.RING and run.clock == strike.open_tick:
 			battle.note(&"slam", {"foe": self, "at": global_position, "strike": strike})
 	return motion
+
+
+## 想落在哪里。
+func _hop_goal() -> Vector3:
+	return ahead_of(target, _lead() * _ticks_of(run.segment_index() + 1))
 
 
 ## 这一跳追谁。

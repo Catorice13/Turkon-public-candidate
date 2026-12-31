@@ -347,7 +347,7 @@ aim_reach = 3.4
 [resource]
 script = ExtResource("foe")
 id = &"qingtuan"
-label = "青团"
+label = "青团&花生之心"
 description = "早市首领。糯米外皮的软团子，靠压扁和回弹出招。"
 effect = "跳跃碾压：落点会往你走的方向预判，起跳后锁死，回弹时放出一圈冲击波。拉丝弹射：沿着粘住的丝弹过去，连弹三次。搓条横扫：搓成长条越转越快，追着人走。打完一轮累瘫。韧性打空会破韧，期间受伤加五成。"
 rank = 2

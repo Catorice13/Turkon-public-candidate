@@ -6,6 +6,8 @@ const Session = preload("res://rooms/floor_session.gd")
 const Dots = preload("status_dots.gd")
 const PoiseBar = preload("poise_bar.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
+## 泗寿司各自的颜色和头上的料一致。
+const Sushi = preload("foes/sushi.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
 const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
@@ -53,9 +55,9 @@ func present(delta: float) -> void:
 	queue_redraw()
 
 
-func _text(at: Vector2, text: String, size_px: int, color: Color, width := -1.0, center := false) -> void:
+func _text(at: Vector2, text: String, size_px: int, color: Color, width := -1.0, center := false, right := false) -> void:
 	var font := ThemeDB.fallback_font
-	var align := HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT
+	var align := HORIZONTAL_ALIGNMENT_CENTER if center else (HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT)
 	draw_string_outline(font, at, text, align, width, size_px, 5, Color(1, 1, 1, 0.75))
 	draw_string(font, at, text, align, width, size_px, color)
 
@@ -86,10 +88,13 @@ func _draw() -> void:
 		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
 		_over_head(fighter, tint)
 	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS and foe.vitals.leads(foe))
-	for i in chiefs.size():
-		_chief(chiefs[i], i)
+	if session.battle.encounter != null:
+		_party(session.battle.encounter)
+	else:
+		for i in chiefs.size():
+			_chief(chiefs[i], i)
 	for foe in session.battle.foes:
-		if foe.def.rank != FoeDef.Rank.BOSS and (foe.hp < foe.def.max_hp or foe.state == foe.State.BROKEN) and foe.state != foe.State.ENTER:
+		if foe.def.rank != FoeDef.Rank.BOSS and foe.solid() and (foe.hp < foe.def.max_hp or foe.state == foe.State.BROKEN) and foe.state != foe.State.ENTER:
 			var at := camera.unproject_position(foe.global_position + Vector3.UP * 1.25 * maxf(foe.def.radius * 2.0, 1.0))
 			draw_rect(Rect2(at.x - 26, at.y, 52, 5), Color(0, 0, 0, 0.35))
 			draw_rect(Rect2(at.x - 26, at.y, 52 * foe.hp / foe.def.max_hp, 5), Color("cf4a35"))
@@ -131,6 +136,63 @@ func _chief(foe: Node3D, row: int) -> void:
 	draw_rect(Rect2(x, y, wide, 13), Color(0, 0, 0, 0.22))
 	draw_rect(Rect2(x, y, wide * shown, 13), Color("cf4a35"))
 	PoiseBar.draw(self, Rect2(x, y + 17, wide, 4), foe, _clock)
+
+
+## 几只算一个首领：一人一格横排在上面，各有血条和韧性条。没上场的写着候补，下一个上来的写“下一碟”，倒下的打勾。
+## 座次按名单固定，谁上谁下都不挪位置。
+func _party(party: RefCounted) -> void:
+	var line: Array = party.def.roster.filter(func(def: Resource) -> bool:
+		return def in party.waiting or def.id in party.beaten or party.stage.any(func(one: Node3D) -> bool: return one.def == def))
+	var ink := Color("22343a")
+	var gap := 12.0
+	var wide := minf((size.x * 0.80 - gap * (line.size() - 1)) / maxi(line.size(), 1), 330.0)
+	var x := (size.x - wide * line.size() - gap * (line.size() - 1)) * 0.5
+	for def: Resource in line:
+		var box := Rect2(x, 14, wide, 54)
+		x += wide + gap
+		var on: Array = party.stage.filter(func(one: Node3D) -> bool: return one.def == def)
+		draw_rect(box, Color(1, 1, 1, 0.60 if not on.is_empty() else 0.34))
+		draw_rect(Rect2(box.position, Vector2(5, box.size.y)), Sushi.COLORS.get(def.look, ink) if not def.id in party.beaten else Color(ink, 0.25))
+		var at := box.position + Vector2(14, 20)
+		var long := wide - 26.0
+		if on.is_empty():
+			var out: bool = def.id in party.beaten
+			_text(at, def.label, 16, Color(ink, 0.45))
+			_text(at, "已击破 ✓" if out else ("下一碟" if party.waiting[0] == def else "候补"), 14, Color(ink, 0.5) if out else Color("a8700f"), long, false, true)
+			draw_rect(Rect2(at.x, at.y + 8, long, 11), Color(0, 0, 0, 0.12))
+			continue
+		var foe: Node3D = on[0]
+		_text(at, def.label, 16, ink)
+		var word := _state_of(foe)
+		if word[0] != "":
+			_text(at, word[0], 14, word[1], long, false, true)
+		var shown: float = foe.hp / def.max_hp
+		if foe.state == foe.State.ENTER:
+			shown *= smoothstep(0.0, 1.0, float(foe.state_ticks) / foe.ENTER_TICKS)
+		draw_rect(Rect2(at.x, at.y + 8, long, 11), Color(0, 0, 0, 0.22))
+		draw_rect(Rect2(at.x, at.y + 8, long * shown, 11), Color("cf4a35"))
+		if party.guard() > 0.0 and not foe.covered():
+			# 芒果的护盾：血条外面镶一圈芒果色。
+			draw_rect(Rect2(at.x - 2, at.y + 6, long + 4, 15), Color("ffab1a"), false, 2.0)
+		PoiseBar.draw(self, Rect2(at.x, at.y + 23, long, 3.5), foe, _clock)
+
+
+func _state_of(foe: Node3D) -> Array:
+	var gold := Color("a8700f")
+	match foe.state:
+		foe.State.BROKEN:
+			return ["掉料 · 破韧" if foe.bare else "破韧", gold]
+		foe.State.CRACKED:
+			return ["掉料", gold]
+		foe.State.SPENT:
+			return ["转晕", gold]
+		foe.State.ENTER, foe.State.OPENING:
+			return ["狂暴！" if foe.enraged else "餐罩护着", Color("c4331f") if foe.enraged else Color("3f7f9c")]
+	if foe.enraged:
+		return ["狂暴", Color("c4331f")]
+	if foe.tempo > 1.0:
+		return ["出手加快", Color("c4331f")]
+	return ["", gold]
 
 
 ## 武器上装的酱，每个槽一格。返回占了多高。

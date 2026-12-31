@@ -4,6 +4,7 @@ extends Node3D
 
 const Battle = preload("res://combat/battle.gd")
 const Fighter = preload("res://combat/fighter.gd")
+const Morsel = preload("res://combat/foes/morsel.gd")
 const Models = preload("models.gd")
 const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
@@ -37,7 +38,7 @@ const MAX_SPARKS := 256
 const MAX_RIBBONS := 4
 const MAX_SPLATS := 96
 ## 一边飞一边翻滚的飞行物。别的都朝着前方。
-const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"tomato_pop"]
+const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"tomato_pop", &"nori_star"]
 
 var battle: Battle
 var numbers := NumbersView.new()
@@ -192,6 +193,36 @@ func _make(look: StringName, radius: float) -> Node3D:
 		&"sesame":
 			# 一撮一撮统一由 sesame.gd 画，这里只留一个空位置。
 			return Node3D.new()
+		&"nori_star":
+			# 海苔手里剑：十字两片，斜着滚。
+			var star := Node3D.new()
+			for turn: float in [0.0, PI * 0.5]:
+				var blade := PrismMesh.new()
+				blade.size = Vector3(0.16, 0.56, 0.05)
+				var half := Models.part(blade, Models.paint(Color("16251d"), 0.35))
+				half.rotation = Vector3(0, PI * 0.5, 0)
+				var arm := Node3D.new()
+				arm.rotation = Vector3(turn, 0, 0)
+				arm.add_child(half)
+				star.add_child(arm)
+				var other := half.duplicate()
+				other.rotation = Vector3(0, PI * 0.5, PI)
+				arm.add_child(other)
+			star.add_child(Models.part(Models.ball(0.07), Models.paint(Color("d6f08a"), 0.3, 1.0)))
+			star.rotation.z = 0.7
+			var tilted := Node3D.new()
+			tilted.add_child(star)
+			return tilted
+		&"plate":
+			# 传送带上丢下来的一碟。
+			var set_of := Node3D.new()
+			var dish := CylinderMesh.new()
+			dish.top_radius = 0.42
+			dish.bottom_radius = 0.24
+			dish.height = 0.11
+			set_of.add_child(Models.part(dish, Models.paint(Color("d94f45"), 0.2, 0.15)))
+			set_of.add_child(Models.part(Models.ball(0.20), Models.paint(Color("fbf6ea"), 0.6), Vector3.UP * 0.14))
+			return set_of
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -456,7 +487,9 @@ func present(delta: float) -> void:
 			&"foe_down":
 				_burst(e.at + Vector3.UP * 0.5, 1.1, Color("f7efe2"), 0.34)
 			&"foe_left":
-				_burst(e.at + Vector3.UP * 0.6, 2.4 if e.foe.leaving else 0.9, SHIELD if e.foe.leaving else Color("f7efe2"), 0.34)
+				# 寿司放出来的小东西各有各的散法，见 sushi_view.gd。
+				if not e.foe is Morsel:
+					_burst(e.at + Vector3.UP * 0.6, 2.4 if e.foe.leaving else 0.9, SHIELD if e.foe.leaving else Color("f7efe2"), 0.34)
 			&"foe_enter":
 				if e.foe.keeper != null:
 					_burst(e.foe.global_position + Vector3.UP * 0.2, 0.9, Color("c3e2e6"), 0.24)

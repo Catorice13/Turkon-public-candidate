@@ -1,0 +1,217 @@
+[gd_resource type="Resource" script_class="AvocadoDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/avocado_def.gd" id="avocado"]
+[ext_resource type="Script" path="res://combat/foes/avocado.gd" id="behavior"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="action"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="strike"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="segment"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="foe"]
+[ext_resource type="Script" path="res://combat/foes/juice_bomb.gd" id="b_juice_bomb"]
+[ext_resource type="Script" path="res://combat/foes/bowl_pit.gd" id="b_bowl_pit"]
+[ext_resource type="Script" path="res://combat/foes/duel_pit.gd" id="b_duel_pit"]
+[ext_resource type="Script" path="res://combat/data/pool_def.gd" id="pool"]
+[ext_resource type="Script" path="res://combat/data/shockwave_def.gd" id="wave"]
+
+[sub_resource type="Resource" id="bomb_1"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 32
+close_tick = 32
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="bomb_2"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 47
+close_tick = 47
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="bomb_3"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 62
+close_tick = 62
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="bombs"]
+script = ExtResource("action")
+id = &"bombs"
+label = "果汁炸弹"
+gesture = "lob"
+strikes = Array[ExtResource("strike")]([SubResource("bomb_1"), SubResource("bomb_2"), SubResource("bomb_3")])
+commit_tick = 32
+total_ticks = 96
+chain_tick = 96
+cancel_tick = 96
+lunge = 0.0
+
+[sub_resource type="Resource" id="bowl_1"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 44
+close_tick = 44
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="bowl_2"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 88
+close_tick = 88
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="bowl"]
+script = ExtResource("action")
+id = &"bowl"
+label = "滚核保龄"
+gesture = "lob"
+strikes = Array[ExtResource("strike")]([SubResource("bowl_1"), SubResource("bowl_2")])
+commit_tick = 44
+total_ticks = 124
+chain_tick = 124
+cancel_tick = 124
+lunge = 0.0
+
+[sub_resource type="Resource" id="duel_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 91
+close_tick = 91
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="duel_crouch"]
+script = ExtResource("segment")
+from_tick = 1
+gesture = "slam"
+
+[sub_resource type="Resource" id="duel_back"]
+script = ExtResource("segment")
+from_tick = 14
+gesture = "slam"
+lift = 2.0
+
+[sub_resource type="Resource" id="duel_play"]
+script = ExtResource("segment")
+from_tick = 45
+gesture = "lob"
+
+[sub_resource type="Resource" id="duel"]
+script = ExtResource("action")
+id = &"duel"
+label = "果核对攻"
+gesture = "slam"
+strikes = Array[ExtResource("strike")]([SubResource("duel_go")])
+segments = Array[ExtResource("segment")]([SubResource("duel_crouch"), SubResource("duel_back"), SubResource("duel_play")])
+commit_tick = 91
+total_ticks = 1200
+chain_tick = 300
+cancel_tick = 300
+lunge = 0.0
+aim_reach = 8.0
+
+[sub_resource type="Resource" id="juice_bomb"]
+script = ExtResource("foe")
+id = &"juice_bomb"
+label = "果汁炸弹"
+behavior = ExtResource("b_juice_bomb")
+max_hp = 1.0
+radius = 0.35
+poise = 1000.0
+look = &"juice_bomb"
+practice = true
+
+[sub_resource type="Resource" id="bowl_pit"]
+script = ExtResource("foe")
+id = &"bowl_pit"
+label = "果核"
+behavior = ExtResource("b_bowl_pit")
+max_hp = 1.0
+radius = 0.45
+poise = 1000.0
+look = &"bowl_pit"
+practice = true
+
+[sub_resource type="Resource" id="duel_pit"]
+script = ExtResource("foe")
+id = &"duel_pit"
+label = "大果核"
+behavior = ExtResource("b_duel_pit")
+max_hp = 1.0
+radius = 0.6
+poise = 1000.0
+look = &"duel_pit"
+practice = true
+
+[sub_resource type="Resource" id="juice"]
+script = ExtResource("pool")
+radius = 1.6
+last_ticks = 480
+attack_pace = 0.7
+
+[sub_resource type="Resource" id="ripple"]
+script = ExtResource("wave")
+id = &"pit_ripple"
+start = 0.6
+reach = 4.6
+speed = 6.0
+band = 0.4
+damage = 8.0
+knockback = 0.3
+
+[resource]
+script = ExtResource("avocado")
+id = &"avocado_sushi"
+label = "牛油果寿司"
+description = "波浪头投弹兵。咧着嘴，爱捣蛋。"
+effect = "果汁炸弹：爆开留下果汁，站在上面出手慢三成。滚核保龄：果核会反弹，打回去撞到它就掉料。果核对攻：把大果核打回去，撑过四个来回。"
+rank = 2
+behavior = ExtResource("behavior")
+max_hp = 420.0
+speed = 1.1
+radius = 0.8
+poise = 20.0
+weight = 12.0
+attacks = Array[ExtResource("action")]([SubResource("bombs"), SubResource("bowl")])
+ultimate = SubResource("duel")
+attack_range = 100.0
+keep_range = Vector2(3.5, 6.0)
+look = &"avocado_sushi"
+break_ticks = 240
+break_shrink = 0.8
+break_least_ticks = 120
+break_damage = 1.5
+spent_ticks = 180
+bomb_fly_ticks = 34
+bomb_fuse_ticks = 38
+bomb_radius = 1.7
+bomb_damage = 14.0
+bomb_knockback = 0.6
+pit_speed = 8.0
+pit_bounces = 2
+pit_damage = 14.0
+pit_knockback = 0.8
+pit_arm_ticks = 14
+pit_back_speed = 13.0
+pit_aim_deg = 50.0
+duel_speeds = Array[float]([6.5, 7.8, 9.2, 10.4, 14.0])
+duel_least_ticks = Array[int]([56, 48, 42, 38, 20])
+duel_slowest = 3.5
+duel_returns = 4
+duel_pits = 3
+duel_wind_ticks = 46
+duel_arm_ticks = 8
+duel_radius = 1.9
+duel_damage = 18.0
+duel_self_damage = 40.0
+bare_ticks = 210
+elbow = 3.6
+bomb = SubResource("juice_bomb")
+pit = SubResource("bowl_pit")
+duel_pit = SubResource("duel_pit")
+juice = SubResource("juice")
+duel_ripple = SubResource("ripple")
