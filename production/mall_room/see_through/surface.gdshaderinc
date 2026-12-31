@@ -17,7 +17,13 @@ varying vec3 world;
 varying vec4 tint;
 varying vec4 traits;
 
-vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+// 极窄的面上，抗锯齿会采到面外，颜色可能变成负数，换算后是无效值，画面上烧出一团白。打开就先压到 0 以上。默认关。
+uniform bool safe_tint = false;
+
+vec3 to_linear(vec3 c) {
+	if (safe_tint) c = max(c, vec3(0.0));
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

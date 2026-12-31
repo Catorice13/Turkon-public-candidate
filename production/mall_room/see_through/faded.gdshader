@@ -12,8 +12,8 @@ void fragment() {
 	vec3 paint = to_linear(tint.rgb);
 	vec4 picture = plain ? texture(base_picture, UV) * base : vec4(1.0);
 	ALBEDO = paint * picture.rgb * (traits.z > 0.0 ? 0.35 : 1.0);
-	ROUGHNESS = traits.x;
-	METALLIC = traits.y;
+	ROUGHNESS = safe_tint ? clamp(traits.x, 0.0, 1.0) : traits.x;
+	METALLIC = safe_tint ? clamp(traits.y, 0.0, 1.0) : traits.y;
 	EMISSION = paint * traits.z * glow_power + (plain ? plain_glow * plain_glow_power : vec3(0.0));
 	ALPHA = mix(1.0, see_keep(world, traits.w), fade);
 }

@@ -243,6 +243,8 @@ func roll(gone: float, busy: Array[float] = []) -> void:
 		var size := 1.0
 		for other in busy:
 			size = minf(size, smoothstep(1.15, 1.75, absf(wrapf(s - other, -long * 0.5, long * 0.5))))
+		# 跟着活板门沉下去的碟子到地面就收掉，不然会贴着地板滑过门口。
+		size *= smoothstep(0.35, 0.75, here.origin.y / TOP)
 		here = here.translated_local(Vector3(0, 0.004, 0.22 * sin(i * 2.4))) * Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * maxf(size, 0.001)), Vector3.ZERO)
 		_dishes[i % _dishes.size()].set_instance_transform(i / _dishes.size(), here)
 

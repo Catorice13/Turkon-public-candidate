@@ -8,6 +8,7 @@
 | `sf2.py` | 读取 SoundFont 音色库，不需要音乐软件 |
 | `arrange.py` | 乐器和伴奏：每样乐器怎么发声、怎么修正，鼓、贝斯、吉他怎么配 |
 | `suite.py` | **整首**：走近、一阶段、转阶段加二阶段、收尾，分段渲染，再拼成试听 |
+| `game/` | 游戏里用的四段 ogg，由 `suite.py` 的 wav 转出（`ffmpeg -c:a libvorbis -q:a 6`）。重写曲子后要重新转，段落小节变了要同步改 `morning_boss/music.gd` |
 | `amb/` | 水声、竹叶、纸声、水滴，由 earshot 合成 |
 | `demos/` | 小样；`A_冲锋.mid` 是主旋律音符，可以用 MuseScore 之类的软件打开 |
 

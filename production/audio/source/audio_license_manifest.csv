@@ -57,3 +57,97 @@ SFX-SHAFT-RAIL-01,shaft_rail.wav,https://bigsoundbank.com/grinding-metal-barrier
 SFX-SHAFT-CABLE-01,shaft_cable.wav,https://freesound.org/people/freesoundjon01/sounds/202666/,freesoundjon01,"CC0 1.0 (Freesound page: ""Creative Commons 0"")",Yes,No,Yes,2026-12-28,Earshot 613c867 garage_door/open 0 garage-door-open-1.npz; Turkon stereo impulse response
 SFX-SHAFT-RISE-01,shaft_rise.wav,https://bigsoundbank.com/shoes-in-the-water-s0690.html,BigSoundBank (bigsoundbank.com),"CC0 1.0 (bigsoundbank.com/licenses.html; sound page: ""CC0 (public domain): Free and royalty-free"")",Yes,No,Yes,2026-12-28,Earshot 613c867 step/puddle 1 step-puddle-3.npz; Turkon stereo impulse response
 SFX-SHAFT-FALL-01,shaft_fall.wav,https://bigsoundbank.com/shoes-in-the-water-s0690.html,BigSoundBank (bigsoundbank.com),"CC0 1.0 (bigsoundbank.com/licenses.html; sound page: ""CC0 (public domain): Free and royalty-free"")",Yes,No,Yes,2026-12-28,Earshot 613c867 step/puddle 3 step-puddle-2.npz; Turkon stereo impulse response
+SFX-SUSHI-MANGO-SLICES-WIND,mango_slices_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-MANGO-ROW-WIND,mango_row_wind.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 slide/panel#1; Turkon offline synthesis
+SFX-SUSHI-MANGO-SLICES-1,mango_slices_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_fast/crisp#1; Turkon offline synthesis
+SFX-SUSHI-MANGO-SLICES-2,mango_slices_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_fast/crisp#2; Turkon offline synthesis
+SFX-SUSHI-MANGO-ROW-1,mango_row_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_big/cape#1; Turkon offline synthesis
+SFX-SUSHI-MANGO-TURN-1,mango_turn_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-MANGO-CATCH-1,mango_catch_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-MANGO-GUARD-WIND,mango_guard_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-MANGO-GUARD-1,mango_guard_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/set#2; Turkon offline synthesis
+SFX-SUSHI-MANGO-ENCORE-WIND,mango_encore_wind.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 note/kalimba#1 note/kalimba#2; Turkon offline synthesis
+SFX-SUSHI-MANGO-BEAT-1,mango_beat_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 tock/glass#1; Turkon offline synthesis
+SFX-SUSHI-MANGO-BEAT-2,mango_beat_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 tock/glass#2; Turkon offline synthesis
+SFX-SUSHI-MANGO-POP-1,mango_pop_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-ROE-STRING-WIND,roe_string_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-ROE-SPRAY-WIND,roe_spray_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-ROE-SHOT-1,roe_shot_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pop/mouth#1; Turkon offline synthesis
+SFX-SUSHI-ROE-SHOT-2,roe_shot_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pop/mouth#2; Turkon offline synthesis
+SFX-SUSHI-ROE-SHOT-3,roe_shot_3.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pop/mouth#3; Turkon offline synthesis
+SFX-SUSHI-ROE-SPRAY-1,roe_spray_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh/airy#1; Turkon offline synthesis
+SFX-SUSHI-ROE-BIG-WIND,roe_big_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-ROE-BIG-1,roe_big_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_big/thump#1; Turkon offline synthesis
+SFX-SUSHI-ROE-CHASE-LOOP,roe_chase_loop.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-ROE-BURST-1,roe_burst_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 splash/small#1; Turkon offline synthesis
+SFX-SUSHI-ROE-POP-1,roe_pop_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pop/bubble#2; Turkon offline synthesis
+SFX-SUSHI-ROE-POP-2,roe_pop_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pop/bubble#3; Turkon offline synthesis
+SFX-SUSHI-ROE-SHADES-WIND,roe_shades_wind.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 crisp_packet/rustle#1; Turkon offline synthesis
+SFX-SUSHI-ROE-SMOKE-1,roe_smoke_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 paper/rip#1 whoosh_fast/sleeve#1; Turkon offline synthesis
+SFX-SUSHI-ROE-STAR-1,roe_star_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-CHARGE-WIND,eel_charge_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-AGAIN-WIND,eel_again_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-CHARGE-1,eel_charge_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 splash/small#2 whoosh_big/gust#1; Turkon offline synthesis
+SFX-SUSHI-EEL-BRAKE-1,eel_brake_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-CRASH-1,eel_crash_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 land/heavy#1 plate/set#1 splash/small#3; Turkon offline synthesis
+SFX-SUSHI-EEL-RISE-1,eel_rise_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh/pass#1; Turkon offline synthesis
+SFX-SUSHI-EEL-FALL-WIND,eel_fall_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-SLAM-1,eel_slam_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 splash/big#1; Turkon offline synthesis
+SFX-SUSHI-EEL-CRESCENT-1,eel_crescent_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 swish/blade#1; Turkon offline synthesis
+SFX-SUSHI-EEL-SURGE-WIND,eel_surge_wind.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 waves/sand#1; Turkon offline synthesis
+SFX-SUSHI-EEL-SURGE-1,eel_surge_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 waves/rocks#1; Turkon offline synthesis
+SFX-SUSHI-EEL-WAVE-WIND,eel_wave_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-EEL-WAVE-1,eel_wave_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 waves/pebbles#2; Turkon offline synthesis
+SFX-SUSHI-EEL-SURF-LOOP,eel_surf_loop.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 waves/sand#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BOMBS-WIND,avocado_bombs_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-LOB-1,avocado_lob_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pro_pop/thup#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-LOB-2,avocado_lob_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 pro_pop/thup#2; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-FUSE-WIND,avocado_fuse_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BURST-1,avocado_burst_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 splash/small#4; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BURST-2,avocado_burst_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 splash/small#5; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BOWL-WIND,avocado_bowl_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-RIDE-WIND,avocado_ride_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BOWL-1,avocado_bowl_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 hit/wood#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-KNOCK-1,avocado_knock_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 tock/wood#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-KNOCK-2,avocado_knock_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 tock/wood#2; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-KNOCK-3,avocado_knock_3.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 tock/wood#3; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-BREAK-1,avocado_break_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 twigs/snap#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-DUEL-WIND,avocado_duel_wind.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-DUEL-1,avocado_duel_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 hit/wood#2 whoosh_big/thump_deep#1; Turkon offline synthesis
+SFX-SUSHI-AVOCADO-RETURN-1,avocado_return_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-PARRY-1,avocado_parry_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-AVOCADO-CORE-1,avocado_core_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 hit/wood#3 tree/fall#1; Turkon offline synthesis
+SFX-SUSHI-HOP-1,hop_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_fast/tight#1; Turkon offline synthesis
+SFX-SUSHI-LAND-1,land_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 land/soft#1; Turkon offline synthesis
+SFX-SUSHI-SEAT-1,seat_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 plate/set#2; Turkon offline synthesis
+SFX-SUSHI-DOME-SHUT-1,dome_shut_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/set#1; Turkon offline synthesis
+SFX-SUSHI-DOME-OPEN-1,dome_open_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 whoosh_fast/crisp#3; Turkon offline synthesis
+SFX-SUSHI-DOME-HIT-1,dome_hit_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/tap#1; Turkon offline synthesis
+SFX-SUSHI-DOME-HIT-2,dome_hit_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/tap#2; Turkon offline synthesis
+SFX-SUSHI-TOPPING-1,topping_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 paper/tear#1; Turkon offline synthesis
+SFX-SUSHI-BROKEN-1,broken_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 hit/crit#1 plate/break#1; Turkon offline synthesis
+SFX-SUSHI-DIZZY-1,dizzy_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-RAGE-WIND,rage_wind.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 fire/small#1; Turkon offline synthesis
+SFX-SUSHI-RAGE-1,rage_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 fire/whoosh#1; Turkon offline synthesis
+SFX-SUSHI-FIRE-LOOP,fire_loop.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 fire/small#2; Turkon offline synthesis
+SFX-SUSHI-THROWN-1,thrown_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 hit/crit#2 hit/punch#1 whoosh/long#1; Turkon offline synthesis
+SFX-SUSHI-TWINKLE-1,twinkle_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-RIDE-1,ride_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-RIDE-OVER-1,ride_over_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 plate/set#3; Turkon offline synthesis
+SFX-SUSHI-RIDE-LOOP,ride_loop.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-BELT-LOOP,belt_loop.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-TANK-LOOP,tank_loop.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 stream/trickle#1; Turkon offline synthesis
+SFX-SUSHI-SHUTTER-DOWN-1,shutter_down_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 garage_door/open#1; Turkon offline synthesis
+SFX-SUSHI-SHUTTER-UP-1,shutter_up_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 garage_door/open#2; Turkon offline synthesis
+SFX-SUSHI-FLAP-1,flap_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 slide/panel#2; Turkon offline synthesis
+SFX-SUSHI-LAMP-1,lamp_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 switch/industrial#1; Turkon offline synthesis
+SFX-SUSHI-LAMP-2,lamp_2.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 switch/industrial#2; Turkon offline synthesis
+SFX-SUSHI-SLIDE-IN-1,slide_in_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/clink#1; Turkon offline synthesis
+SFX-SUSHI-POSE-1,pose_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 sparkle/burst#1; Turkon offline synthesis
+SFX-SUSHI-HELLO-MANGO-1,hello_mango_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-HELLO-ROE-1,hello_roe_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-HELLO-EEL-1,hello_eel_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-HELLO-AVOCADO-1,hello_avocado_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-CROUCH-1,crouch_1.wav,,Turkon,Original synthesis,Yes,No,Yes,2026-12-31,Turkon offline synthesis
+SFX-SUSHI-CASE-1,case_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 plate/set#4 switch/lamp#1; Turkon offline synthesis
+SFX-SUSHI-WON-1,won_1.wav,,Turkon,Original synthesis; CC0 1.0 source models,Yes,No,Yes,2026-12-31,Earshot 613c867 glass/clink#1 glass/clink#2 glass/clink#3 sparkle/magic#1; Turkon offline synthesis

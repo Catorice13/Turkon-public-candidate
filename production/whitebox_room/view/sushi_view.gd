@@ -73,6 +73,8 @@ var _faking := {}
 
 ## 寿司 id → [架子, 样子]。
 var _queue := {}
+## 谁在队伍里坐哪儿，写带子上的米数。空着就按次序从头排起；首领房开场亮过相以后，各自从合照的位置接着转。
+var seats := {}
 ## 正在飞出场地的：寿司 id → 从哪里、往哪边、飞了几步、料掉没掉。
 var _thrown := {}
 
@@ -386,7 +388,7 @@ func _show_belt() -> void:
 		row[0].visible = nth >= 0
 		if nth < 0:
 			continue
-		var s: float = _party.rolled + 4.0 + 3.4 * nth
+		var s: float = _party.rolled + seats.get(id, 4.0 + 3.4 * nth)
 		var at: Vector3 = _party.belt_at(s)
 		busy.append(fposmod(s, _party.belt_long))
 		# 骑在带上的转到跟前，它先缩起来让位。

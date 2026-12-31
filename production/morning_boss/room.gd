@@ -14,6 +14,16 @@ const Arena = preload("arena.gd")
 const Opening = preload("view/opening.gd")
 const Ward = preload("ward.gd")
 const SkipHint = preload("view/skip_hint.gd")
+const Deck = preload("../music/deck.gd")
+const Score = preload("music.gd")
+const Foley = preload("../room_props/foley.gd")
+const FoeState = preload("res://combat/foe.gd").State
+const Phase = preload("res://rooms/battle_room.gd").Phase
+
+## 按一下音量键变多少分贝，和能调到的范围。
+const LOUDER := 2.0
+const LOUDNESS := Vector2(-31.0, 3.0)
+const MUSIC_HELP := "\n音乐：- 小声 · = 大声 · M 关掉或打开"
 
 var place: Place
 var opening := Opening.new()
@@ -22,6 +32,11 @@ var hint := SkipHint.new()
 var _mists: Array[MeshInstance3D] = []
 ## 每名玩家脚下的石面比水面高多少，走上走下时慢慢变。
 var _raised: Array[float] = []
+var deck: Deck
+var score: Score
+## 玩家的挥击、命中、闪避和踩水声，和早市样板房用同一套。
+var _foley := Foley.new()
+var _stood := {}
 
 
 func _make_parts() -> void:
@@ -61,11 +76,18 @@ func _exit_tree() -> void:
 
 func _begin(options: PackedStringArray) -> void:
 	hud.add_sibling(hint)
+	hud.help += MUSIC_HELP
 	# 伤害数字是给玩家看的，不进倒影。
 	for label: Label3D in effects.find_children("*", "Label3D", true, false):
 		label.layers = Mirror.REAL
 	if not live:
 		return
+	deck = Deck.new()
+	add_child(deck)
+	deck.setup(Score.FILES)
+	score = Score.new(deck)
+	_foley.setup(self, true)
+	_foley.actors = actors
 	add_child(play_log)
 	play_log.open(self, options, session.battle.rng.seed)
 	if not "cold" in options:
@@ -127,6 +149,64 @@ func arena() -> Arena:
 	return session.rooms[0]
 
 
+# --- 声音 ---------------------------------------------------------------
+
+## 战斗到了哪一步，给音乐看。写法见 music.gd 的 step。
+func moment() -> Array:
+	if session.wiped_ticks >= 0:
+		return [&"lost", 0.0]
+	match arena().phase:
+		Phase.IDLE:
+			return [&"near", 0.0]
+		Phase.CLEARED:
+			return [&"won", 0.0]
+	if arena().holding():
+		return [&"wake", (arena().landing() - arena().clock) * DT]
+	for foe in session.battle.foes:
+		if foe.def.rank != foe.def.Rank.BOSS or not foe.vitals.leads(foe):
+			continue
+		if foe.state == FoeState.CHANGING:
+			return [&"change", foe.state_ticks * DT]
+		if foe.leaving or foe.state == FoeState.ENTER:
+			return [&"wait", 0.0]
+		return [&"first" if foe.def.next_phase != null else &"second", foe.hp / foe.def.max_hp]
+	# 首领已经倒下，不等清场就收尾，最后一击才踩得上。
+	return [&"won" if arena().wave >= arena().waves.size() else &"wait", 0.0]
+
+
+func _present_sound() -> void:
+	if deck == null:
+		return
+	var now := moment()
+	score.step(now[0], now[1])
+	deck.advance(DT)
+	if score.news != "":
+		play_log.line("♪ %s（%s）" % [score.news, score.label()])
+		score.news = ""
+	_foley.frame(session.battle)
+	for fighter in session.battle.living():
+		var here := fighter.global_position
+		_foley.foot(here, here.distance_to(_stood.get(fighter.slot, here)), fighter.slot, "")
+		_stood[fighter.slot] = here
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	super(event)
+	if deck == null or not (event is InputEventKey and event.pressed):
+		return
+	match event.physical_keycode:
+		KEY_F4:
+			if not event.echo:
+				play_log.line("♪ %s" % score.label())
+		KEY_M:
+			if not event.echo:
+				deck.muted = not deck.muted
+				hud.say("音乐 关" if deck.muted else "音乐 开")
+		KEY_MINUS, KEY_EQUAL:
+			deck.volume = clampf(deck.volume + (LOUDER if event.physical_keycode == KEY_EQUAL else -LOUDER), LOUDNESS.x, LOUDNESS.y)
+			_say("音乐 %+d 分贝" % roundi(deck.volume))
+
+
 func _frame() -> void:
 	super()
 	opening.direct(arena(), camera, hud)
@@ -134,6 +214,9 @@ func _frame() -> void:
 
 func _react() -> void:
 	super()
+	if session.battle.events.any(func(e: Dictionary) -> bool: return e.kind == &"restarted"):
+		_foley.reset()
+		_stood.clear()
 	# 界面淡着的时候说了也看不见，等它砸到水面、玩家能动了再说。
 	if arena().clock == 0:
 		hud.say("")
@@ -166,6 +249,7 @@ func _present_place() -> void:
 		actors[slot].position.y += _raised[slot]
 	place.present(session, foe_views, camera, camera.mix, DT)
 	hint.present(arena(), DT)
+	_present_sound()
 
 
 ## 这里不摆木桩。

@@ -33,6 +33,15 @@ var shot_at := Vector3.ZERO
 var shot_size := PartyFrame.SIZE_CALM
 var shot_mix := 0.0
 
+## 这一会儿非看见不可的东西，写它们在地面上的位置，比如正在传送带上出手的那只。空着就完全不起作用。
+## 只挪、只放宽到刚好看得见：先用玩家身边的富余，不够再拉远，最多到 guest_most。玩家的位置永远优先，
+## 几名玩家已经把镜头拉到最远时它自动让开。
+var guests: Array[Vector3] = []
+var guest_most := 12.6
+## 玩家、它们各离画面边缘至少留几成；它们上面再空出多高（米，按画面量），放得下身子和顶上的血条。
+var guest_margin := Vector2(0.11, 0.06)
+var guest_head := 3.0
+
 var mix := 0.0
 ## 取景高度（米）。Camera3D.size 会随窗口比例换算，规则一律用这个值。
 var height := PartyFrame.SIZE_CALM
@@ -45,6 +54,9 @@ var _placed := false
 var _pull := Vector2.ZERO
 var _bias := Vector2.ZERO
 var _bias_speed := Vector2.ZERO
+## 为了看见 guests，现在多挪了多少、多拉远了几倍。
+var _made_way := Vector2.ZERO
+var _made_wide := 1.0
 
 
 func _init() -> void:
@@ -59,6 +71,8 @@ func snap() -> void:
 	_pull = Vector2.ZERO
 	_bias = Vector2.ZERO
 	_bias_speed = Vector2.ZERO
+	_made_way = Vector2.ZERO
+	_made_wide = 1.0
 
 
 func shake(amount: float) -> void:
@@ -102,13 +116,16 @@ func advance(delta: float) -> void:
 	_lean_in(delta)
 	if _bias != Vector2.ZERO:
 		center = _keep_inside(points, center + _spare(points, center, maxf(want, height), angle), lean, angle)
+	_make_way(points, center, maxf(want, height), angle, delta)
+	if _made_way != Vector2.ZERO:
+		center = _keep_inside(points, center + _made_way, lean, angle)
 	var focus := PartyFrame.right() * center.x + PartyFrame.ahead() * center.y + Vector3.UP * 0.84
 	focus += PartyFrame.right() * lean.x + up * lean.y
-	var tall := height
+	var tall := height * _made_wide
 	if shot_mix > 0.0:
 		focus = focus.lerp(shot_at, shot_mix)
 		# 按倍数过渡，推近和拉远的快慢看起来才均匀。
-		tall = height * pow(shot_size / height, shot_mix)
+		tall *= pow(shot_size / tall, shot_mix)
 	_shake_age += delta
 	var tremble := _shake * exp(-_shake_age * 14.0)
 	h_offset = tremble * sin(_shake_age * 71.0)
@@ -161,6 +178,42 @@ func _spare(points: Array[Vector3], center: Vector2, widest: float, angle: float
 		high = high.min(q + half)
 	var out := _bias * smoothstep(0.0, 1.0, mix) * clampf(inverse_lerp(PartyFrame.SIZE_MAX, PartyFrame.SIZE_FIGHT, widest), 0.0, 1.0)
 	return out.clamp((low - center).min(Vector2.ZERO), (high - center).max(Vector2.ZERO))
+
+
+## 为 guests 腾地方：算出刚好看得见它们、又不把玩家挤到边上的取景，慢慢挪过去；没有了就慢慢还回来。
+func _make_way(points: Array[Vector3], center: Vector2, widest: float, angle: float, delta: float) -> void:
+	var goal := Vector2.ZERO
+	var wide := 1.0
+	var free := clampf(inverse_lerp(PartyFrame.SIZE_MAX, PartyFrame.SIZE_FIGHT, widest), 0.0, 1.0) if not guests.is_empty() else 0.0
+	if free > 0.0:
+		# 每一点：[在镜头两轴上的位置, 离画面正中最多几成]。
+		var spots: Array[Array] = []
+		for p in points:
+			spots.append([Vector2(p.dot(PartyFrame.right()), p.dot(PartyFrame.ahead())), 1.0 - guest_margin.x * 2.0])
+		for p in guests:
+			for head: float in [guest_head / sin(angle), 0.0]:
+				spots.append([Vector2(p.dot(PartyFrame.right()), p.dot(PartyFrame.ahead()) + head), 1.0 - guest_margin.y * 2.0])
+		var unit := Vector2(PartyFrame.ASPECT, 1.0 / sin(angle)) * 0.5
+		var tall := height
+		for a in spots:
+			for b in spots:
+				var gap: Vector2 = ((a[0] - b[0]) as Vector2).abs() / (unit * (a[1] + b[1]))
+				tall = maxf(tall, maxf(gap.x, gap.y))
+		tall = minf(tall, lerpf(height, maxf(guest_most, height), free))
+		var at := center
+		for k in range(spots.size() - 1, -1, -1):
+			# 玩家排在后面算，两边顾不全时听玩家的。
+			var half: Vector2 = unit * tall * float(spots[k][1])
+			at = at.clamp(spots[k][0] - half, spots[k][0] + half)
+		goal = (at - center) * free
+		wide = tall / height
+	elif _made_way.length() < 0.004 and _made_wide < 1.001:
+		_made_way = Vector2.ZERO
+		_made_wide = 1.0
+		return
+	var pace := 5.0 if free > 0.0 else 2.2
+	_made_way += ((goal - _made_way) * (1.0 - exp(-pace * delta))).limit_length(12.0 * delta)
+	_made_wide = lerpf(_made_wide, wide, 1.0 - exp(-pace * delta))
 
 
 ## 弹簧跟随会滞后。滞后再大，也不能让任何人的身体中心越过画面边缘。

@@ -22,9 +22,16 @@ const DISHES := Belt.DISHES
 var belt := Belt.new()
 ## 近处的台桌挡住人时局部变淡，用法见 see_through.gd。
 var see := SeeThrough.new()
-var paint := see.paint()
+var paint := safe(see.paint())
 var stone := ShaderMaterial.new()
 var _floor: MeshInstance3D
+
+
+## 钢片前沿这样极窄的面，抗锯齿会采到面外，颜色变成负数，泛光把那一点烧成一团白。这家店的材质都先压住。
+static func safe(skin: ShaderMaterial) -> ShaderMaterial:
+	skin.set_shader_parameter("safe_tint", true)
+	skin.next_pass.set_shader_parameter("safe_tint", true)
+	return skin
 
 
 ## 场地是以原点为中心的一块，带子沿远离镜头的两条边走。

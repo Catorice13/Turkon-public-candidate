@@ -21,6 +21,8 @@ const TABLE := 0.75
 const LEAP := 2.7
 ## 餐罩掀开以后几步飞走。
 const LIFT_OFF := 30
+## 上场跃下来第几步落地。
+const LANDED := 28
 ## 出手那一下手甩出去，几步收回来。
 const SWING := 14.0
 const DT := 1.0 / 60.0
@@ -30,6 +32,8 @@ const FUZZ := 0.034
 
 ## 排在传送带上的那一碟最后在哪里，上场时从那里跃下来。由 sushi_view.gd 写。
 static var stands := {}
+## 首领房开场：刚亮过相的那几只光着跃下来，落地那一刻餐罩才扣上。平时连着餐罩一起跃下。
+static var bare_entry := false
 
 var body := Node3D.new()
 var marks := Marks.new()
@@ -75,6 +79,8 @@ var _gone := -1
 ## 餐罩罩上多久了。
 var _shut := 0
 var _knock := 0.0
+## 上一下打在罩面哪里（罩子自己的坐标），全 0 是没有受击点。
+var _spot := Vector3.ZERO
 var _loose: Node3D
 ## 料最低的一点，落在地上时垫平用。
 var _low := 0.0
@@ -474,24 +480,30 @@ func _show_dome(foe: Foe) -> void:
 	# 自己跃上传送带，坐稳了餐罩才从上面扣下来。
 	var hopping: bool = foe.riding and foe.counter.ride_hop(foe) < 1.0
 	var on: bool = foe.state == Foe.State.ENTER or (foe.covered() and not hopping)
+	if bare_entry and foe.state == Foe.State.ENTER and foe.state_ticks < LANDED:
+		_dome.hide()
+		_shut = 0
+		return
 	if on:
 		_gone = 0
 		_shut += 1
 		_dome.show()
 		var at := _off + Vector3.UP * maxf(shown[UP], 0.0)
-		if foe.state != Foe.State.ENTER and (foe.enraged or foe.riding) and _shut < 12:
+		if ((foe.state != Foe.State.ENTER and (foe.enraged or foe.riding)) or bare_entry) and _shut < 12:
 			# 半路罩下来的，从头顶落下。
 			at.y += 3.2 * (1.0 - ease(_shut / 12.0, 0.4))
 			if _shut == 11:
 				flow.kick(-1.6)
 				_knock = 0.7
+				_spot = Vector3.ZERO
 		for e: Dictionary in foe.battle.events:
 			if e.kind == &"hit" and e.target == foe:
 				_knock = 1.0
-		_knock = maxf(_knock - 1.0 / 14.0, 0.0)
+				_spot = _struck_skin(e.get("owner"))
+		_knock = maxf(_knock - (1.0 / 26.0 if _spot != Vector3.ZERO else 1.0 / 14.0), 0.0)
 		var ripple := 1.0 + 0.05 * _knock * sin(_knock * 22.0)
 		_dome.transform = Transform3D(Basis.from_scale(Vector3(ripple, 2.0 - ripple, ripple)), at)
-		_ring_dome(_dome, _knock)
+		_ring_dome(_dome, _knock, _spot)
 	elif _gone >= 0:
 		# 掀开，飞回最近的传送带。
 		_gone += 1
@@ -506,9 +518,20 @@ func _show_dome(foe: Foe) -> void:
 		_ring_dome(_dome, 0.25 * (1.0 - t))
 
 
-static func _ring_dome(dome: Node3D, knock: float) -> void:
+static func _ring_dome(dome: Node3D, knock: float, spot := Vector3.ZERO) -> void:
 	for word: String in ["ShellIn", "ShellOut"]:
-		(dome.find_child(word, true, false) as MeshInstance3D).set_instance_shader_parameter("knock", knock)
+		var shell := dome.find_child(word, true, false) as MeshInstance3D
+		shell.set_instance_shader_parameter("knock", knock)
+		shell.set_instance_shader_parameter("spot", spot)
+
+
+## 打过来的那个人正对着罩面的哪一点。
+func _struck_skin(by: Variant) -> Vector3:
+	if not is_instance_valid(by) or not by is Node3D:
+		return Vector3.ZERO
+	var way: Vector3 = _dome.global_basis.orthonormalized().inverse() * (by.global_position - _dome.global_position)
+	way.y = 0.0
+	return way.normalized() * 0.95 + Vector3.UP * 1.15 if way.length() > 0.05 else Vector3.ZERO
 
 
 ## 飞出去的料：翻着跟头落到身后，坐着的时候一直在那，站起来时跳回头上。
@@ -826,6 +849,15 @@ func idle(clock: float) -> void:
 	_set_mood(&"Calm")
 	_torso.transform = Transform3D(Basis.from_scale(Vector3(1, 1.0 + 0.02 * sin(clock * 3.0), 1)), Vector3.UP * SEAT)
 	_stars.hide()
+
+
+## 开场合照：神情、身子和两只手都由演出给。hands 依次是右手、左手。
+func posing(word: StringName, tall: float, lean: Vector3, hands: Array) -> void:
+	_set_mood(word)
+	_stars.hide()
+	_torso.transform = Transform3D(Basis.from_euler(lean) * Basis.from_scale(Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))), Vector3.UP * SEAT)
+	for i in _hands.size():
+		_hands[i].position = hands[i]
 
 
 ## 被打飞：两手乱挥，晕着眼，头上冒星星。料已经掉了的就只剩那点碎料。
