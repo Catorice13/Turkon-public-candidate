@@ -12,6 +12,8 @@ uniform float tall = 0.5;
 uniform float seed = 0.0;
 // 往哪边撞的：正对着的那一侧高，背后矮；长度是差多少，0 是四面一样。
 uniform vec2 lean = vec2(0.0);
+// 果汁、酱汁自己透多少光，背光那面才不发褐；清水是 0。
+uniform float juicy = 0.0;
 uniform float open[96];
 
 varying vec2 cell;
@@ -70,8 +72,8 @@ void fragment() {
 	vec3 water = mix(deep, clear, clamp(cell.y * 0.80 + 0.25 * rough, 0.0, 1.0));
 	water = mix(water, ink, vein * 0.55);
 	ALBEDO = mix(water, foam, lip * 0.9);
-	EMISSION = foam * lip * 0.14;
+	EMISSION = foam * lip * (0.14 + 0.34 * juicy) + mix(deep, clear, cell.y) * juicy * (0.35 + 0.45 * cell.y);
 	NORMAL = normalize((FRONT_FACING ? NORMAL : -NORMAL) + vec3(rough - 0.5, 0.0, 0.0) * 0.5);
-	ROUGHNESS = mix(0.08, 0.5, lip);
-	SPECULAR = 0.7;
+	ROUGHNESS = mix(0.08 + 0.22 * min(juicy * 2.0, 1.0), 0.5, lip);
+	SPECULAR = mix(0.7, 0.22, min(juicy * 2.0, 1.0));
 }

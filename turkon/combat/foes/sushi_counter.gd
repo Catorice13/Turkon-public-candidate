@@ -7,8 +7,11 @@ const PartyDef = preload("../data/sushi_party_def.gd")
 const Sushi = preload("sushi.gd")
 const Morsel = preload("morsel.gd")
 const DT := 1.0 / 60.0
-## 没有房间时当作这么大的一块场地。
+## 没有房间时当作走得到的地方有这么大，外面照样围一圈柜台。
 const PLAIN := Vector2(24.0, 20.0)
+## 四个角的圆弧分成几段：场地粗一点，每一步都要拿它算；传送带细一点，坐在上面看得出顺不顺。
+const FIELD_ARC := 6
+const BELT_ARC := 18
 ## 贴着场边留的缝。
 const GAP := 0.1
 
@@ -16,7 +19,8 @@ enum Part { TURNS, RIDE }
 
 var battle: Node
 var def: PartyDef
-## 场地轮廓和传送带的中线，x、z 平面。
+## 房间的轮廓（到墙）、走得到的场地（到柜台里侧，圆角）和传送带的中线（圆角），x、z 平面。
+var outline := PackedVector2Array()
 var shape := PackedVector2Array()
 var belt := PackedVector2Array()
 var belt_long := 0.0
@@ -41,6 +45,9 @@ var _spot: Callable
 var _first := true
 var _moves := 0
 var _insets := {}
+## 还没倒圆角的场地，和传送带每一点走了多远。
+var _square := PackedVector2Array()
+var _marks := PackedFloat32Array()
 ## 骑在带上的每一只：[在带上的位置, 跳上去走了几步, 从哪里跳的]。
 var _riders := {}
 var _throws := 0
@@ -54,20 +61,26 @@ var _since := 0
 func _init(world: Node, definition: PartyDef, floor_shape: PackedVector2Array, spot: Callable) -> void:
 	battle = world
 	def = definition
-	shape = floor_shape
+	outline = floor_shape
 	_spot = spot
 
 
 func open() -> void:
-	if shape.is_empty():
+	if outline.is_empty():
 		var middle := Vector3.ZERO
 		for fighter: Node3D in battle.fighters:
 			middle += fighter.global_position / battle.fighters.size()
-		var corner := Vector2(middle.x, middle.z) - PLAIN * 0.5
-		shape = [corner, corner + Vector2(PLAIN.x, 0), corner + PLAIN, corner + Vector2(0, PLAIN.y)]
-	belt = _inset(def.belt_inset)
+		var half := PLAIN * 0.5 + Vector2.ONE * def.counter_inset
+		outline = [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]
+		for i in outline.size():
+			outline[i] += Vector2(middle.x, middle.z)
+	_square = _shrink(outline, def.counter_inset)
+	shape = rounded(_square, def.corner, FIELD_ARC)
+	belt = rounded(_shrink(outline, def.belt_inset), def.corner + def.counter_inset - def.belt_inset, BELT_ARC)
+	_marks = PackedFloat32Array([0.0])
 	for i in belt.size():
 		belt_long += belt[i].distance_to(belt[(i + 1) % belt.size()])
+		_marks.append(belt_long)
 	var line := def.roster.duplicate()
 	for i in range(line.size() - 1, 0, -1):
 		var j: int = battle.rng.randi_range(0, i)
@@ -245,7 +258,7 @@ func _check_last() -> void:
 
 func _entry(body: float) -> Vector3:
 	if _spot.is_valid():
-		return _spot.call(battle, body)
+		return inside(_spot.call(battle, body), body + 0.4)
 	var best := Vector3.ZERO
 	var most := -INF
 	for i in 24:
@@ -343,7 +356,7 @@ func _stop() -> void:
 	pause = _by_crew(def.gap_ticks)
 	battle.note(&"ride_over", {"encounter": self})
 	for one: Sushi in _riders:
-		one.tumble(centre())
+		one.tumble()
 	_riders.clear()
 
 
@@ -379,45 +392,77 @@ func centre() -> Vector3:
 
 func _inset(by: float) -> PackedVector2Array:
 	if not _insets.has(by):
-		var best := shape
-		var most := -1.0
-		for one in Geometry2D.offset_polygon(shape, -by, Geometry2D.JOIN_MITER):
-			var size := 0.0
-			for i in one.size():
-				size += one[i].cross(one[(i + 1) % one.size()])
-			if absf(size) > most:
-				most = absf(size)
-				best = one
-		_insets[by] = best
+		_insets[by] = _shrink(shape, by)
 	return _insets[by]
 
 
-## 从 from 往 way 走多远碰到场边，身子有 body 那么宽。
+## 整圈往里缩 by 米，缩碎了就留最大的一块。
+static func _shrink(line: PackedVector2Array, by: float) -> PackedVector2Array:
+	var best := line
+	var most := -1.0
+	for one in Geometry2D.offset_polygon(line, -by, Geometry2D.JOIN_MITER):
+		var size := 0.0
+		for i in one.size():
+			size += one[i].cross(one[(i + 1) % one.size()])
+		if absf(size) > most:
+			most = absf(size)
+			best = one
+	return best
+
+
+## 把每个角换成半径 radius 的圆弧，一个角分成 pieces 段。画面砌柜台和墙也用它。
+static func rounded(line: PackedVector2Array, radius: float, pieces: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in line.size():
+		var here := line[i]
+		var back := here.direction_to(line[posmod(i - 1, line.size())])
+		var on := here.direction_to(line[(i + 1) % line.size()])
+		var half := absf(back.angle_to(on)) * 0.5
+		# 本来就几乎是直的，不用动。
+		if half > deg_to_rad(80.0) or radius <= 0.0:
+			out.append(here)
+			continue
+		var reach := radius / tan(half)
+		var middle := here + (back + on).normalized() * radius / sin(half)
+		var from := (here + back * reach) - middle
+		var turn := from.angle_to((here + on * reach) - middle)
+		for k in pieces + 1:
+			out.append(middle + from.rotated(turn * k / pieces))
+	return out
+
+
+## 从 from 往 way 走多远碰到对面的场边，身子有 body 那么宽。
+## 从柜台上（场地外面）往里出发也行，先进场再碰到对面才算；朝外走就是零。
 func edge(from: Vector3, way: Vector3, body: float) -> float:
 	var line := _inset(body + GAP)
 	var a := Vector2(from.x, from.z)
-	if not Geometry2D.is_point_in_polygon(a, line):
-		# 贴在边上：朝里走照样能走，朝外就是零。
-		a += Vector2(way.x, way.z) * 0.2
-		if not Geometry2D.is_point_in_polygon(a, line):
-			return 0.0
+	var within := Geometry2D.is_point_in_polygon(a, line)
 	var b := a + Vector2(way.x, way.z) * 100.0
-	var near := 100.0
+	var near := INF
+	var next := INF
 	for i in line.size():
 		var hit: Variant = Geometry2D.segment_intersects_segment(a, b, line[i], line[(i + 1) % line.size()])
-		if hit != null:
-			near = minf(near, a.distance_to(hit))
-	return near
+		if hit == null:
+			continue
+		var far := a.distance_to(hit)
+		if far < near - 0.001:
+			next = near
+			near = far
+		elif far > near + 0.001:
+			next = minf(next, far)
+	if within:
+		return near if near < INF else 0.0
+	return next if next < INF else 0.0
 
 
-## 离 at 最近的那条场边：[一头, 另一头, 朝里的方向]。
+## 离 at 最近的那条直边，按没倒圆角的长度算：[一头, 另一头, 朝里的方向]。
 func side_near(at: Vector3) -> Array[Vector3]:
 	var p := Vector2(at.x, at.z)
 	var near := INF
 	var out: Array[Vector3] = []
-	for i in shape.size():
-		var a := shape[i]
-		var b := shape[(i + 1) % shape.size()]
+	for i in _square.size():
+		var a := _square[i]
+		var b := _square[(i + 1) % _square.size()]
 		var far := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 		if far < near:
 			near = far
@@ -492,15 +537,9 @@ func far_spot(from: Vector3, reach: float) -> Vector3:
 
 func belt_at(s: float) -> Vector3:
 	s = fposmod(s, belt_long)
-	for i in belt.size():
-		var a := belt[i]
-		var b := belt[(i + 1) % belt.size()]
-		var long := a.distance_to(b)
-		if s <= long:
-			var p := a.lerp(b, s / maxf(long, 0.001))
-			return Vector3(p.x, 0.0, p.y)
-		s -= long
-	return Vector3(belt[0].x, 0.0, belt[0].y)
+	var i := clampi(_marks.bsearch(s) - 1, 0, belt.size() - 1)
+	var p := belt[i].lerp(belt[(i + 1) % belt.size()], (s - _marks[i]) / maxf(_marks[i + 1] - _marks[i], 0.001))
+	return Vector3(p.x, 0.0, p.y)
 
 
 func belt_near(at: Vector3) -> float:

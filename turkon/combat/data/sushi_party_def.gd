@@ -36,7 +36,11 @@ const ActionDef = preload("action_def.gd")
 @export_range(0.0, 0.9, 0.05) var guard := 0.35
 
 @export_group("Belt")
-## 传送带离场边多远，寿司坐在上面走多快；没有寿司坐着时自己慢慢转。
+## 靠墙一圈是带传送带的石英柜台，人和地上的寿司只能走到柜台里侧。
+## 柜台里侧离墙多远；里侧四个角是多大的圆弧（设计者定：圆角矩形，碰撞也照圆角走）。
+@export var counter_inset := 2.2
+@export var corner := 2.2
+## 传送带中线离墙多远，寿司坐在上面走多快；没有寿司坐着时自己慢慢转。
 @export var belt_inset := 1.2
 @export var belt_speed := 8.5
 @export var belt_idle := 1.2

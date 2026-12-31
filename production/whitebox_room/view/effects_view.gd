@@ -9,6 +9,7 @@ const Models = preload("models.gd")
 const Ice = preload("foes/ice.gd")
 const Lasagna = preload("foes/lasagna.gd")
 const Chocolate = preload("foes/chocolate.gd")
+const SushiLook = preload("../../enemies/sushi_four/look.gd")
 const Tea = preload("../../enemies/mall_four/tea/tea.gd")
 const WARNING = preload("warning.gdshader")
 const SLIDE = preload("slide.gdshader")
@@ -42,6 +43,8 @@ const TUMBLE := [&"gold_kernel", &"filling_ball", &"test_pellet", &"popcorn", &"
 
 var battle: Battle
 var numbers := NumbersView.new()
+## 有台桌的房间告诉飞行物在那里要抬高多少，画面用。没有就是空的。
+var lift := Callable()
 ## 分段招式的尘、风和斩痕。
 var moves := MoveMarks.new()
 ## 粘脚的地毯。
@@ -194,31 +197,19 @@ func _make(look: StringName, radius: float) -> Node3D:
 			# 一撮一撮统一由 sesame.gd 画，这里只留一个空位置。
 			return Node3D.new()
 		&"nori_star":
-			# 海苔手里剑：十字两片，斜着滚。
-			var star := Node3D.new()
-			for turn: float in [0.0, PI * 0.5]:
-				var blade := PrismMesh.new()
-				blade.size = Vector3(0.16, 0.56, 0.05)
-				var half := Models.part(blade, Models.paint(Color("16251d"), 0.35))
-				half.rotation = Vector3(0, PI * 0.5, 0)
-				var arm := Node3D.new()
-				arm.rotation = Vector3(turn, 0, 0)
-				arm.add_child(half)
-				star.add_child(arm)
-				var other := half.duplicate()
-				other.rotation = Vector3(0, PI * 0.5, PI)
-				arm.add_child(other)
-			star.add_child(Models.part(Models.ball(0.07), Models.paint(Color("d6f08a"), 0.3, 1.0)))
-			star.rotation.z = 0.7
+			# 海苔手里剑，斜着转。
+			var star := SushiLook.piece(&"NoriStar")
+			star.rotation = Vector3(0, 0, PI * 0.5 - 0.5)
 			var tilted := Node3D.new()
 			tilted.add_child(star)
 			return tilted
 		&"roe_spray":
-			# 传送带上撒出来的鱼籽：橙红一粒，顶上一点高光。
-			var grain := Node3D.new()
-			grain.add_child(Models.part(Models.ball(radius * 1.1), Models.paint(Color("ff7a28"), 0.12, 0.5)))
-			grain.add_child(Models.part(Models.ball(radius * 0.32), Models.paint(Color.WHITE, 0.2, 0.7), Vector3(-0.4, 0.62, 0.4) * radius))
-			return grain
+			# 传送带上撒出来的鱼籽。
+			var grain := SushiLook.piece(&"SmallRoe")
+			grain.scale = Vector3.ONE * radius * 1.15 / 0.17
+			var held := Node3D.new()
+			held.add_child(grain)
+			return held
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -375,7 +366,7 @@ func _show_shots() -> void:
 			continue
 		var spin := -shot.life * (0.22 if shot.def.big or shot.def.look in TUMBLE else 0.0)
 		var aim := Basis.looking_at(shot.flight.normalized()) if not shot.flight.is_zero_approx() else Basis.IDENTITY
-		var height := shot.height()
+		var height: float = shot.height() + (lift.call(shot.at) if lift.is_valid() else 0.0)
 		if shot.def.id == &"pearl" and shot.team == &"foes":
 			# 离开吸管才放大；玩家真珠只有相同的 look，不改变判定或预警宽度。
 			var grow := smoothstep(0.0, 3.0, shot.def.life_ticks - shot.life)
@@ -500,6 +491,8 @@ func present(delta: float) -> void:
 				_burst(e.foe.global_position + Vector3.UP * 1.1, 1.2, SHIELD, 0.26)
 			&"slam":
 				# 每次砸地都溅一圈水珠；放出冲击波时，水浪那边还会再溅一圈大的。
+				if e.foe.def.look in Strokes.DRY:
+					continue
 				var hole := _on_floor(e.at)
 				surf.drops.ring(hole + Vector3.UP * 0.06, e.strike.reach * 0.75, 12, 1.3, 1.9, 0.036, 0.6, hole.y)
 			&"seed_burst":

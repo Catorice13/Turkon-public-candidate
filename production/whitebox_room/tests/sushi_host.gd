@@ -29,7 +29,7 @@ func _options() -> PackedStringArray:
 func enter() -> void:
 	var fighters := session.battle.fighters
 	for i in fighters.size():
-		fighters[i].global_position = Vector3(-1.5 + 3.0 * i, 0, -6.0)
+		fighters[i].global_position = Vector3(-3.0 + 2.4 * i, 0, -7.6)
 
 
 ## 替身按“场地正中在原点”来想，这里把整场挪过去再挪回来太麻烦，只用贴身打和站着不动两种。

@@ -18,8 +18,11 @@ const DUELS := {
 	"qingtuan": preload("res://combat/content/qingtuan.tres"),
 	"qingtuan2": preload("res://combat/content/qingtuan_bowl.tres"),
 }
-## 泗寿司这一场：四只算一个首领。只放在北房，它是整块长方形，和首领房一样大。
+## 泗寿司这一场：四只算一个首领。北房换成回转寿司店，见 ../sushi_shop/：靠墙一整圈台桌，四角圆弧，
+## 走得到的地方仍是 24×20 米，和首领房一样大；没有南房。
 const SUSHI := preload("res://combat/content/sushi/sushi.tres")
+const SushiArena = preload("../sushi_shop/arena.gd")
+const SUSHI_NORTH := [Vector2(-14.2, -27.8), Vector2(14.2, -27.8), Vector2(14.2, -3.4), Vector2(-14.2, -3.4)]
 const THICK := 0.4
 const TALL := 3.0
 const DOOR := 3.2
@@ -46,6 +49,9 @@ var options := PackedStringArray()
 
 func build(session: Session, duel := "") -> void:
 	session.start_points = [Vector3(-13, 0, 0.6), Vector3(-14, 0, -0.8), Vector3(-15.2, 0, 0.8), Vector3(-16, 0, -0.6)] as Array[Vector3]
+	if duel == "sushi":
+		_sushi(session)
+		return
 	var north := _room(session, &"north", NORTH, NORTH_DOOR, Vector3.FORWARD)
 	north.waves = [[BUN, BUN, JIAO], [BUN, BUN, JIAO, JIAO]] as Array[Array]
 	var south := _room(session, &"south", SOUTH, SOUTH_DOOR, Vector3.BACK)
@@ -57,16 +63,28 @@ func build(session: Session, duel := "") -> void:
 			stalls = []
 		for i in session.start_points.size():
 			session.start_points[i] += Vector3(10, 0, -1)
-	elif duel == "sushi":
-		north.waves = [[party(options)]] as Array[Array]
-		stalls = []
-		for i in session.start_points.size():
-			session.start_points[i] += Vector3(10, 0, -1)
 	_ring(session, NORTH, [NORTH_DOOR], true)
 	_ring(session, SOUTH, [SOUTH_DOOR], false)
 	_ring(session, HALL, [NORTH_DOOR, SOUTH_DOOR], false)
 	for stall in stalls:
 		_box(session, stall[0] + Vector3.UP * stall[1].y * 0.5, stall[1], stall[2])
+
+
+func _sushi(session: Session) -> void:
+	stalls = []
+	for i in session.start_points.size():
+		session.start_points[i] += Vector3(10, 0, -1)
+	var arena := SushiArena.new()
+	arena.id = &"north"
+	arena.waves = [[party(options)]] as Array[Array]
+	session.add_room(arena)
+	arena.lay(PackedVector2Array(SUSHI_NORTH), SUSHI, NORTH_DOOR, DOOR + 0.4)
+	arena.add_door(NORTH_DOOR, Vector3.FORWARD, DOOR, TALL, THICK)
+	# 外墙照圆角折着砌，画面里不单独画，台桌外沿就贴着它。
+	var corner: float = SUSHI.corner + SUSHI.counter_inset
+	_ring(session, Array(SushiArena.Counter.rounded(PackedVector2Array(SUSHI_NORTH), corner, 6)), [NORTH_DOOR], true)
+	walls.clear()
+	_ring(session, HALL, [NORTH_DOOR], false)
 
 
 ## 试招用的几种开法：order=mango,roe 指定出场顺序，没写到的随机排在后面；last=eel 只上这一只，直接从狂暴开始；

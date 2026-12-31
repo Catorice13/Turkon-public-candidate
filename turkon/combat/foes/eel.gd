@@ -62,6 +62,11 @@ func _finale(action: AttackRun.ActionDef) -> bool:
 	return action == def.dive
 
 
+## 这两招要跳上传送带，最后自己扑回场里。
+func perched() -> bool:
+	return super() or (state == State.ATTACK and run != null and run.def.id in [&"slam", &"surge", &"dive"])
+
+
 # --- 踩板冲锋 -----------------------------------------------------------
 
 ## 正踩着板冲。

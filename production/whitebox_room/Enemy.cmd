@@ -5,7 +5,7 @@ echo   4. Soy       5. Youtiao     6. Lasagna
 echo   7. Ice cream 8. Chocolate   9. Bubble tea
 echo   0. Qingtuan (boss)
 echo   Q. Qingtuan, second phase only
-echo   S. Four Sushi (boss, placeholder look)
+echo   S. Four Sushi (boss, belt sushi shop)
 choice /c 1234567890QS /n /m "Choose opponent [0-9, Q, S]: "
 set "pick=%errorlevel%"
 if "%pick%"=="1" set "foe=bun"

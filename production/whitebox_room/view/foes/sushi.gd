@@ -1,32 +1,39 @@
 extends RefCounted
-## 四只寿司的占位表演，用简单几何拼出来，正式模型以后另做。靠头上的料和颜色分清是哪只：
-## 芒果黄片长刘海，鱼籽黑筒顶一堆橙珠，鳗鱼褐色长板加眼罩，牛油果绿波浪头嵌一颗核。都有两只圆拳头。
-## 平时坐在海苔滑板上。鳗鱼出手时翻身踩到头上那块鳗鱼板上。餐罩、掉在地上的料和地面提示也在这里。
+## 四只寿司的表演。模型在 ../../../enemies/sushi_four/，这里按规则走到哪一步摆姿势、换神情。
+## 平时坐在海苔滑板上，神情认真；鳗鱼出手时翻身踩到头上那块鳗鱼板上。上下传送带都是高高跃起。
+## 软：身子由 pose_flow.gd 的弹簧压扁、回弹，头上的料慢半拍跟着。餐罩、掉在地上的料和地面提示也在这里。
 
 const Foe = preload("res://combat/foe.gd")
 const ActionDef = preload("res://combat/data/action_def.gd")
-const Models = preload("../models.gd")
+const Look = preload("../../../enemies/sushi_four/look.gd")
+const Fire = preload("../../../enemies/sushi_four/fire.gd")
 const Flow = preload("pose_flow.gd")
 const Hops = preload("hops.gd")
 const Marks = preload("sushi_marks.gd")
 
 ## 离地、高矮、前倾、侧倒、转身、抬手、伸手、翻到板上几成。
 enum { UP, TALL, TILT, SWAY, SPIN, RAISE, REACH, FLIP, CHANNELS }
-const NORI := Color("18261f")
-const RICE := Color("fbf6ea")
-const INK := Color("1d1512")
 const COLORS := {&"mango_sushi": Color("ffb01f"), &"roe_sushi": Color("ff6a1f"), &"eel_sushi": Color("7a3a17"), &"avocado_sushi": Color("8cc63f")}
 ## 滑板面有多高，饭团坐在上面。
 const SEAT := 0.20
-## 餐罩多大，掀开以后几步飞走。
-const DOME := 1.18
+## 传送带面有多高；跃上跃下时，最高处还要再高出多少。
+const TABLE := 0.75
+const LEAP := 2.7
+## 餐罩掀开以后几步飞走。
 const LIFT_OFF := 30
 ## 出手那一下手甩出去，几步收回来。
 const SWING := 14.0
+const DT := 1.0 / 60.0
+const REST := [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## 短绒撑出去多厚，描边要让到它外面。
+const FUZZ := 0.034
+
+## 排在传送带上的那一碟最后在哪里，上场时从那里跃下来。由 sushi_view.gd 写。
+static var stands := {}
 
 var body := Node3D.new()
 var marks := Marks.new()
-var flow := Flow.new(PackedFloat32Array([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+var flow := Flow.new(PackedFloat32Array(REST))
 var shown: PackedFloat32Array:
 	get:
 		return flow.shown
@@ -34,26 +41,43 @@ var shown: PackedFloat32Array:
 var _kind: StringName
 ## 影分身的假身：一样的身子，头上没有鱼籽。
 var _fake := false
-var _torso := Node3D.new()
-var _seat := Node3D.new()
-var _topping := Node3D.new()
-var _hands: Array[MeshInstance3D] = []
+var _look: Node3D
+var _torso: Node3D
+var _seat: Node3D
+var _topping: Node3D
+var _scraps: Node3D
+var _hands: Array[Node3D] = []
 var _eyes: Array[Node3D] = []
-var _stars := Node3D.new()
-var _flakes := Node3D.new()
-var _coat: MeshInstance3D
 var _tails: Array[Node3D] = []
-var _hot: Array[StandardMaterial3D] = []
+var _tyres: Array[Node3D] = []
+## 眼珠、会晃的鱼籽、会弹的鳗鱼、会烤焦的料、挨打会亮的全部。
+var _gazers: Array[MeshInstance3D] = []
+var _eggs: MeshInstance3D
+var _boards: Array[MeshInstance3D] = []
+var _toast: Array[MeshInstance3D] = []
+var _lit: Array[MeshInstance3D] = []
+var _stars := Node3D.new()
+var _flakes: Node3D
+var _coat: Node3D
+## 糖壳裹到几成。
+var _wrapped := 0.0
+var _fire: Fire
+var _mood := &""
+var _burnt := -1.0
+var _bright := -1.0
+var _gaze := Vector2.ZERO
+var _roll := 0.0
 
 ## 餐罩和掉在地上的料只有上了场的才有，见 ground。
 var _dome: Node3D
-var _dome_paint: Array[StandardMaterial3D] = []
 ## 掀开以后走了几步，-1 是还罩着或早就飞走了。
 var _gone := -1
 ## 餐罩罩上多久了。
 var _shut := 0
 var _knock := 0.0
 var _loose: Node3D
+## 料最低的一点，落在地上时垫平用。
+var _low := 0.0
 var _bare_age := -1
 
 var _source: Array = []
@@ -61,6 +85,16 @@ var _curves := {}
 var _swing := 0.0
 var _side := 1.0
 var _tick := -1
+## 上场时从传送带上哪里跃下来；上一步是不是在空中；这一步离规则里的位置多远。
+var _from := Vector3.INF
+var _flying := false
+## 在空中翻跟头翻到哪里。
+var _over := 0.0
+var _off := Vector3.ZERO
+## 头上的料慢半拍：它现在在哪、多快，比身子落后多少。
+var _crown := Vector3.INF
+var _crown_speed := Vector3.ZERO
+var _lag := Vector3.ZERO
 
 
 func _init(kind: StringName, fake := false) -> void:
@@ -68,262 +102,111 @@ func _init(kind: StringName, fake := false) -> void:
 	_fake = fake
 
 
-# --- 拼出来 -------------------------------------------------------------
+# --- 拼起来 -------------------------------------------------------------
 
 func build() -> Node3D:
-	body.add_child(_seat)
-	body.add_child(_torso)
-	_board()
-	_torso.add_child(_topping)
-	match _kind:
-		&"roe_sushi":
-			_gunkan()
-		_:
-			_nigiri()
-	_top(_topping, true)
-	_face()
-	for side: float in [-1.0, 1.0]:
-		var hand := _small(Models.ball(0.155), Models.paint(RICE, 0.55))
-		_torso.add_child(hand)
-		_hands.append(hand)
-	for i in 4:
-		var star := _small(Models.ball(0.075), Models.paint(Color("ffd84d"), 0.4, 0.8))
-		star.position = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 4.0) * 0.55
+	_look = Look.figure(_kind)
+	body.add_child(_look)
+	_seat = _part("Seat")
+	_torso = _part("Torso")
+	_topping = _part("Topping")
+	_scraps = _part("Scraps")
+	for word: String in ["Hand_R", "Hand_L"]:
+		_hands.append(_part(word))
+	for word: String in ["Eye_L", "Eye_R"]:
+		if _part(word) != null:
+			_eyes.append(_part(word))
+	for word: String in ["Tail_L", "Tail_R"]:
+		if _part(word) != null:
+			_tails.append(_part(word))
+	for word: String in ["Tyre_LB", "Tyre_LF", "Tyre_RB", "Tyre_RF"]:
+		_tyres.append(_part(word))
+	if _fake:
+		_scraps.hide()
+	for i in 5:
+		var star := Look.piece(&"DizzyStar")
+		star.position = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 5.0) * 0.66
 		_stars.add_child(star)
 	_torso.add_child(_stars)
-	_stars.position = Vector3.UP * 1.35
 	_stars.hide()
-	body.add_child(_flakes)
 	if not _fake:
 		_glaze()
+		_fire = Fire.new()
+		body.add_child(_fire)
+	var box := AABB()
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		# 闪白用着色器自己的 flash，通用的那层盖不住绒毛。描边只给大块的轮廓。
+		part.set_meta(&"skip_overlay", true)
+		part.set_meta(&"skip_edge", not String(part.name) in ["Slices", "Eggs", "Slab", "Wall", "Board"])
+		var paint := part.material_override as ShaderMaterial
+		if paint == null:
+			continue
+		if _look.is_ancestor_of(part):
+			_lit.append(part)
+			if paint.shader == Look.EYE:
+				_gazers.append(part)
+		if _topping.is_ancestor_of(part):
+			_toast.append(part)
+			box = part.get_aabb() if box.size == Vector3.ZERO else box.merge(part.get_aabb())
+			if part.mesh.get_blend_shape_count() == 3:
+				_boards.append(part)
+			if part.name == &"Eggs":
+				_eggs = part
+	# 眯起来的芝麻是普通材质，也要跟着鳗鱼弹。
+	for part: MeshInstance3D in _topping.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh.get_blend_shape_count() == 3 and not part in _boards:
+			_boards.append(part)
+	_low = box.position.y
+	if _kind != &"roe_sushi":
+		_hull(_part("Body") as MeshInstance3D)
+	_set_mood(&"Calm")
 	return body
 
 
-## 小件不参加描边，只让大块的轮廓亮。
-static func _small(mesh: Mesh, paint: Material, at := Vector3.ZERO) -> MeshInstance3D:
-	var node := Models.part(mesh, paint, at)
-	node.set_meta(&"skip_edge", true)
-	return node
+func _part(word: String) -> Node3D:
+	return _look.find_child(word, true, false) as Node3D
 
 
-static func _box(size: Vector3) -> BoxMesh:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return mesh
-
-
-static func _pill(radius: float, long: float) -> CapsuleMesh:
-	var mesh := CapsuleMesh.new()
-	mesh.radius = radius
-	mesh.height = long
-	mesh.radial_segments = 24
-	mesh.rings = 6
-	return mesh
-
-
-static func _drum(radius: float, tall: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = tall
-	mesh.radial_segments = 28
-	return mesh
-
-
-## 海苔滑板：一片黑海苔，两头翘起，四个小轮。
-func _board() -> void:
-	var nori := Models.paint(NORI, 0.42)
-	_seat.add_child(Models.part(_box(Vector3(1.24, 0.07, 1.30)), nori, Vector3.UP * (SEAT - 0.03)))
-	for end: float in [-1.0, 1.0]:
-		var lip := _small(_box(Vector3(1.24, 0.06, 0.30)), nori, Vector3(0, SEAT + 0.03, end * 0.76))
-		lip.rotation.x = -end * 0.42
-		_seat.add_child(lip)
-		for side: float in [-1.0, 1.0]:
-			var wheel := _small(_drum(0.09, 0.10), Models.paint(Color("d8dde0"), 0.3), Vector3(side * 0.46, 0.09, end * 0.44))
-			wheel.rotation.z = PI * 0.5
-			_seat.add_child(wheel)
-
-
-func _nigiri() -> void:
-	var rice := Models.part(_pill(0.45, 1.52), Models.paint(RICE, 0.7), Vector3.UP * 0.42)
-	rice.rotation.z = PI * 0.5
-	_torso.add_child(rice)
-
-
-## 军舰：海苔围一圈，前面留一道露出眼睛的缝。
-func _gunkan() -> void:
-	var wall := Models.part(_drum(0.68, 0.78), Models.paint(NORI, 0.42), Vector3.UP * 0.40)
-	wall.scale.z = 0.80
-	_torso.add_child(wall)
-	var rim := _small(_drum(0.62, 0.04), Models.paint(RICE, 0.7), Vector3.UP * 0.79)
-	rim.scale.z = 0.80
-	_torso.add_child(rim)
-	var slit := _small(_pill(0.12, 0.84), Models.paint(RICE, 0.7), Vector3(0, 0.50, 0.475))
-	slit.rotation.z = PI * 0.5
-	slit.scale = Vector3(1, 1, 0.9)
-	_torso.add_child(slit)
-	for side: float in [-1.0, 1.0]:
-		var knot := Node3D.new()
-		knot.position = Vector3(side * 0.10, 0.62, -0.54)
-		knot.add_child(_small(_box(Vector3(0.10, 0.05, 0.62)), Models.paint(NORI, 0.42), Vector3(0, 0, -0.30)))
-		_torso.add_child(knot)
-		_tails.append(knot)
-
-
-## 头上的料。掉在地上的那一份用同一套拼法。mine 表示戴在头上的，进了狂暴会发红。
-func _top(on: Node3D, mine: bool) -> void:
-	var tint: Color = COLORS[_kind]
-	var paint := Models.paint(tint, 0.28, 0.12)
-	if mine:
-		_hot.append(paint)
-	match _kind:
-		&"mango_sushi":
-			var slab := Models.part(_pill(0.50, 1.70), paint, Vector3.UP * 0.84)
-			slab.rotation.z = PI * 0.5
-			slab.scale = Vector3(0.52, 1, 1.02)
-			on.add_child(slab)
-			# 刘海一直盖到眼皮，两边鬓角更长。
-			for i in 9:
-				var across := (i - 4) / 4.0
-				var long := 0.40 + 0.26 * absf(across) ** 3.0
-				var lock := _small(_pill(0.105, long), paint, Vector3(across * 0.70, 0.86 - long * 0.5, 0.47 - 0.17 * absf(across) ** 3.0))
-				lock.rotation.z = across * 0.16
-				on.add_child(lock)
-		&"roe_sushi":
-			if _fake:
-				return
-			for i in 24:
-				var ring := 0 if i < 13 else (1 if i < 21 else 2)
-				var many: int = [13, 8, 3][ring]
-				var turn: float = TAU * (i - [0, 13, 21][ring]) / many + ring * 0.4
-				var wide: float = [0.52, 0.32, 0.11][ring]
-				var roe := Models.part(Models.ball(0.155), paint, Vector3(cos(turn) * wide, 0.86 + 0.10 * ring, sin(turn) * wide * 0.8))
-				# 只让外面一圈描边。
-				roe.set_meta(&"skip_edge", ring > 0)
-				on.add_child(roe)
-		&"eel_sushi":
-			var slab := Models.part(_pill(0.46, 2.0), paint, Vector3.UP * 0.86)
-			slab.rotation.z = PI * 0.5
-			slab.scale = Vector3(0.36, 1, 1.0)
-			on.add_child(slab)
-			var stripe := Models.paint(Color("3a1808"), 0.4)
-			for i in 5:
-				var band := _small(_pill(0.035, 0.74), stripe, Vector3((i - 2) * 0.33, 1.015, 0))
-				band.rotation.x = PI * 0.5
-				band.rotation.y = 0.35
-				on.add_child(band)
-		&"avocado_sushi":
-			var slab := Models.part(_pill(0.49, 1.62), paint, Vector3.UP * 0.80)
-			slab.rotation.z = PI * 0.5
-			slab.scale = Vector3(0.50, 1, 1.0)
-			on.add_child(slab)
-			# 波浪头：从后脑卷上来，往前勾。
-			var flesh := Models.paint(Color("d9e88a"), 0.35, 0.08)
-			var curl := [[-0.32, 1.04, 0.32], [-0.14, 1.34, 0.35], [0.18, 1.54, 0.33], [0.52, 1.50, 0.27], [0.72, 1.28, 0.20]]
-			for i in curl.size():
-				var lump := Models.part(Models.ball(curl[i][2]), flesh if i >= 3 else paint, Vector3(0, curl[i][1], curl[i][0]))
-				lump.scale.x = 1.7 - 0.12 * i
-				on.add_child(lump)
-			on.add_child(_small(Models.ball(0.24), Models.paint(Color("6a3b1c"), 0.25), Vector3(0, 1.12, 0.46)))
-
-
-func _face() -> void:
-	var black := Models.paint(INK, 0.15)
-	var front := 0.585 if _kind == &"roe_sushi" else 0.44
-	for side: float in [-1.0, 1.0]:
-		if _kind == &"eel_sushi" and side > 0.0:
-			continue
-		var eye := Node3D.new()
-		eye.position = Vector3(side * 0.24, 0.50 if _kind != &"mango_sushi" else 0.40, front)
-		var ball := _small(Models.ball(0.085), black)
-		ball.scale = Vector3(1, 1.25, 0.5) if _kind != &"roe_sushi" else Vector3(1.25, 0.85, 0.4)
-		eye.add_child(ball)
-		eye.add_child(_small(Models.ball(0.026), Models.paint(Color.WHITE, 0.3, 0.6), Vector3(-0.03, 0.04, 0.05)))
-		_torso.add_child(eye)
-		_eyes.append(eye)
-	match _kind:
-		&"mango_sushi":
-			_torso.add_child(_small(_box(Vector3(0.22, 0.035, 0.05)), black, Vector3(0, 0.22, 0.42)))
-		&"eel_sushi":
-			var strap := _small(_box(Vector3(1.10, 0.12, 0.05)), Models.paint(NORI, 0.42), Vector3(0.10, 0.60, 0.455))
-			strap.rotation.z = -0.32
-			_torso.add_child(strap)
-			var patch := _small(Models.ball(0.17), Models.paint(NORI, 0.42), Vector3(0.24, 0.50, 0.42))
-			patch.scale.z = 0.5
-			_torso.add_child(patch)
-			_torso.add_child(_small(_box(Vector3(0.26, 0.05, 0.05)), black, Vector3(-0.06, 0.24, 0.42)))
-		&"avocado_sushi":
-			var grin := _small(_pill(0.085, 0.46), black, Vector3(0, 0.27, 0.42))
-			grin.rotation.z = PI * 0.5
-			grin.scale.z = 0.5
-			_torso.add_child(grin)
-			_torso.add_child(_small(_box(Vector3(0.36, 0.09, 0.04)), Models.paint(Color.WHITE, 0.4), Vector3(0, 0.275, 0.455)))
+## 描边挂在饭团上会被绒毛盖住。另放一个大一圈、自己不画的壳给它描。
+func _hull(rice: MeshInstance3D) -> void:
+	var hull := MeshInstance3D.new()
+	hull.name = "Hull"
+	hull.mesh = rice.mesh
+	hull.layers = 0
+	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hull.set_meta(&"skip_overlay", true)
+	var box := rice.get_aabb()
+	var grow := (box.size + Vector3.ONE * FUZZ * 2.0) / box.size
+	hull.transform = Transform3D(Basis.from_scale(grow), box.get_center() - box.get_center() * grow)
+	rice.add_child(hull)
 
 
 ## 护盾：芒果身边浮着一圈薄片，别的寿司身上裹一层糖壳。
 func _glaze() -> void:
 	if _kind == &"mango_sushi":
-		var paint := Models.paint(Color("ffc04d8c"), 0.1, 0.25)
-		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flakes = Node3D.new()
+		body.add_child(_flakes)
 		for i in 6:
 			var turn := TAU * i / 6.0
-			var flake := _small(_box(Vector3(0.44, 0.50, 0.05)), paint, Vector3(sin(turn), 0, cos(turn)) * 1.12)
-			flake.rotation = Vector3(0.12, turn, 0.10)
-			flake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			flake.set_meta(&"skip_overlay", true)
+			var flake := Look.piece(&"GuardFlake")
+			flake.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.BACK, 0.10), Vector3(sin(turn), 0, cos(turn)) * 1.16)
 			_flakes.add_child(flake)
+		_flakes.hide()
 		return
-	var paint := Models.paint(Color("ffc04a14"), 0.16, 0.0)
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.rim_enabled = true
-	# 只留一圈边和一点高光，底下的颜色不能染花，不然认不出是哪只。
-	paint.metallic_specular = 0.25
-	_coat = _small(Models.ball(1.0), paint, Vector3.UP * 0.58)
-	_coat.scale = Vector3(1.02, 0.80, 0.80)
-	_coat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_coat.set_meta(&"skip_overlay", true)
+	_coat = Look.piece(&"SugarCoat")
 	_torso.add_child(_coat)
+	_coat.hide()
 
 
 func ground() -> Array:
 	var out := []
 	out.append_array(marks.build(_kind))
-	_dome = Node3D.new()
-	_loose = Node3D.new()
-	_dome_paint = dress_dome(_dome)
+	_dome = Look.piece(&"ServingDome")
 	_dome.hide()
-	_top(_loose, false)
+	_loose = _topping.duplicate()
 	_loose.hide()
 	out.append_array([_dome, _loose])
 	return out
-
-
-## 餐罩：透明圆罩、镀铬圈口和顶钮、一线灯带。候补的在传送带上也罩着它。
-static func dress_dome(on: Node3D) -> Array[StandardMaterial3D]:
-	var glass := Models.paint(Color("dff2ff38"), 0.05)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.rim_enabled = true
-	glass.rim = 1.0
-	glass.metallic_specular = 0.9
-	var shell := SphereMesh.new()
-	shell.radius = DOME
-	shell.height = DOME * 1.62
-	shell.is_hemisphere = true
-	shell.radial_segments = 32
-	shell.rings = 12
-	var chrome := Models.paint(Color("eef3f6"), 0.12)
-	chrome.metallic = 0.85
-	var light := Models.paint(Color("bfeaff"), 0.3, 1.6)
-	var brim := TorusMesh.new()
-	brim.inner_radius = DOME - 0.03
-	brim.outer_radius = DOME + 0.06
-	var strip := TorusMesh.new()
-	strip.inner_radius = DOME * 0.965
-	strip.outer_radius = DOME * 1.0
-	for part: MeshInstance3D in [Models.part(shell, glass), Models.part(brim, chrome, Vector3.UP * 0.04), Models.part(strip, light, Vector3.UP * 0.17), Models.part(Models.ball(0.11), chrome, Vector3.UP * (DOME * 1.62 + 0.06))]:
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		on.add_child(part)
-	return [glass, light]
 
 
 func show_off() -> void:
@@ -331,6 +214,51 @@ func show_off() -> void:
 	_dome.show()
 	_loose.show()
 	_stars.show()
+	_fire.show_off()
+	if _coat != null:
+		_coat.show()
+	if _flakes != null:
+		_flakes.show()
+
+
+# --- 神情和料的状态 -----------------------------------------------------
+
+func _set_mood(word: StringName) -> void:
+	if _mood != word:
+		_mood = word
+		Look.mood(_look, word)
+		for eye in _eyes:
+			eye.rotation.z = 0.0
+
+
+## 平时认真，出手时绷紧，狂暴时瞪着，倒了转圈，掉了料发懵。
+func _feel(foe: Foe) -> void:
+	if foe.state == Foe.State.CRACKED or foe.bare:
+		_set_mood(&"Blank")
+	elif foe.state == Foe.State.SPENT or foe.state == Foe.State.BROKEN:
+		_set_mood(&"Dizzy")
+	elif foe.enraged:
+		_set_mood(&"Rage")
+	elif foe.state == Foe.State.ATTACK or foe.riding:
+		_set_mood(&"Ready")
+	else:
+		_set_mood(&"Calm")
+
+
+func _tell(parts: Array[MeshInstance3D], word: String, value: Variant) -> void:
+	for part in parts:
+		part.set_instance_shader_parameter(word, value)
+
+
+## 场地外面、柜台上面：0 是在场里，1 是完全在台面上方。飞过去的东西照它抬高。
+static func over(counter: RefCounted, at: Vector3) -> float:
+	var line: PackedVector2Array = counter.shape
+	var p := Vector2(at.x, at.z)
+	var away := INF
+	for i in line.size():
+		away = minf(away, p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[(i + 1) % line.size()])))
+	away = sqrt(away) * (-1.0 if Geometry2D.is_point_in_polygon(p, line) else 1.0)
+	return smoothstep(-0.75, 0.10, away)
 
 
 # --- 每一步 -------------------------------------------------------------
@@ -367,84 +295,203 @@ func _move(foe: Foe, clock: float, gait: float, hops: Array) -> void:
 	var changed := not _source.is_empty() and source != _source
 	_source = source
 	if foe.flash == 6:
-		flow.kick(-1.7)
+		flow.kick(-1.9)
+	# 高高落下来那一下，压得比平时狠。
+	var flying: bool = not _fake and _airborne(foe)
+	if _flying and not flying:
+		flow.kick(-5.2)
+	_flying = flying
+	if foe.state != Foe.State.ENTER:
+		_off = Vector3.ZERO
 	flow.step(want, changed, {TALL: 0.35})
 	_swing = maxf(_swing - 1.0 / SWING, 0.0)
+	_feel(real)
 	_set_down(foe, clock)
+	_show_heat(real, foe)
+
+
+## 正从传送带上跃下来、跃上去，或刚上场还没落地。
+func _airborne(foe: Foe) -> bool:
+	return foe.leaping() < 1.0 or (foe.riding and foe.counter.ride_hop(foe) < 1.0) or (foe.state == Foe.State.ENTER and foe.state_ticks < 28)
+
+
+## 料慢半拍：一根弹簧追着头顶走，追不上的那一截就是它往后拖、往上抛的量。
+func _drag(top: Vector3) -> void:
+	if not _crown.is_finite() or _crown.distance_to(top) > 2.0:
+		_crown = top
+		_crown_speed = Vector3.ZERO
+	_crown_speed += ((top - _crown) * 330.0 - _crown_speed * 15.0) * DT
+	_crown += _crown_speed * DT
+	var gap := _crown - top
+	if gap.length() > 0.24:
+		gap = gap.normalized() * 0.24
+		_crown = top + gap
+	_lag = gap
 
 
 func _set_down(foe: Foe, clock: float) -> void:
 	var facing := foe.facing
 	var flip := clampf(shown[FLIP], 0.0, 1.0)
-	body.transform = Transform3D(
-		Basis(-facing.cross(Vector3.UP), Vector3.UP, facing) * Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]), Vector3.UP * shown[UP])
+	var turn := Basis(-facing.cross(Vector3.UP), Vector3.UP, facing)
+	var up := shown[UP]
+	if not _fake and foe.counter != null and foe.perched():
+		# 踩着浪冲到柜台上时，至少和台面一样高。
+		up = maxf(up, TABLE * over(foe.counter, foe.global_position))
+	var tumble := Transform3D(Basis(Vector3.RIGHT, _over), Vector3.ZERO).translated_local(Vector3.DOWN * 0.75).translated(Vector3.UP * 0.75)
+	body.transform = Transform3D(turn, _off + Vector3.UP * up) * tumble * Transform3D(Basis(Vector3.RIGHT, shown[TILT]) * Basis(Vector3.BACK, shown[SWAY]), Vector3.ZERO)
 	var tall := maxf(shown[TALL] + flow.jelly, 0.35)
 	var wide := 1.0 / sqrt(tall)
 	# 平时坐着；翻过来以后滑板收掉，人站到鳗鱼板上，侧着身子。
 	_torso.transform = Transform3D(Basis(Vector3.UP, shown[SPIN] + 0.7 * flip) * Basis.from_scale(Vector3(wide, tall, wide)), Vector3.UP * lerpf(SEAT, 0.42, flip))
 	_seat.scale = Vector3.ONE * maxf(1.0 - flip * 1.4, 0.001)
 	_seat.visible = flip < 0.7
-	_topping.visible = _bare_age < 0
-	if _kind == &"eel_sushi":
-		# 头上的鳗鱼翻到脚下，长的那头朝前。抵消身子自己的压扁和转身。
-		var arc := sin(flip * PI)
-		var under := Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.12, 1.0, 1.0)), Vector3(0, 0.20 - 0.86, 0))
-		var here := _torso.transform.affine_inverse() * under
-		_topping.transform = Transform3D.IDENTITY.interpolate_with(here, flip) if flip > 0.001 else Transform3D.IDENTITY
-		_topping.position += Vector3.UP * 0.7 * arc
+	_drag(foe.global_position + _off + Vector3.UP * (up + SEAT + 0.85 * tall))
+	var lag := (turn * Basis(Vector3.UP, shown[SPIN] + 0.7 * flip)).inverse() * _lag * (1.0 - flip)
+	_crown_sits(foe, flip, lag, clock)
+	_roll += foe.last_motion.dot(facing) / 0.09
+	for tyre in _tyres:
+		tyre.rotation.x = _roll
 	for i in _hands.size():
 		var side := i * 2.0 - 1.0
-		var up := clampf(shown[RAISE], 0.0, 1.0)
+		var raised := clampf(shown[RAISE], 0.0, 1.0)
 		var out := clampf(shown[REACH], 0.0, 1.0)
 		var at := Vector3(side * 0.84, 0.36 + 0.03 * sin(clock * 3.0 + i), 0.24)
-		at = at.lerp(Vector3(side * 0.50, 1.38, 0.18), up).lerp(Vector3(side * 0.36, 0.52, 0.92), out)
+		at = at.lerp(Vector3(side * 0.62, 1.36, 0.22), raised).lerp(Vector3(side * 0.40, 0.50, 0.98), out)
 		if side == _side:
 			at += Vector3(-side * 0.35, 0.10, 0.95) * _swing * _swing
 		if foe.has_method("rubbing") and foe.rubbing() > 0.0:
 			# 两只手在头顶来回搓。
 			var rub := clock * 13.0 + i * PI
 			at = Vector3(side * (0.34 + 0.22 * foe.rubbing()), 1.42 + 0.22 * foe.rubbing() + 0.10 * sin(rub), 0.22 * cos(rub))
-		_hands[i].position = at
-	var shut := 0.18 if foe.has_method("lying") and foe.lying() else 1.0
-	for eye in _eyes:
-		eye.scale.y = lerpf(eye.scale.y, shut if fposmod(clock, 3.1) > 0.12 else 0.15, 0.5)
+		# 拳头也慢一点点，身子压扁时它自己不变形。
+		_hands[i].transform = Transform3D(Basis.from_scale(Vector3(1.0 / wide, 1.0 / tall, 1.0 / wide)), at + lag * Vector3(0.5, 0.35, 0.5))
+	_look_around(foe, turn, clock)
 	for i in _tails.size():
-		_tails[i].rotation = Vector3(0.35 + 0.20 * sin(clock * 5.0 + i), 0.35 * (i * 2 - 1), 0)
-	_stars.visible = foe.state == Foe.State.SPENT or foe.state == Foe.State.CRACKED
-	_stars.rotation.y = clock * 5.0
+		_tails[i].rotation = Vector3(0.30 + 0.16 * sin(clock * 5.0 + i) - lag.z * 3.0 + lag.y * 2.0, 0.35 * (1 - i * 2) - lag.x * 2.0, 0)
+	_spin_stars(foe.state == Foe.State.SPENT or foe.state == Foe.State.CRACKED or foe.state == Foe.State.BROKEN, clock)
+	var bright := clampf(foe.flash / 6.0, 0.0, 1.0)
+	if bright != _bright:
+		_bright = bright
+		_tell(_lit, "flash", bright)
 	if _fake:
 		return
 	var guarded: bool = foe.counter != null and foe.counter.guard() > 0.0 and not foe.covered()
 	if _coat != null:
-		_coat.visible = guarded
-	_flakes.visible = guarded and foe.guarding()
-	_flakes.rotation.y = clock * 1.3
-	_flakes.position.y = 0.72 + 0.06 * sin(clock * 2.0)
-	# 狂暴以后头上的料烧红，一明一暗。
-	var heat := (0.55 + 0.25 * sin(clock * 6.0)) if foe.enraged else 0.12
-	for paint in _hot:
-		paint.emission = COLORS[_kind].lerp(Color("ff3b12"), 0.5 if foe.enraged else 0.0)
-		paint.emission_energy_multiplier = heat
+		_wrapped = move_toward(_wrapped, 1.0 if guarded else 0.0, 1.0 / 26.0 if guarded else 0.1)
+		_coat.visible = _wrapped > 0.0
+		for part: MeshInstance3D in _coat.find_children("*", "MeshInstance3D", true, false):
+			part.set_instance_shader_parameter("wrap", _wrapped)
+	if _flakes != null:
+		_flakes.visible = guarded and foe.guarding()
+		_flakes.rotation.y = clock * 1.3
+		_flakes.position.y = 0.72 + 0.06 * sin(clock * 2.0)
+
+
+## 头上的料：慢半拍地歪、抛、落。鱼籽一颗颗晃，鳗鱼两头往上弹。
+func _crown_sits(foe: Foe, flip: float, lag: Vector3, clock: float) -> void:
+	_topping.visible = _bare_age < 0 and not _fake
+	# 料掉了，头顶还粘着一点。
+	_scraps.visible = _bare_age >= 0 and not _fake
+	if not _topping.visible:
+		return
+	var sits := Transform3D(Basis(Vector3.RIGHT, lag.z * 0.75) * Basis(Vector3.BACK, -lag.x * 0.75), Vector3(lag.x * 0.30, maxf(lag.y, -0.02) * 0.65, lag.z * 0.30))
+	if not _boards.is_empty():
+		# 鳗鱼翻到脚下，长的那头朝前。抵消身子自己的压扁和转身。
+		var under := Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.12, 1.0, 1.0)), Vector3(0, 0.16 - 0.733, 0))
+		if flip > 0.001:
+			sits = sits.interpolate_with(_torso.transform.affine_inverse() * under, flip)
+			sits.origin.y += 0.7 * sin(flip * PI)
+		var beat := 0.05 * sin(clock * 3.2)
+		var left := clampf(beat + lag.y * 5.0 + lag.x * 2.5, -0.6, 1.0) * (1.0 - flip)
+		var right := clampf(beat + lag.y * 5.0 - lag.x * 2.5, -0.6, 1.0) * (1.0 - flip)
+		for board in _boards:
+			board.set_blend_shape_value(0, flip)
+			board.set_blend_shape_value(1, left)
+			board.set_blend_shape_value(2, right)
+	if _eggs != null:
+		_eggs.set_instance_shader_parameter("sway", Vector3(lag.x, lag.y * 0.4, lag.z) * 0.55 + Vector3(sin(clock * 2.1), 0, cos(clock * 1.7)) * 0.006)
+	_topping.transform = sits
+
+
+## 眼睛：平时盯着它要打的人，隔一会儿眨一下；晕了就两只反着转。
+func _look_around(foe: Foe, turn: Basis, clock: float) -> void:
+	if _mood == &"Dizzy":
+		for i in _eyes.size():
+			_eyes[i].scale.y = 1.0
+			_eyes[i].rotation.z = clock * 6.5 * (1.0 if i == 0 else -1.0)
+		return
+	var shut := 0.12 if fposmod(clock, 3.7) < 0.10 and _mood != &"Rage" else 1.0
+	for eye in _eyes:
+		eye.scale.y = lerpf(eye.scale.y, shut, 0.5)
+	var want := Vector2.ZERO
+	var who: Node3D = foe.get("target")
+	if _mood == &"Blank":
+		want = Vector2(0.5 * sin(clock * 0.9), 0.35)
+	elif is_instance_valid(who):
+		var way := turn.inverse() * (who.global_position - foe.global_position).normalized()
+		want = Vector2(clampf(way.x * 1.2, -1.0, 1.0), -0.15)
+	_gaze = _gaze.lerp(want, 0.18)
+	_tell(_gazers, "gaze", _gaze)
+
+
+## 晕了：一圈小星星歪着绕头转，一颗高一颗低。
+func _spin_stars(on: bool, clock: float) -> void:
+	_stars.visible = on
+	if not on:
+		return
+	_stars.transform = Transform3D(Basis(Vector3.RIGHT, 0.20) * Basis(Vector3.BACK, 0.14 * sin(clock * 2.0)), Vector3.UP * (1.52 if _topping.visible else 1.28))
+	for i in _stars.get_child_count():
+		var turn := clock * 4.2 + TAU * i / _stars.get_child_count()
+		var star: Node3D = _stars.get_child(i)
+		star.position = Vector3(cos(turn) * 0.70, 0.06 * sin(turn * 2.0 + i), sin(turn) * 0.58)
+		star.rotation = Vector3(0, -turn + PI * 0.5 + 1.2 * sin(clock * 5.0 + i), clock * 3.0 + i)
+
+
+## 狂暴：料的边缘烤焦，黄色的火从脚下裹着身子往上烧。影分身时火收起来，不露馅。
+func _show_heat(real: Foe, foe: Foe) -> void:
+	var burnt := move_toward(maxf(_burnt, 0.0), 1.0 if real.enraged else 0.0, 1.0 / 40.0)
+	if burnt != _burnt:
+		_burnt = burnt
+		_tell(_toast, "rage", burnt)
+	if _fire == null:
+		return
+	var want := 0.0
+	if foe.enraged:
+		want = 1.0
+		if foe.state == Foe.State.OPENING:
+			# 罩子里先憋着，越憋越旺。
+			want = 0.25 + 0.30 * clampf(float(foe.state_ticks) / maxf(foe.warm, 1.0), 0.0, 1.0)
+			if foe.warm - foe.state_ticks == 6:
+				_fire.burst()
+		elif foe.lying():
+			want = 0.22
+		elif foe.has_method("split") and foe.split():
+			want = 0.0
+	_fire.present(want, _lag * 3.2, DT)
 
 
 func _show_dome(foe: Foe) -> void:
-	var on: bool = foe.state == Foe.State.ENTER or foe.covered()
+	# 自己跃上传送带，坐稳了餐罩才从上面扣下来。
+	var hopping: bool = foe.riding and foe.counter.ride_hop(foe) < 1.0
+	var on: bool = foe.state == Foe.State.ENTER or (foe.covered() and not hopping)
 	if on:
 		_gone = 0
 		_shut += 1
 		_dome.show()
-		var at := Vector3.UP * maxf(shown[UP], 0.0)
+		var at := _off + Vector3.UP * maxf(shown[UP], 0.0)
 		if foe.state != Foe.State.ENTER and (foe.enraged or foe.riding) and _shut < 12:
 			# 半路罩下来的，从头顶落下。
 			at.y += 3.2 * (1.0 - ease(_shut / 12.0, 0.4))
+			if _shut == 11:
+				flow.kick(-1.6)
+				_knock = 0.7
 		for e: Dictionary in foe.battle.events:
 			if e.kind == &"hit" and e.target == foe:
 				_knock = 1.0
 		_knock = maxf(_knock - 1.0 / 14.0, 0.0)
 		var ripple := 1.0 + 0.05 * _knock * sin(_knock * 22.0)
 		_dome.transform = Transform3D(Basis.from_scale(Vector3(ripple, 2.0 - ripple, ripple)), at)
-		_dome_paint[0].albedo_color.a = 0.22 + 0.35 * _knock
-		_dome_paint[1].emission_energy_multiplier = 1.6 + 2.0 * _knock
+		_ring_dome(_dome, _knock)
 	elif _gone >= 0:
 		# 掀开，飞回最近的传送带。
 		_gone += 1
@@ -455,8 +502,13 @@ func _show_dome(foe: Foe) -> void:
 			_dome.hide()
 			return
 		var home: Vector3 = foe.counter.belt_at(foe.counter.belt_near(foe.global_position)) - foe.global_position
-		_dome.transform = Transform3D(Basis(Vector3.RIGHT, 0.7 * sin(t * PI)) * Basis.from_scale(Vector3.ONE * lerpf(1.0, 0.45, t)), home * t * t + Vector3.UP * 2.6 * sin(t * PI))
-		_dome_paint[0].albedo_color.a = 0.22 * (1.0 - t * t)
+		_dome.transform = Transform3D(Basis(Vector3.RIGHT, 0.7 * sin(t * PI)) * Basis.from_scale(Vector3.ONE * lerpf(1.0, 0.45, t)), home * t * t + Vector3.UP * (2.6 * sin(t * PI) + TABLE * t))
+		_ring_dome(_dome, 0.25 * (1.0 - t))
+
+
+static func _ring_dome(dome: Node3D, knock: float) -> void:
+	for word: String in ["ShellIn", "ShellOut"]:
+		(dome.find_child(word, true, false) as MeshInstance3D).set_instance_shader_parameter("knock", knock)
 
 
 ## 飞出去的料：翻着跟头落到身后，坐着的时候一直在那，站起来时跳回头上。
@@ -465,10 +517,19 @@ func _show_loose(foe: Foe) -> void:
 		return
 	_bare_age += 1
 	var side := foe.facing.cross(Vector3.UP)
-	var rest := side * 1.5 - foe.facing * 0.7
+	var rest := side * 1.6 - foe.facing * 0.8
+	if foe.counter != null:
+		rest = foe.counter.inside(foe.global_position + rest, 1.0) - foe.global_position
+	var low := 0.03 - _low
 	var t := clampf(_bare_age / 26.0, 0.0, 1.0)
-	var at := rest * t + Vector3.UP * (2.2 * sin(t * PI) - 0.62 * t)
+	var at := rest * t + Vector3.UP * (2.4 * sin(t * PI) + lerpf(SEAT, low, t))
 	var spin := Basis(side, -TAU * t)
+	var since := _bare_age - 26
+	# 落地颤几下。
+	if since >= 0 and since < 32:
+		# 弹两下，一下比一下矮。
+		at.y += 0.55 * sin(PI * since / 19.0) if since < 19 else 0.20 * sin(PI * (since - 19) / 13.0)
+	var bounce := 1.0 - 0.30 * exp(-since * 0.10) * cos(since * 0.55) if since >= 0 else 1.0
 	if not foe.bare:
 		if _bare_age < 10000:
 			_bare_age = 10000
@@ -478,10 +539,12 @@ func _show_loose(foe: Foe) -> void:
 			_loose.hide()
 			flow.kick(-2.0)
 			return
-		at = rest * (1.0 - back) + Vector3.UP * (1.4 * sin(back * PI) - 0.62 * (1.0 - back))
+		at = rest * (1.0 - back) + Vector3.UP * (1.4 * sin(back * PI) + lerpf(low, SEAT, back))
 		spin = Basis(side, TAU * back)
+		bounce = 1.0
 	_loose.show()
-	_loose.transform = Transform3D(spin * Basis(-foe.facing.cross(Vector3.UP), Vector3.UP, foe.facing), at)
+	var squash := Transform3D(Basis.from_scale(Vector3(1.0 / sqrt(bounce), bounce, 1.0 / sqrt(bounce))), Vector3.UP * _low * (1.0 - bounce))
+	_loose.transform = Transform3D(spin * Basis(-foe.facing.cross(Vector3.UP), Vector3.UP, foe.facing), at) * squash
 
 
 # --- 姿势 ---------------------------------------------------------------
@@ -496,15 +559,19 @@ func _curve(foe: Foe) -> Array:
 
 
 func _wanted(foe: Foe, clock: float, gait: float, hops: Array) -> PackedFloat32Array:
-	var out := PackedFloat32Array([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var out := PackedFloat32Array(REST)
+	_over = 0.0
 	if _fake:
 		_shade(out, foe.boss, foe, clock)
 		return out
 	var t := foe.state_ticks
 	match foe.state:
 		Foe.State.ENTER:
-			out[UP] = Flow.along([[0, 4.2], [26, 0.0], [31, 0.14], [36, 0.0]], t)
-			out[TALL] = Flow.along([[0, 1.1], [24, 1.08], [28, 0.66], [34, 1.06], [Foe.ENTER_TICKS, 1.0]], t)
+			# 连着餐罩从传送带上高高跃下来。
+			var on := clampf(t / 28.0, 0.0, 1.0)
+			_come_from(foe, on)
+			out[UP] = TABLE * (1.0 - on) + (LEAP + 0.5) * sin(on * PI)
+			out[TALL] = 1.0 + 0.14 * sin(on * PI)
 		Foe.State.OPENING:
 			# 罩子里：舒展一下；进狂暴的那次一直憋着劲抖，最后猛地撑开。
 			var left: int = foe.warm - t
@@ -534,12 +601,35 @@ func _wanted(foe: Foe, clock: float, gait: float, hops: Array) -> PackedFloat32A
 			out[TALL] = 1.0 + 0.025 * sin(clock * 3.2)
 			out[SWAY] = 0.05 * sin(clock * 2.1)
 			out[TILT] = 0.05 * minf(fast, 2.0) + 0.03 * gait
-			if foe.riding:
-				var on: float = foe.counter.ride_hop(foe)
-				out[UP] = 1.1 * sin(on * PI)
-				out[TALL] = 1.0 + 0.12 * sin(on * PI) - 0.10 * (1.0 if on >= 1.0 else 0.0)
-				out[RAISE] = sin(on * PI)
+	if foe.riding:
+		var on: float = foe.counter.ride_hop(foe)
+		if on < 1.0:
+			# 高高跃上去：先蹿高、拉长，空中翻一个跟头，落在带子上压扁一下。
+			out[UP] = TABLE * on + LEAP * sin(on * PI)
+			out[TALL] = 1.0 + 0.16 * sin(on * PI)
+			out[RAISE] = sin(on * PI)
+			_over = TAU * smoothstep(0.12, 0.88, on)
+		else:
+			out[UP] = TABLE
+	elif foe.leaping() < 1.0:
+		# 晕乎乎地跃下来，手脚乱挥。
+		var off: float = foe.leaping()
+		out[UP] = TABLE * (1.0 - off) + LEAP * 0.85 * sin(off * PI)
+		out[TALL] = 1.0 + 0.14 * sin(off * PI)
+		out[RAISE] = 0.5 + 0.5 * sin(clock * 30.0)
+		_over = TAU * smoothstep(0.10, 0.95, off)
+		out[SWAY] = 0.0
+		out[TILT] = 0.0
 	return out
+
+
+## 上场那一下从传送带上哪里来：排在带上的那一碟原来在哪，就从哪里跃下。
+func _come_from(foe: Foe, on: float) -> void:
+	if not _from.is_finite():
+		_from = stands.get(foe.def.id, Vector3.INF)
+		if not _from.is_finite():
+			_from = foe.counter.belt_at(foe.counter.belt_near(foe.global_position)) if foe.counter != null else foe.global_position
+	_off = (_from - foe.global_position) * Vector3(1, 0, 1) * (1.0 - on)
 
 
 func _attack(out: PackedFloat32Array, foe: Foe, clock: float, hops: Array) -> void:
@@ -733,11 +823,31 @@ func pose_shade(piece: Foe, clock: float) -> void:
 
 ## 罩在餐罩里、排在传送带上等着的那一只，只要样子。
 func idle(clock: float) -> void:
-	_torso.position.y = SEAT
-	_torso.scale = Vector3(1, 1.0 + 0.02 * sin(clock * 3.0), 1)
+	_set_mood(&"Calm")
+	_torso.transform = Transform3D(Basis.from_scale(Vector3(1, 1.0 + 0.02 * sin(clock * 3.0), 1)), Vector3.UP * SEAT)
+	_stars.hide()
+
+
+## 被打飞：两手乱挥，晕着眼，头上冒星星。料已经掉了的就只剩那点碎料。
+func tossed(clock: float, bare: bool, tall: float) -> void:
+	_set_mood(&"Blank" if bare else &"Dizzy")
+	_topping.visible = not bare
+	_scraps.visible = bare
+	_torso.transform = Transform3D(Basis.from_scale(Vector3(1.0 / sqrt(tall), tall, 1.0 / sqrt(tall))), Vector3.UP * SEAT)
+	for i in _hands.size():
+		var side := i * 2.0 - 1.0
+		_hands[i].position = Vector3(side * (0.80 + 0.10 * sin(clock * 21.0 + i)), 0.85 + 0.42 * sin(clock * 27.0 + i * 2.0), 0.24)
+	if not bare:
+		for i in _eyes.size():
+			_eyes[i].rotation.z = clock * 9.0 * (1.0 if i == 0 else -1.0)
+	_spin_stars(true, clock * 1.8)
+
+
+## 打飞收场以后，给下一场用。
+func settle() -> void:
+	_topping.show()
+	_scraps.hide()
+	_stars.hide()
 	for i in _hands.size():
 		_hands[i].position = Vector3((i * 2.0 - 1.0) * 0.84, 0.36, 0.24)
-	_stars.hide()
-	if _coat != null:
-		_coat.hide()
-	_flakes.hide()
+	_set_mood(&"Calm")

@@ -18,7 +18,10 @@ const FALL := 0.3
 ## 余波在浪后面多远开始。
 const BEHIND := 0.45
 ## 不是清水的浪各自什么颜色：深处、薄处、浪沫。没写到的照着色器里的水色。
-const TINTS := {&"sauce": [Color("3a1408"), Color("b0601f"), Color("ffe9c8")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("f6ffd8")]}
+const TINTS := {&"sauce": [Color("3a1204"), Color("a84d0c"), Color("ffab35")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("e6ff8a")]}
+## 浪尖亮得像刀口的几种：[刚出来多亮, 几秒内变薄, 变到几成高]，水珠是什么颜色。没写到的不变。
+const SHARP := {&"sauce": [1.5, 0.45, 0.45], &"pit_ripple": [1.0, 0.8, 0.7]}
+const DROPS := {&"sauce": [Color("e0a060"), Color("3a1406")], &"pit_ripple": [Color("e6f59a"), Color("6f9a1e")]}
 
 ## 冲击波编号 → {node, ripple, at, radius, band, speed, tall, open, left, live, age}。
 var shown := {}
@@ -26,6 +29,8 @@ var shown := {}
 var drops: Toss
 
 var _idle: Array[Array] = []
+## 不是清水的浪各用各的水珠。
+var _tinted := {}
 var _count := 0
 
 static var _mesh: ArrayMesh
@@ -34,6 +39,9 @@ static var _mesh: ArrayMesh
 func _init() -> void:
 	drops = Toss.new(_drop(), 420, {"pale": Color("eefafa"), "dark": Color("8fc3c9"), "gravity": 10.5, "stretch": 0.9, "roughness": 0.05, "glow": 0.12})
 	add_child(drops)
+	for id: StringName in DROPS:
+		_tinted[id] = Toss.new(drops.multimesh.mesh, 160, {"pale": DROPS[id][0], "dark": DROPS[id][1], "gravity": 10.5, "stretch": 0.9, "roughness": 0.10, "glow": 0.16})
+		add_child(_tinted[id])
 
 
 static func _drop() -> SphereMesh:
@@ -96,8 +104,9 @@ func show_off(at: Vector3) -> void:
 		add_child(node)
 		node.show()
 		node.global_position = at + Vector3.UP * 0.02
-	drops.ring(at + Vector3.UP * 0.4, 0.2, 4, 0.2, 0.4, 0.05, 9.0)
-	drops.present(1.0 / 60.0)
+	for one: Toss in [drops] + _tinted.values():
+		one.ring(at + Vector3.UP * 0.4, 0.2, 4, 0.2, 0.4, 0.05, 9.0)
+		one.present(1.0 / 60.0)
 
 
 func rest() -> void:
@@ -106,7 +115,8 @@ func rest() -> void:
 	for pair in _idle:
 		for node: MeshInstance3D in pair:
 			node.hide()
-	drops.rest()
+	for one: Toss in [drops] + _tinted.values():
+		one.rest()
 
 
 ## low 把场地上一点换成那里的地面。
@@ -130,7 +140,8 @@ func present(battle: Battle, delta: float, low: Callable) -> void:
 			_spit(ring)
 		ring.age += delta
 		_draw(ring)
-	drops.present(delta)
+	for one: Toss in [drops] + _tinted.values():
+		one.present(delta)
 
 
 func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
@@ -151,13 +162,15 @@ func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
 	var tints: Array = TINTS.get(wave.def.id, [null, null, null])
 	for i in 3:
 		pair[0].material_override.set_shader_parameter(["deep", "clear", "foam"][i], tints[i])
+	pair[1].material_override.set_shader_parameter("pale", tints[2])
+	pair[0].material_override.set_shader_parameter("gleam", 0.18)
 	pair[0].material_override.set_shader_parameter("open", open)
 	pair[1].material_override.set_shader_parameter("open", open)
 	# 圈越大浪越高，但不高过膝盖，不挡住后面的人和地上的提示。
-	shown[wave.id] = {"node": pair[0], "ripple": pair[1], "at": at, "radius": wave.radius, "reach": wave.def.reach, "band": wave.def.band, "speed": wave.def.speed, "tall": 0.14 + 0.012 * wave.def.reach, "open": open, "left": FALL, "live": battle.ticks, "age": 0.0}
+	shown[wave.id] = {"node": pair[0], "ripple": pair[1], "at": at, "radius": wave.radius, "reach": wave.def.reach, "band": wave.def.band, "speed": wave.def.speed, "tall": 0.14 + 0.012 * wave.def.reach, "open": open, "left": FALL, "live": battle.ticks, "age": 0.0, "drops": _tinted.get(wave.def.id, drops), "sharp": SHARP.get(wave.def.id, [])}
 	# 砸进水里溅起来的一圈。
 	var big := clampf(wave.def.reach / 9.0, 0.35, 1.0)
-	drops.ring(at + Vector3.UP * 0.08, wave.radius, roundi(lerpf(10, 26, big)), 1.5, lerpf(2.0, 3.4, big), 0.045, 0.75, at.y)
+	shown[wave.id].drops.ring(at + Vector3.UP * 0.08, wave.radius, roundi(lerpf(10, 26, big)), 1.5, lerpf(2.0, 3.4, big), 0.045, 0.75, at.y)
 
 
 ## 浪尖一路往外甩几滴。
@@ -180,7 +193,7 @@ func _drip(ring: Dictionary, turn: float, out: float, up: float, size: float) ->
 	var ray := posmod(roundi(turn / TAU * Ground.RAYS), Ground.RAYS)
 	if ring.open[ray] < ring.radius:
 		return
-	drops.throw(ring.at + way * ring.radius + Vector3.UP * ring.tall * 0.8, way * (ring.speed * 0.35 + out * drops.odd(_count)) + Vector3.UP * up * (0.6 + 0.8 * drops.odd(_count + 5)), size * (0.6 + 0.8 * drops.odd(_count + 9)), 0.6, drops.odd(_count + 2), ring.at.y)
+	ring.drops.throw(ring.at + way * ring.radius + Vector3.UP * ring.tall * 0.8, way * (ring.speed * 0.35 + out * drops.odd(_count)) + Vector3.UP * up * (0.6 + 0.8 * drops.odd(_count + 5)), size * (0.6 + 0.8 * drops.odd(_count + 9)), 0.6, drops.odd(_count + 2), ring.at.y)
 
 
 func _draw(ring: Dictionary) -> void:
@@ -189,6 +202,11 @@ func _draw(ring: Dictionary) -> void:
 	var spent := smoothstep(ring.reach - minf(0.9, ring.reach * 0.25), ring.reach, ring.radius)
 	var tall: float = ring.tall * lerpf(0.4, 1.0, smoothstep(0.0, 0.12, ring.age)) * (1.0 - 0.45 * spent) * (1.0 - 0.8 * gone)
 	var paint: ShaderMaterial = ring.node.material_override
+	if not ring.sharp.is_empty():
+		# 刚砸下来高而亮，很快变薄。
+		var thin := smoothstep(0.0, ring.sharp[1], ring.age)
+		tall *= lerpf(1.7, ring.sharp[2], thin)
+		paint.set_shader_parameter("gleam", lerpf(ring.sharp[0], 0.55, thin))
 	ring.node.global_position = ring.at
 	paint.set_shader_parameter("radius", ring.radius)
 	paint.set_shader_parameter("band", ring.band)

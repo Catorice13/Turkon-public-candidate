@@ -16,6 +16,8 @@ uniform float harm = 1.0;
 // 散掉几成。
 uniform float broken = 0.0;
 uniform float clock = 0.0;
+// 浪尖自己发多少光。
+uniform float gleam = 0.18;
 // 从正 X 方向起每隔一份角度量一次到墙有多远，墙后面的一段不画。
 uniform float open[96];
 
@@ -68,7 +70,7 @@ void fragment() {
 	vec3 water = mix(deep, clear, smoothstep(0.1, 1.0, high));
 	water = mix(water, ink, harm * 0.45 * (1.0 - smoothstep(0.15, 0.75, high)));
 	ALBEDO = mix(mix(water, foam, crest), ink, line);
-	EMISSION = foam * crest * 0.18;
+	EMISSION = foam * crest * gleam;
 	METALLIC = 0.35 * (1.0 - crest) * (1.0 - line);
 	ROUGHNESS = mix(0.05, 0.55, max(crest, line));
 	SPECULAR = 0.9;

@@ -27,10 +27,29 @@ var _spare := 0
 ## 这一步该到哪里。招式每走一格就改它，最后一起走过去。
 var _to := Vector3.ZERO
 var _cruise := Vector3.ZERO
-var _roll_off := Vector3.ZERO
+## 从柜台上高高跃回场里：从哪里跳、落在哪里、还有几步落地。
+var _leap_from := Vector3.ZERO
+var _leap_to := Vector3.ZERO
+var _leap_left := 0
+
+
+func setup(definition: FoeDef, rng: RandomNumberGenerator) -> void:
+	super(definition, rng)
+	# 要跳上柜台，所以不靠墙拦着；能走到哪里照调度给的圆角场地算，见 step。
+	collision_mask = 0
 
 
 # --- 给画面、日志和调度问的 ---------------------------------------------
+
+## 正从柜台上跃回场里走到几成，1 是没在跃。
+func leaping() -> float:
+	return 1.0 - float(_leap_left) / counter.def.hop_ticks if _leap_left > 0 else 1.0
+
+
+## 这会儿本来就该在柜台上面。
+func perched() -> bool:
+	return riding or _leap_left > 0
+
 
 func lying() -> bool:
 	return state == State.BROKEN or state == State.SPENT or state == State.CRACKED
@@ -159,20 +178,41 @@ func _wake() -> void:
 	super()
 
 
-## 从传送带上摔下来，往场里滚一小段。
-func tumble(middle: Vector3) -> void:
+## 传送带停下：晕乎乎地高高跃下，落在场里。
+func tumble() -> void:
 	dizzy()
-	var way := middle - global_position
-	way.y = 0.0
-	_roll_off = way.normalized() * 6.5
+	_leap_home()
+
+
+func _leap_home() -> void:
+	_leap_from = global_position
+	_leap_to = counter.inside(global_position, 2.2)
+	_leap_left = counter.def.hop_ticks
 
 
 func _drift() -> Vector3:
-	if _roll_off == Vector3.ZERO:
+	if _leap_left <= 0:
 		return Vector3.ZERO
-	var now := _roll_off
-	_roll_off = _roll_off.move_toward(Vector3.ZERO, 13.0 * DT)
-	return now * DT
+	_leap_left -= 1
+	return _leap_from.lerp(_leap_to, smoothstep(0.0, 1.0, leaping())) - global_position
+
+
+## 场地只到柜台里侧。被挤到边上就拉回来；在柜台上被打断的，自己跃回场里。
+func step() -> void:
+	super()
+	if counter == null or not alive() or perched():
+		return
+	var home: Vector3 = counter.inside(global_position, radius())
+	var off := home.distance_to(global_position)
+	if off > 0.6:
+		_leap_home()
+	elif off > 0.001:
+		global_position = home
+
+
+## 起跳的落点也落在场里。
+func spot_for(goal: Vector3) -> Vector3:
+	return counter.inside(super(goal), radius() + 0.1) if counter != null else super(goal)
 
 
 func on_down() -> void:

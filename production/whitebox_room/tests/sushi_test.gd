@@ -849,7 +849,7 @@ func _avocado() -> void:
 	battle = _solo(&"avocado_sushi")
 	_place(battle, Vector3.ZERO, Vector3(0, 0, -7))
 	foe = _start(battle, 1)
-	battle.fighters[0].global_position = Vector3(3, 0, -5)
+	battle.fighters[0].global_position = Vector3(2, 0, -3)
 	bounced = 0
 	var hurts := []
 	var paces := []

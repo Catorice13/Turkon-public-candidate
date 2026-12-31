@@ -24,10 +24,14 @@ func party(order: Array[StringName] = [], last := false, ultimate := false) -> R
 	return def
 
 
+## 墙在这里，里面一圈柜台，走得到的地方是 24×20 的圆角矩形。
+const WALLS := Vector2(14.2, 12.2)
+
+
 ## 只练一只的某一招：场上就它一个，不进狂暴，由测试自己叫它出手。
 func duel(def: Resource, weapons: Array, seed_value := 7) -> Battle:
 	var battle := field(weapons, 2.0, seed_value)
-	battle.open_encounter(def, PackedVector2Array([Vector2(-12, -10), Vector2(12, -10), Vector2(12, 10), Vector2(-12, 10)]))
+	battle.open_encounter(def, PackedVector2Array([Vector2(-WALLS.x, -WALLS.y), Vector2(WALLS.x, -WALLS.y), WALLS, Vector2(-WALLS.x, WALLS.y)]))
 	return battle
 
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## 泗寿司的画面：带着整间白盒房无画面跑，查画的东西和规则对得上、预警出手就收、收场收得干净。
-## 参数写段名只跑那几段：whole crowd ults hints menu log
+## 参数写段名只跑那几段：whole crowd ults place menu log
 
 const Host = preload("sushi_host.gd")
 const Kit = preload("sushi_kit.gd")
@@ -17,7 +17,7 @@ var kit := Kit.new(self)
 func _initialize() -> void:
 	await physics_frame
 	var asked := Array(OS.get_cmdline_user_args())
-	for part: String in ["menu", "whole", "crowd", "ults", "log"]:
+	for part: String in ["menu", "place", "whole", "crowd", "ults", "log"]:
 		if asked.is_empty() or part in asked:
 			await call("_" + part)
 	kit.finish("泗寿司的画面")
@@ -45,10 +45,54 @@ func _menu() -> void:
 	kit.expect(Stage.SUSHI.order.is_empty() and not Stage.SUSHI.only_last, "改的是抄件，正式那份没动")
 
 
+## 圆角场地：四边四角都走不出去，活板跟着锁门升降，画面的带子和规则的是同一条。
+func _place() -> void:
+	var host: Host = await _host(["seed=3", "duo"])
+	var room: Node3D = host.session.rooms[0]
+	var place: Node3D = host.room_view
+	for i in 200:
+		host.advance()
+		if host.session.battle.encounter != null and place._door_open == 0.0:
+			break
+	var counter: RefCounted = host.session.battle.encounter
+	kit.expect(counter != null and room.locked() and room._flap.collision_layer == 1, "走进台桌里侧就开战，活板跟着升起来挡人")
+	kit.expect(place._door_open == 0.0 and place.table.sunk == 0.0, "画面里的活板也升到顶")
+	var worst := 0.0
+	for i in 40:
+		var s: float = counter.belt_long * i / 40.0
+		var a: Vector3 = counter.belt_at(s)
+		var b: Vector3 = place.table.at(s).origin
+		worst = maxf(worst, Vector2(a.x - b.x, a.z - b.z).length())
+	kit.expect(worst < 0.02 and absf(counter.belt_long - place.table.long) < 0.02, "画面和规则的带子对得上，最多差 %.3f 米" % worst)
+	counter.pause = 99999
+	var fighter: CharacterBody3D = host.session.battle.fighters[0]
+	var least := INF
+	var most := -INF
+	for i in 16:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
+		fighter.global_position = counter.centre()
+		await physics_frame
+		for k in 60:
+			fighter.velocity = way * 24.0
+			fighter.move_and_slide()
+		var at := fighter.global_position
+		var inside := Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), counter.shape)
+		var gap := INF
+		for j in counter.shape.size():
+			gap = minf(gap, Vector2(at.x, at.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), counter.shape[j], counter.shape[(j + 1) % counter.shape.size()])))
+		least = minf(least, gap if inside else -gap)
+		most = maxf(most, gap)
+	kit.expect(least > 0.1 and most < 0.8, "朝十六个方向硬走，都停在圆角台桌里侧，离边 %.2f 到 %.2f 米" % [least, most])
+	host.free()
+
+
 ## 每一步：身子、飞行物、红色提示和规则对账。返回打没打完。
 func _run(host: Host, most: int, seen: Dictionary) -> bool:
 	var battle := host.session.battle
 	var late := {}
+	# 安可会压暗商场共用的环境光，记下原来多亮。
+	var air: Environment = host.find_children("*", "WorldEnvironment", true, false)[0].environment
+	var was: float = air.ambient_light_energy
 	for i in most:
 		host.advance()
 		if i % 120 == 0:
@@ -75,6 +119,11 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 				seen["rode"] = seen.get("rode", 0) + 1
 				if not view._actor._dome.visible:
 					seen["bare_ride"] = true
+			# 料掉了头顶还粘着一点，料在头上时没有。
+			if view._actor._scraps.visible == view._actor._topping.visible and not (foe.has_method("split") and foe.split()):
+				seen["bald"] = foe.def.id
+			if foe.bare:
+				seen["shed"] = true
 			var run: RefCounted = foe.run
 			var before: bool = foe.state == Sushi.State.ATTACK and run.clock < run.def.last_close()
 			# 一招里反复出手的，下一次出手前又该亮。
@@ -102,6 +151,10 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 					seen["told"] = true
 		if pieces != host.sushi._bits.size() or shades != host.sushi._faking.size():
 			seen["bad_bits"] = [pieces, host.sushi._bits.size(), shades, host.sushi._faking.size()]
+		for bit: Variant in host.sushi._bits:
+			# 刚出来那几步从小长大，之后该有多大就多大。
+			if bit.state_ticks > 12 and not (bit.has_method("on_head") and bit.on_head()) and host.sushi._bits[bit][0].basis.get_scale().length() < 0.7:
+				seen["tiny"] = [bit.def.look, host.sushi._bits[bit][0].basis.get_scale()]
 		if battle.pools.size() != host.sushi._pools.size():
 			seen["bad_pools"] = true
 		for surge in battle.surges:
@@ -111,6 +164,10 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 					seen["bad_surge"] = true
 		if host.sushi._tile_node.visible:
 			seen["ring"] = true
+		if host.sushi.fx._next > 0:
+			seen["arc"] = true
+		if air != null:
+			seen["darkest"] = minf(seen.get("darkest", 9.0), air.ambient_light_energy / was)
 		for e in battle.events:
 			seen[e.kind] = seen.get(e.kind, 0) + 1
 		if seen.has(&"encounter_won"):
@@ -123,8 +180,11 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 
 
 func _tidy(host: Host, seen: Dictionary, name: String) -> void:
-	for bad: String in ["bad_view", "bad_pose", "bad_bits", "bad_pools", "bad_surge", "late", "told"]:
-		kit.expect(not seen.has(bad), "%s：%s %s" % [name, {"bad_view": "每只都有身子", "bad_pose": "姿势有效", "bad_bits": "飞行物和规则一一对应", "bad_pools": "果汁和规则一一对应", "bad_surge": "浪和规则一一对应", "late": "红色提示出手就收", "told": "影分身时真身不露馅"}[bad], seen.get(bad, "")])
+	for bad: String in ["bad_view", "bad_pose", "bad_bits", "bad_pools", "bad_surge", "late", "told", "bald", "tiny"]:
+		kit.expect(not seen.has(bad), "%s：%s %s" % [name, {"bad_view": "每只都有身子", "bad_pose": "姿势有效", "bad_bits": "飞行物和规则一一对应", "bad_pools": "果汁和规则一一对应", "bad_surge": "浪和规则一一对应", "late": "红色提示出手就收", "told": "影分身时真身不露馅", "bald": "掉料后头顶留着一点料", "tiny": "飞行物看得见"}[bad], seen.get(bad, "")])
+	kit.expect(host.sushi.fx._live.is_empty() and host.sushi.fx._riding.is_empty() and not host.sushi.fx._pool.visible, name + "：特效都收掉了")
+	kit.expect(seen.has("arc"), name + "：飞行物身后拖出了光弧")
+	kit.expect(host.sushi.fx._lamps.is_empty() and is_equal_approx(host.find_children("*", "WorldEnvironment", true, false)[0].environment.ambient_light_energy, 0.30), name + "：店里的灯还原了")
 	kit.expect(host.sushi._bits.is_empty() and host.sushi._faking.is_empty() and host.sushi._surges.is_empty(), name + "：打完收干净")
 
 
@@ -160,14 +220,19 @@ func _ults() -> void:
 		host.play = [&"still"]
 		var seen := {}
 		await _run(host, 60 * 22, seen)
-		for bad: String in ["bad_view", "bad_pose", "bad_bits", "bad_pools", "bad_surge", "late", "told"]:
+		for bad: String in ["bad_view", "bad_pose", "bad_bits", "bad_pools", "bad_surge", "late", "told", "bald", "tiny"]:
 			kit.expect(not seen.has(bad), "%s 绝技：%s %s" % [id, bad, seen.get(bad, "")])
 		var sign: Variant = {"mango": "ring", "roe": "split", "eel": "wave_out", "avocado": &"duel_pit"}[id]
 		kit.expect(seen.has(sign) and seen.has(&"enraged"), id + " 直接从狂暴的绝技开始，画得出来")
+		if id == "mango":
+			kit.expect(seen.get("darkest", 9.0) < 0.5, "安可时店里暗下去（%.2f）" % seen.get("darkest", 9.0))
 		if id == "eel":
 			kit.expect(seen.has("surge_warned") and not seen.has("small_warning"), "怒涛的红色提示铺满整场 %s" % [seen.get("small_warning", "")])
 		kit.expect(seen.has(&"spent"), id + " 放完绝技转晕")
 		host.free()
+		var fresh := await _host([])
+		kit.expect(is_equal_approx(fresh.find_children("*", "WorldEnvironment", true, false)[0].environment.ambient_light_energy, 0.30), id + "：中途离开，店里的灯也还原")
+		fresh.free()
 
 
 ## 日志：每招出手、命中、被躲、打掉，和三种窗口。

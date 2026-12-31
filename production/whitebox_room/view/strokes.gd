@@ -30,6 +30,9 @@ const TALL := Vector2(0.36, 0.56)
 ## 弹射到头那一片，正对着的一侧有多高。
 const CREST := 0.66
 
+## 这几只砸地不溅水：汁冠由 sushi_view.gd 画。
+const DRY: Array[StringName] = [&"mango_sushi", &"avocado_sushi", &"eel_sushi", &"roe_sushi"]
+
 ## 正在画的一笔。until 是这一次出手到第几步才算打完，之前被打断就收掉；left 是还剩几成没收掉。
 class Stroke:
 	extends RefCounted
@@ -70,7 +73,8 @@ func present(battle: Battle, low: Callable) -> void:
 	for e: Dictionary in battle.events:
 		match e.kind:
 			&"slam":
-				_slam(battle, e.foe, low.call(e.at), e.strike.reach, 1.0)
+				if not e.foe.def.look in DRY:
+					_slam(battle, e.foe, low.call(e.at), e.strike.reach, 1.0)
 			&"splat":
 				_arrive(battle, e.foe, low.call(e.at))
 			&"seed_burst":

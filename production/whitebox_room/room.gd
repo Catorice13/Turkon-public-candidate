@@ -36,6 +36,7 @@ const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
 const PRACTICE = preload("items/practice.tres")
 const Moves = preload("res://combat/content/moves/all.gd")
 const RoomView = preload("view/room_view.gd")
+const SushiPlace = preload("../sushi_shop/view/place.gd")
 const Hud = preload("view/hud.gd")
 const PlayLog = preload("play_log.gd")
 const WarmUp = preload("warm_up.gd")
@@ -107,6 +108,8 @@ func _ready() -> void:
 		sushi = SushiView.new()
 		add_child(sushi)
 		sushi.setup(session.battle, effects)
+		sushi.place = room_view as SushiPlace
+		effects.lift = sushi.lift
 	add_child(camera)
 	camera.make_current()
 	# 项目已禁止自动退到 OpenGL；只有用参数强制走 OpenGL 时才关抗锯齿，Forward+ 画面不变。
@@ -161,7 +164,7 @@ func _build_place() -> void:
 			duel = option.trim_prefix("foe=")
 	stage.options = _options()
 	stage.build(session, duel)
-	room_view = RoomView.new()
+	room_view = SushiPlace.new() if duel == "sushi" else RoomView.new()
 	add_child(room_view)
 	room_view.setup(session, stage)
 
