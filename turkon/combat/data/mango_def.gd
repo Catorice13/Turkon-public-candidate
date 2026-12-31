@@ -7,7 +7,9 @@ extends "sushi_def.gd"
 @export var slice: FoeDef
 @export var slice_reach := 7.0
 @export var slice_out_ticks := 36
-@export var slice_back_ticks := 46
+## 飞到头停这么久，再认准人这时候站的地方收拢着飞回来。
+@export var slice_hover_ticks := 8
+@export var slice_back_ticks := 56
 @export var slice_turn := 22.0
 @export var slice_damage := 12.0
 @export var slice_knockback := 0.3
@@ -15,6 +17,14 @@ extends "sushi_def.gd"
 @export var slice_catch := 2.0
 ## 回来的路上打落几片算掉料。
 @export var slices_needed := 2
+
+@export_group("Row")
+## 坐在传送带上时：从离它最近的那条场边飞出一整排，隔 row_gap 米一片，去多久、回来多久。
+## 掉头时整排横着挪半格，站在原来的空当里会被扫到。
+@export var row_gap := 2.4
+@export var row_out_ticks := 84
+@export var row_back_ticks := 84
+@export var row_damage := 10.0
 
 @export_group("Guard")
 ## 同伴挨过打以后，这么久以内会跳过去护着。

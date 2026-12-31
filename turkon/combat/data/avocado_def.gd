@@ -17,15 +17,26 @@ const ShockwaveDef = preload("shockwave_def.gd")
 
 @export_group("Bowl")
 @export var pit: FoeDef
-@export var pit_speed := 8.0
-@export var pit_bounces := 2
+## 刚滚出来多快，弹满 pit_bounces 次以后多快；伤害也跟着涨，最后是原来的 pit_grow 倍。
+@export var pit_speed := 8.5
+@export var pit_top := 15.5
+@export var pit_bounces := 8
 @export var pit_damage := 14.0
+@export var pit_grow := 1.6
+## 每次碰到场边压扁停这么几步再弹走，弹走时最多往人那边偏这么多度。
+@export var pit_rest_ticks := 5
+@export var pit_home_deg := 16.0
 @export var pit_knockback := 0.8
 ## 刚离手这么多步打不到，不然贴着它乱打也能打回去。
 @export var pit_arm_ticks := 14
 ## 打回去以后多快；朝它偏这么多度以内就算瞄准了。
-@export var pit_back_speed := 13.0
+@export var pit_back_speed := 18.0
+## 打回去撞到寿司身上多疼。
+@export var pit_back_damage := 42.0
 @export var pit_aim_deg := 50.0
+
+## 坐在传送带上滚出来的那颗，只剩几次可弹。
+@export var ride_bounces := 3
 
 @export_group("Duel")
 @export var duel_pit: FoeDef

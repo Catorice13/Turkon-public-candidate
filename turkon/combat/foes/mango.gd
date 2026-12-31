@@ -1,6 +1,6 @@
 extends "sushi.gd"
 ## 芒果寿司。只要它的料还在头上，全场都有护盾。
-## slices 甩头飞片：三片回旋镖，去回各打一次；guard 护驾：跳到挨打的同伴前面，把人推开；
+## slices 甩头飞片：三片回旋镖，去回各打一次，回来时朝人站的地方收拢；guard 护驾：跳到挨打的同伴前面，把人推开；
 ## encore 安可独奏：护盾拆下来围成一圈，随节拍外扩内收，圈上有缺口，贴着它是安全的。
 
 const MangoDef = preload("../data/mango_def.gd")
@@ -28,6 +28,7 @@ func let_go() -> void:
 		if is_instance_valid(slice):
 			slice.leaving = true
 	_slices.clear()
+	row_from.clear()
 	ring_radius = 0.0
 	beat = -1
 	super()
@@ -75,6 +76,45 @@ func slice_down() -> void:
 	_down += 1
 	if _down >= def.slices_needed:
 		crack(&"slices")
+
+
+# --- 坐在传送带上：从场边飞出一整排 -------------------------------------
+
+## 这一排从哪几处出发、往哪边飞、飞多远。画面照着画预警。没在放是空的。
+var row_from: Array[Vector3] = []
+var row_way := Vector3.ZERO
+var row_long := 0.0
+
+
+func _ride_act() -> void:
+	var open := run.def.first_open()
+	if run.clock == 1 and target != null:
+		_line_row()
+	_face(row_way, 12.0)
+	if run.clock != open:
+		return
+	var turn := 1.0 if battle.rng.randf() < 0.5 else -1.0
+	for from in row_from:
+		var slice: Slice = counter.serve(def.slice, from, self)
+		slice.send_row(row_way, row_long, row_way.cross(Vector3.UP) * turn * def.row_gap * 0.5)
+	row_from.clear()
+	counter.thrown(def.ride_wait)
+	battle.note(&"cast", {"foe": self, "move": run.def.id, "at": global_position})
+
+
+## 从离它最近的那条场边出发，隔 row_gap 米一片，正好有一片冲着人。
+func _line_row() -> void:
+	var side: Array[Vector3] = counter.side_near(global_position)
+	var along := (side[1] - side[0]).normalized()
+	var long := side[0].distance_to(side[1])
+	row_way = side[2]
+	var s := fposmod((target.global_position - side[0]).dot(along), def.row_gap)
+	row_from.clear()
+	while s < long - 0.6:
+		if s > 0.6:
+			row_from.append(side[0] + along * s + row_way * 0.55)
+		s += def.row_gap
+	row_long = counter.edge(side[0].lerp(side[1], 0.5) + row_way * 0.8, row_way, 0.5)
 
 
 # --- 护驾 ---------------------------------------------------------------

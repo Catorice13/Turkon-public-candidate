@@ -1,5 +1,5 @@
 extends "sushi.gd"
-## 鳗鱼寿司。charge 翻身踩板冲锋，连冲两次，前面不够停就翻板掉料；
+## 鳗鱼寿司。charge 翻身踩板冲锋，一刹住就掉头再冲一次，前面不够停就翻板掉料；
 ## slam 跳上传送带滑一段，再跃起拍下，朝前溅开一片月牙；
 ## surge 三连怒涛：横贯全场的浪，一次紧挨两层，跟着缺口走。最后一次站在浪尖上，浪过了扑下来。
 
@@ -73,21 +73,39 @@ func charging() -> bool:
 	return state == State.ATTACK and run != null and (run.def == def.attacks[0] or run.def == def.charge_again)
 
 
+## 冲完一次还要不要再来。
+func _more() -> bool:
+	return _runs + 1 < def.charges and next_prey() != null
+
+
+## 前后两次算一招，第二次冲完才交棒。
+func free_hands() -> bool:
+	return super() and not (charging() and (speed_now > 0.0 or _runs + 1 < def.charges))
+
+
 func _charge() -> void:
 	var strike := run.def.strikes[0]
 	var clock := run.clock
+	var again: bool = run.def == def.charge_again
 	if clock == 1:
-		chase_next()
+		# 第二次还是冲着刚才那个人，他躲的那一下正好还没缓过来。
+		if not again or target == null or not target.alive():
+			chase_next()
 		speed_now = 0.0
 	if clock < strike.open_tick:
-		if target != null and clock <= strike.open_tick * def.charge_lock:
-			# 冲过去大约要这么久，瞄他那时候会在的地方。
+		var lock: float = def.again_aim if again else strike.open_tick * def.charge_lock
+		if target != null and clock <= lock:
+			# 冲过去大约要这么久，瞄他那时候会在的地方。第二次几步之内转过来认死，后面一直不动，看得清也走得开。
 			var far := global_position.distance_to(target.global_position)
-			_track_ahead(strike.open_tick - clock + far * 4.5, 12.0)
+			_track_ahead(strike.open_tick - clock + far * 4.5, (1000.0 if clock == lock else 40.0) if again else 12.0)
 			lane_long = minf(far + def.charge_past, def.charge_most)
+			# 他身后离场边不远，就刹不住，一头撞上去。
+			var room: float = counter.edge(global_position, facing, radius())
+			if room < lane_long + def.charge_brake:
+				lane_long = room + 1.0
 		return
 	if clock == strike.open_tick:
-		speed_now = def.charge_from
+		speed_now = def.again_from if again else def.charge_from
 		slick = false
 		_left = lane_long
 		_edge = counter.edge(global_position, facing, radius())
@@ -112,16 +130,35 @@ func _charge() -> void:
 		crack(&"crash")
 	elif _left <= 0.001:
 		speed_now = 0.0
-		run.clock = strike.close_tick
+		run.clock = run.def.total_ticks - def.again_skid if _more() else strike.close_tick
 
 
 func recover() -> void:
 	if charging():
+		var more := _more()
 		_runs += 1
-		if _runs < def.charges and next_prey() != null:
+		if more:
 			_begin(def.charge_again)
 			return
 	super()
+
+
+# --- 坐在传送带上：推出一排月牙浪 ---------------------------------------
+
+## 每一片月牙朝哪边。画面照着画预警。
+func crescent_ways() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in def.crescents:
+		out.append(facing.rotated(Vector3.UP, deg_to_rad(def.crescent_step) * (i - (def.crescents - 1) * 0.5)))
+	return out
+
+
+func _ride_act() -> void:
+	if not _ride_release(0.0):
+		return
+	for way in crescent_ways():
+		var wave: RefCounted = battle.launch_wave(def.crescent, &"foes", global_position, run)
+		wave.way = way
 
 
 # --- 借浪跳劈 -----------------------------------------------------------

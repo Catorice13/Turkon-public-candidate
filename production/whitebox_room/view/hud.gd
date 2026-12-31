@@ -188,6 +188,8 @@ func _state_of(foe: Node3D) -> Array:
 			return ["转晕", gold]
 		foe.State.ENTER, foe.State.OPENING:
 			return ["狂暴！" if foe.enraged else "餐罩护着", Color("c4331f") if foe.enraged else Color("3f7f9c")]
+	if foe.covered():
+		return ["转台上 · 打不动", Color("3f7f9c")]
 	if foe.enraged:
 		return ["狂暴", Color("c4331f")]
 	if foe.tempo > 1.0:

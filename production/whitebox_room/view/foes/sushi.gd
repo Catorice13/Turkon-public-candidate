@@ -50,6 +50,8 @@ var _dome: Node3D
 var _dome_paint: Array[StandardMaterial3D] = []
 ## 掀开以后走了几步，-1 是还罩着或早就飞走了。
 var _gone := -1
+## 餐罩罩上多久了。
+var _shut := 0
 var _knock := 0.0
 var _loose: Node3D
 var _bare_age := -1
@@ -285,7 +287,7 @@ func _glaze() -> void:
 
 func ground() -> Array:
 	var out := []
-	out.append_array(marks.build())
+	out.append_array(marks.build(_kind))
 	_dome = Node3D.new()
 	_loose = Node3D.new()
 	_dome_paint = dress_dome(_dome)
@@ -429,11 +431,12 @@ func _show_dome(foe: Foe) -> void:
 	var on: bool = foe.state == Foe.State.ENTER or foe.covered()
 	if on:
 		_gone = 0
+		_shut += 1
 		_dome.show()
 		var at := Vector3.UP * maxf(shown[UP], 0.0)
-		if foe.covered() and foe.enraged:
+		if foe.state != Foe.State.ENTER and (foe.enraged or foe.riding) and _shut < 12:
 			# 半路罩下来的，从头顶落下。
-			at.y = 3.2 * (1.0 - ease(clampf(foe.state_ticks / 12.0, 0.0, 1.0), 0.4)) if foe.state_ticks < 12 else 0.0
+			at.y += 3.2 * (1.0 - ease(_shut / 12.0, 0.4))
 		for e: Dictionary in foe.battle.events:
 			if e.kind == &"hit" and e.target == foe:
 				_knock = 1.0
@@ -445,6 +448,7 @@ func _show_dome(foe: Foe) -> void:
 	elif _gone >= 0:
 		# 掀开，飞回最近的传送带。
 		_gone += 1
+		_shut = 0
 		var t := float(_gone) / LIFT_OFF
 		if t >= 1.0:
 			_gone = -1
@@ -636,7 +640,25 @@ func _attack(out: PackedFloat32Array, foe: Foe, clock: float, hops: Array) -> vo
 				out[RAISE] = 0.35 if busy else wind
 				out[TALL] = 0.94 + 0.03 * sin(clock * 7.0) if busy else 1.0 - 0.24 * wind
 				out[TILT] = 0.10 if busy else -0.24 * wind
-		&"throw":
+		&"ride_slices":
+			# 拧身蓄力，场边一整排飞出来那一下猛地一甩，再张手等它们回来。
+			out[SPIN] = Flow.along([[0, 0.0], [open * 0.8, -1.7], [open - 4, -1.8], [open + 6, 1.5], [open + 16, -0.3], [open + 26, 0.0]], at)
+			out[TALL] = Flow.along([[0, 1.0], [open * 0.7, 0.72], [open - 4, 0.68], [open + 2, 1.22], [open + 12, 0.90], [open + 22, 1.0]], at)
+			out[RAISE] = smoothstep(open + 4, open + 20, at)
+		&"ride_waves":
+			# 压低，两手从下往上一捞，浪推出去。
+			out[TALL] = Flow.along([[0, 0.95], [open * 0.7, 0.66], [open, 1.24], [open + 12, 0.90], [def.total_ticks, 0.95]], at)
+			out[RAISE] = Flow.along([[open * 0.6, 0.0], [open, 1.0], [open + 14, 0.0]], at)
+			out[TILT] = Flow.along([[0, 0.0], [open * 0.7, 0.18], [open + 2, -0.24], [open + 16, 0.0]], at)
+		&"ride_spray":
+			# 每撒一把往前一送。
+			var every: int = foe.def.spray_every
+			var on: bool = at >= open and at < open + every * foe.def.spray_volleys
+			var beat := fposmod(at - open, every) / float(every)
+			out[TALL] = 0.80 + 0.38 * (1.0 - beat) * (1.0 - beat) if on else Flow.along([[0, 0.95], [open - 4, 0.70], [open, 1.0]], at)
+			out[TILT] = 0.26 * (1.0 - beat) if on else Flow.along([[0, 0.0], [open - 4, -0.28], [open, 0.1]], at)
+			out[REACH] = 0.8 * (1.0 - beat) if on else 0.0
+		&"ride_pit":
 			out[TALL] = Flow.along([[0, 0.92], [open - 6, 0.68], [open + 2, 1.20], [open + 12, 0.88], [def.total_ticks, 0.95]], at)
 			out[RAISE] = Flow.along([[0, 0.0], [open - 6, 1.0], [open, 0.9], [open + 4, 0.0]], at)
 			out[TILT] = Flow.along([[0, 0.0], [open - 6, -0.26], [open + 4, 0.30], [open + 16, 0.0]], at)

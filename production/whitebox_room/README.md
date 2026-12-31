@@ -29,6 +29,8 @@
 - 数值全在 `turkon/combat/content/sushi/*.tres`，一只一个文件；整场的节奏、传送带、护盾减几成在 `sushi.tres`。
 - 整场归 `turkon/combat/foes/sushi_counter.gd` 管：谁在场、谁候补、轮到谁、什么时候上转盘、什么时候进狂暴。四只共用的底子是 `foes/sushi.gd`，各自的招在 `mango.gd`、`roe.gd`、`eel.gd`、`avocado.gd`。
 - 画面：身子和姿势在 `view/foes/sushi.gd`，地上的红色提示在 `view/foes/sushi_marks.gd`，传送带、飞行物、浪、果汁、安可的圈在 `view/sushi_view.gd`。都是简单几何，换正式模型时只动这三个文件。
+- 平时一只接一只出手。单人时上一只的东西一放出去，下一只就抬手；滚地果核、飞片可以和下一只的招重叠，果核同屏最多两颗。间隔按人数写在 `sushi.tres` 的 `gap_ticks`、`follow_ticks`、`ride_after`。
+- 坐在传送带上时全程罩着餐罩，打不动也拆不了招；四只各放各的，写在各自文件的 `ride`。停下来以后全部转晕。
 - 影分身时真身不描边，不然一看就知道是哪个。大鱼籽不加任何“可以打”的提示，这是设计者定的。
 - 日志写每招出手、命中、被冲刺躲开、被打掉各几次，和掉料、转晕、破韧各出现几次。
 
@@ -176,6 +178,7 @@ sh production/whitebox_room/tests/run.sh
 - `alive_test`：青团的神情和碎屏障。眼神不晚于出手、不和红圈相反，规则停住时表情也停，挨打先闭那一侧的眼，水晶片当步顶到武器前面、顺着挥击方向碎开，半睁、豆眼、眯缝是同一双眼睛，跳跃等动作里身子始终宽大于高、体积不变，落地时底下先摊开、顶上后坠；眯眼时墨线外端不高过里端；横扫的扫痕贴着长条、不比它伸得更远
 - `sushi_test`：泗寿司的规则，分段：`whole crowd fill together last warm windows guard mango encore roe chase shades eel surge avocado duel ride juice room`。改了怒涛、安可、大鱼籽的数，一定重跑对应的段，它们查“只会冲刺的人躲不掉”
 - `sushi_view_test`：泗寿司的画面，分段 `menu whole crowd ults log`。画的和规则对得上，红色出手就收，影分身不露馅，日志数得对
+- `sushi_pace`：量没有任何东西威胁玩家的时间占多少，青团一阶段当尺子，参数 `two` 量双人，`hit` 量一直贴身打。改间隔时用，不算测试
 - `sushi_probe`：每一招让四种打法各打几遍，打印谁挨了几下、开了几次窗口。调数时用，不算测试
 - `sushi_shots`：挑几个时刻截图，拼成一张
 - `warning_test`：每只敌人的每一招，出手前地上有红色预警，出手后六步内收干净

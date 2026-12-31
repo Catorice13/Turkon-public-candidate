@@ -21,9 +21,13 @@ const ActionDef = preload("action_def.gd")
 @export var rage_ticks := 90
 
 @export_group("Turns")
-## 上一只收完招，隔多久轮到下一只；狂暴时自己接自己隔多久。
-@export var gap_ticks := 45
+## 轮到下一只以前隔多久，按 1、2、3、4 名玩家分开写。
+@export var gap_ticks: Array[int] = [12, 34, 45, 45]
+## 最后一下放出去多少步以后就算交棒：手上在收招、东西还在飞，下一只已经开始抬手。-1 是等它收完招。
+@export var follow_ticks: Array[int] = [14, -1, -1, -1]
+## 狂暴时自己接自己隔多久；最后一下放出去这么多步以后不再站着收招。
 @export var rage_gap_ticks := 16
+@export var rage_follow_ticks := 24
 ## 往后跳开时离人最多多远，要留在画面里。
 @export var far_most := 6.5
 ## 大鱼籽还在追人时先不放的招。写招的 id。
@@ -32,16 +36,16 @@ const ActionDef = preload("action_def.gd")
 @export_range(0.0, 0.9, 0.05) var guard := 0.35
 
 @export_group("Belt")
-## 传送带离场边多远，寿司坐在上面走多快。
+## 传送带离场边多远，寿司坐在上面走多快；没有寿司坐着时自己慢慢转。
 @export var belt_inset := 1.2
-@export var belt_speed := 3.4
-## 平均每只出过几次手，就一起跳上传送带。
-@export var ride_after := 2
-@export var hop_ticks := 32
-## 每只丢一样；场上不够这么多只时轮着再丢，凑够这个数。
+@export var belt_speed := 8.5
+@export var belt_idle := 1.2
+## 平均每只出过几次手，就一起跳上传送带。按玩家人数分开写。
+@export var ride_after: Array[int] = [3, 2, 2, 2]
+@export var hop_ticks := 22
+## 每只出一次手；场上不够这么多只时轮着再来，凑够这个数。各自的招写在它自己的 ride 里。
 @export var least_throws := 4
-@export var throw: ActionDef
-## 上一样落地以后隔多久，下一只才抬手；最后一样落地多久以后一起转晕。
+## 上一只的东西从人身边过去以后隔多久，下一只才抬手；最后一样过去多久以后一起转晕。
 @export var throw_gap_ticks := 8
 @export var stop_ticks := 24
 

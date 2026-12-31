@@ -1,6 +1,6 @@
 extends RefCounted
 ## 泗寿司这一场的总调度，画面和日志也从这里问。四只寿司、补位、轮次全记在这一处，别处不另记。
-## 平时一只接一只出手；每只打过几轮，一起跳上传送带轮着丢东西，停下后全部转晕；整场只剩一只时它进狂暴。
+## 平时一只接一只出手；每只打过几轮，一起跳上传送带，罩着餐罩轮着各放一招，停下后全部转晕；整场只剩一只时它进狂暴。
 ## “场上还有没有敌人”把候补也算在内，见 battle.enemies_left，所以补位的空当不会开门。
 
 const PartyDef = preload("../data/sushi_party_def.gd")
@@ -47,6 +47,8 @@ var _throws := 0
 var _thrower := 0
 var _wait := 0
 var _landing := 0
+## 正出手的那只，最后一下放出去多久了。
+var _since := 0
 
 
 func _init(world: Node, definition: PartyDef, floor_shape: PackedVector2Array, spot: Callable) -> void:
@@ -95,14 +97,14 @@ func close() -> void:
 # --- 每一步 -------------------------------------------------------------
 
 func step() -> void:
-	rolled += (def.belt_speed if part == Part.RIDE else def.belt_speed * 0.35) * DT
+	rolled += (def.belt_speed if part == Part.RIDE else def.belt_idle) * DT
 	_fill()
 	_check_last()
 	if part == Part.RIDE:
 		_ride()
 		return
 	if turn != null:
-		if turn.alive() and turn.state == Sushi.State.ATTACK:
+		if turn.alive() and turn.state == Sushi.State.ATTACK and not _handed_on():
 			return
 		turn = null
 		pause = _gap()
@@ -114,26 +116,40 @@ func step() -> void:
 	if _ride_due():
 		_board()
 		return
-	var next := _next()
-	if next != null and next.take_turn():
-		turn = next
-		_moves += 1
-		next.last_turn = battle.ticks
+	for next in _line_up():
+		if next.take_turn():
+			turn = next
+			_since = 0
+			_moves += 1
+			next.last_turn = battle.ticks
+			return
+
+
+## 按人数写的一排数里取这一场用的那个。
+func _by_crew(numbers: Array[int]) -> int:
+	return numbers[clampi(battle.fighters.size(), 1, numbers.size()) - 1]
 
 
 func _gap() -> int:
 	if stage.size() == 1 and stage[0].enraged:
 		return roundi(def.rage_gap_ticks / stage[0].tempo)
-	return def.gap_ticks
+	return _by_crew(def.gap_ticks)
 
 
-## 最久没出手的先来。只有它一个站着时才会连着两次。
-func _next() -> Sushi:
-	var best: Sushi
-	for one in stage:
-		if one.state == Sushi.State.ROAM and (best == null or one.last_turn < best.last_turn):
-			best = one
-	return best
+## 它要打人的都放出去了，后面只是收招，可以交给下一只。
+func _handed_on() -> bool:
+	var follow := _by_crew(def.follow_ticks)
+	if follow < 0 or stage.size() < 2 or not turn.free_hands():
+		return false
+	_since += 1
+	return _since > follow
+
+
+## 站着的，最久没出手的排前面。前一个这会儿没有合适的招，就让给后一个。
+func _line_up() -> Array[Sushi]:
+	var line: Array[Sushi] = stage.filter(func(one: Sushi) -> bool: return one.state == Sushi.State.ROAM)
+	line.sort_custom(func(a: Sushi, b: Sushi) -> bool: return a.last_turn < b.last_turn)
+	return line
 
 
 ## 大鱼籽正在追人，或还在头上搓。
@@ -141,7 +157,27 @@ func roe_out() -> bool:
 	return is_instance_valid(big_roe) and big_roe.alive() and not big_roe.gone()
 
 
+## 还在场上弹、会伤人的滚地果核有几颗。
+func pits_out() -> int:
+	var count := 0
+	for foe: Node3D in battle.foes:
+		if foe is Morsel and foe.def.id == &"bowl_pit" and not foe.returned and not foe.gone():
+			count += 1
+	return count
+
+
+## 滚地的果核碎掉收场。
+func sweep_pits() -> void:
+	for foe: Node3D in battle.foes:
+		if foe is Morsel and foe.def.id == &"bowl_pit" and not foe.gone():
+			foe.leaving = true
+			battle.note(&"pit_break", {"at": foe.global_position})
+
+
+## 果核一次滚两颗，前两颗还在就不再滚，同屏最多两颗；快上传送带了也不滚，免得弹到一半收走。
 func allows(action: Resource) -> bool:
+	if action.id == &"bowl" and (pits_out() > 0 or (stage.size() > 1 and _moves >= _by_crew(def.ride_after) * stage.size())):
+		return false
 	return not roe_out() or not action.id in def.wide
 
 
@@ -227,14 +263,18 @@ func _entry(body: float) -> Vector3:
 
 ## 每只都出过几次手，就等大家都站着的时候一起上。有谁老是倒着，多打两招以后不等它了。
 func _ride_due() -> bool:
-	var need := def.ride_after * stage.size()
+	var need := _by_crew(def.ride_after) * stage.size()
 	if stage.size() < 2 or _moves < need or roe_out():
+		return false
+	# 果核让它弹完，多等几招；再久就不等了。
+	if pits_out() > 0 and _moves < need + 4:
 		return false
 	var up := 0
 	for one in stage:
 		if one.state == Sushi.State.ENTER or one.state == Sushi.State.OPENING:
 			return false
-		up += 1 if one.state == Sushi.State.ROAM else 0
+		# 东西已经放出去、只剩收招的，跳上去时直接收掉。
+		up += 1 if one.state == Sushi.State.ROAM or (one.state == Sushi.State.ATTACK and one.free_hands()) else 0
 	return up == stage.size() or (up > 0 and _moves >= need + 2)
 
 
@@ -246,7 +286,10 @@ func _board() -> void:
 	_wait = def.hop_ticks + 6
 	_landing = 0
 	_riders.clear()
+	sweep_pits()
 	for one in stage:
+		if one.state == Sushi.State.ATTACK and one.free_hands():
+			one.recover()
 		if one.state == Sushi.State.ROAM:
 			_riders[one] = [belt_near(one.global_position), 0, one.global_position]
 			one.riding = true
@@ -255,7 +298,7 @@ func _board() -> void:
 
 func _ride() -> void:
 	for one: Sushi in _riders.keys():
-		# 被打倒的自己掉下去，剩下的接着丢。
+		# 罩着餐罩打不倒。只防着别处把它放倒。
 		if not one.alive() or one.lying():
 			one.riding = false
 			_riders.erase(one)
@@ -285,10 +328,10 @@ func _ride() -> void:
 	turn = line[_thrower % line.size()]
 	_thrower += 1
 	_throws += 1
-	turn.throw(def.throw)
+	turn.ride_move()
 
 
-## 刚出手的那样东西还要飞多久才落地。落地以后下一只才抬手。
+## 刚放出去的东西还要多久才从人身边过去。过去以后下一只才抬手。
 func thrown(flight: int) -> void:
 	_landing = flight
 	_wait = def.throw_gap_ticks if _throws < maxi(def.least_throws, _riders.size()) else def.stop_ticks
@@ -297,7 +340,7 @@ func thrown(flight: int) -> void:
 func _stop() -> void:
 	part = Part.TURNS
 	turn = null
-	pause = def.gap_ticks
+	pause = _by_crew(def.gap_ticks)
 	battle.note(&"ride_over", {"encounter": self})
 	for one: Sushi in _riders:
 		one.tumble(centre())
@@ -365,6 +408,25 @@ func edge(from: Vector3, way: Vector3, body: float) -> float:
 		if hit != null:
 			near = minf(near, a.distance_to(hit))
 	return near
+
+
+## 离 at 最近的那条场边：[一头, 另一头, 朝里的方向]。
+func side_near(at: Vector3) -> Array[Vector3]:
+	var p := Vector2(at.x, at.z)
+	var near := INF
+	var out: Array[Vector3] = []
+	for i in shape.size():
+		var a := shape[i]
+		var b := shape[(i + 1) % shape.size()]
+		var far := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+		if far < near:
+			near = far
+			var n := (b - a).orthogonal().normalized()
+			var inward := Vector3(n.x, 0.0, n.y)
+			if inward.dot(centre() - Vector3(a.x, 0.0, a.y)) < 0.0:
+				inward = -inward
+			out = [Vector3(a.x, 0.0, a.y), Vector3(b.x, 0.0, b.y), inward]
+	return out
 
 
 ## 碰到的那段场边朝里的方向，用来反弹。

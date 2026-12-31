@@ -51,16 +51,16 @@ lunge = 0.0
 [sub_resource type="Resource" id="bowl_1"]
 script = ExtResource("strike")
 shape = 11
-open_tick = 44
-close_tick = 44
+open_tick = 40
+close_tick = 40
 hold_ticks = 0
 cuts_shots = false
 
 [sub_resource type="Resource" id="bowl_2"]
 script = ExtResource("strike")
 shape = 11
-open_tick = 88
-close_tick = 88
+open_tick = 74
+close_tick = 74
 hold_ticks = 0
 cuts_shots = false
 
@@ -70,10 +70,10 @@ id = &"bowl"
 label = "滚核保龄"
 gesture = "lob"
 strikes = Array[ExtResource("strike")]([SubResource("bowl_1"), SubResource("bowl_2")])
-commit_tick = 44
-total_ticks = 124
-chain_tick = 124
-cancel_tick = 124
+commit_tick = 40
+total_ticks = 104
+chain_tick = 104
+cancel_tick = 104
 lunge = 0.0
 
 [sub_resource type="Resource" id="duel_go"]
@@ -113,6 +113,27 @@ chain_tick = 300
 cancel_tick = 300
 lunge = 0.0
 aim_reach = 8.0
+
+[sub_resource type="Resource" id="ride_pit_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 30
+close_tick = 30
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="ride_pit"]
+script = ExtResource("action")
+id = &"ride_pit"
+label = "转盘合击 · 果核"
+gesture = "lob"
+strikes = Array[ExtResource("strike")]([SubResource("ride_pit_go")])
+commit_tick = 30
+total_ticks = 56
+chain_tick = 56
+cancel_tick = 56
+lunge = 0.0
+lead = 0.7
 
 [sub_resource type="Resource" id="juice_bomb"]
 script = ExtResource("foe")
@@ -168,7 +189,7 @@ script = ExtResource("avocado")
 id = &"avocado_sushi"
 label = "牛油果寿司"
 description = "波浪头投弹兵。咧着嘴，爱捣蛋。"
-effect = "果汁炸弹：爆开留下果汁，站在上面出手慢三成。滚核保龄：果核会反弹，打回去撞到它就掉料。果核对攻：把大果核打回去，撑过四个来回。"
+effect = "果汁炸弹：爆开留下果汁，站在上面出手慢三成。滚核保龄：果核在场里弹八次，越弹越快、越疼。打中它就变成一发炮弹，撞到哪只寿司都疼，撞到牛油果它就掉料。果核对攻：把大果核打回去，撑过四个来回。"
 rank = 2
 behavior = ExtResource("behavior")
 max_hp = 420.0
@@ -191,12 +212,17 @@ bomb_fuse_ticks = 38
 bomb_radius = 1.7
 bomb_damage = 14.0
 bomb_knockback = 0.6
-pit_speed = 8.0
-pit_bounces = 2
+pit_speed = 8.5
+pit_top = 15.5
+pit_bounces = 8
 pit_damage = 14.0
+pit_grow = 1.6
+pit_rest_ticks = 5
+pit_home_deg = 16.0
 pit_knockback = 0.8
 pit_arm_ticks = 14
-pit_back_speed = 13.0
+pit_back_speed = 18.0
+pit_back_damage = 42.0
 pit_aim_deg = 50.0
 duel_speeds = Array[float]([6.5, 7.8, 9.2, 10.4, 14.0])
 duel_least_ticks = Array[int]([56, 48, 42, 38, 20])
@@ -210,6 +236,9 @@ duel_damage = 18.0
 duel_self_damage = 40.0
 bare_ticks = 210
 elbow = 3.6
+ride = SubResource("ride_pit")
+ride_wait = 70
+ride_bounces = 3
 bomb = SubResource("juice_bomb")
 pit = SubResource("bowl_pit")
 duel_pit = SubResource("duel_pit")

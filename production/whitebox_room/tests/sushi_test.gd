@@ -88,6 +88,7 @@ func _fight(crew: int, seed_value: int) -> void:
 	var battle := kit.duel(kit.party(), [Kit.BAGUETTE, Kit.BAGUETTE].slice(0, crew), seed_value)
 	var party: RefCounted = battle.encounter
 	var most := 0
+	var pits := 0
 	var empty := 0
 	var wide := 0
 	var ults := {}
@@ -106,10 +107,12 @@ func _fight(crew: int, seed_value: int) -> void:
 		if battle.encounter == null:
 			break
 		var acting: Array = party.stage.filter(func(one: Sushi) -> bool: return one.state == S.ATTACK)
-		most = maxi(most, acting.size())
+		# 最后一下已经放出去、只剩收招的不算。
+		most = maxi(most, acting.filter(func(one: Sushi) -> bool: return not one.free_hands()).size())
+		pits = maxi(pits, party.pits_out())
 		empty += 1 if battle.enemies_left() == 0 else 0
 		for one: Sushi in party.stage:
-			if one.covered() and one.run != null:
+			if one.state == S.OPENING and one.run != null:
 				hidden += 1
 		for one: Sushi in acting:
 			if one.run.def == one.def.ultimate:
@@ -121,6 +124,7 @@ func _fight(crew: int, seed_value: int) -> void:
 	kit.expect(battle.encounter == null and party.felled.size() == 4, "%s：四只都倒下，用了 %d 秒" % [who, ticks / 60])
 	kit.expect(kit.tally.get(&"foe_down", 0) == 1 and kit.tally.get(&"sushi_down", 0) == 4, "%s：只算一次首领击杀" % who)
 	kit.expect(most == 1, "%s：同一刻最多一只出手（最多见到 %d）" % [who, most])
+	kit.expect(pits <= 2, "%s：同屏最多两颗滚地果核（见到 %d）" % [who, pits])
 	kit.expect(empty == 0, "%s：没打完以前从没有清场" % who)
 	kit.expect(hidden == 0 and early == 0, "%s：罩着时不出手，绝技只留给最后一只" % who)
 	kit.expect(wide == 0, "%s：大鱼籽在追人时没有放大范围的招" % who)
@@ -338,17 +342,39 @@ func _mango() -> void:
 	kit.expect(hits == 2, "飞片去回各打一次（%d 次）" % hits)
 	kit.expect(not reach_out, "飞出去的时候打不到")
 	battle.queue_free()
+	# 去程站在旁边躲开，回程认准人这时候站的地方收拢：不动就挨，掉头以后走开就没事。
+	for walk: bool in [false, true]:
+		battle = _solo(&"mango_sushi")
+		_place(battle, Vector3.ZERO, Vector3(4, 0, -4.4))
+		foe = battle.encounter.stage[0]
+		foe.target = null
+		foe._begin(foe.def.attacks[0])
+		foe.target = null
+		var out := 0
+		var back := 0
+		for i in 160:
+			# 转身瞄人以前先挪开，让三片都从旁边过去。
+			var turning: bool = battle.foes.any(func(one: Node3D) -> bool: return one.def.id == &"mango_slice" and one.returning)
+			if foe.state == S.ATTACK and foe.run.clock < 42:
+				foe.facing = Vector3(0, 0, -1)
+			battle.step([kit.frame(Vector3(1, 0, 0) if walk and turning else Vector3.ZERO)])
+			for e in battle.events:
+				if e.kind == &"hit" and e.target == battle.fighters[0] and e.dealt:
+					back += 1 if turning else 0
+					out += 0 if turning else 1
+		kit.expect(out == 0 and back == (0 if walk else 1), "飞片去程落空，回程收拢：%s，挨 %d 下" % ["走开" if walk else "站着等", back])
+		battle.queue_free()
 	battle = _solo(&"mango_sushi")
 	_place(battle, Vector3.ZERO, Vector3(0, 0, -8.5))
 	foe = _start(battle, 0)
-	for i in 95:
+	for i in 105:
 		battle.step([])
 	var down := 0
 	for one in battle.foes.duplicate():
 		if one.def.id == &"mango_slice" and _smack(battle, one, 1.0):
 			down += 1
 			if down == 1:
-				kit.expect(foe.state == S.ATTACK, "打落一片还不够")
+				kit.expect(foe.state != S.CRACKED and not foe.bare, "打落一片还不够")
 			if down == 2:
 				break
 	kit.expect(foe.state == S.CRACKED and foe.bare and not foe.guarding(), "回来的路上打落两片：掉料，护盾没了")
@@ -613,6 +639,7 @@ func _eel() -> void:
 		if foe.state == S.ROAM:
 			break
 	kit.expect(runs == 2 and not foe.bare, "冲锋连着两次，场子中间不翻板")
+	_eel_again()
 	kit.expect(fastest > 12.0, "冲起来最快每秒 %.0f 米，平时每秒 %.1f 米" % [fastest, foe.def.speed])
 	battle.queue_free()
 	battle = _solo(&"eel_sushi")
@@ -639,6 +666,57 @@ func _eel() -> void:
 			ticks += 1
 		kit.expect(foe.bare == juicy, "踩过果汁：多滑一截，翻板" if juicy else "没踩果汁：停在场里")
 		battle.queue_free()
+
+
+## 第二次冲锋：头一次用冲刺躲开以后，站着不动、顺着原方向接着跑都会挨；看见预警横着走开就没事，冲刺看准了也躲得掉。
+func _eel_again() -> void:
+	for style: String in ["站着", "顺着跑", "横着走开", "看准再冲"]:
+		var hits := 0
+		var soonest := 999
+		var latest := 0
+		var gap := 0
+		for far: float in [3.0, 4.5, 6.5]:
+			for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]:
+				var battle := _solo(&"eel_sushi")
+				_place(battle, Vector3(0, 0, -far * 0.5 - 1.0), Vector3(0, 0, far * 0.5 - 1.0))
+				var foe := _start(battle, 0)
+				var me := battle.fighters[0]
+				var dashed := -1
+				var stopped := -1
+				for i in 220:
+					var f := kit.frame()
+					var again: bool = foe.acting(&"charge_again")
+					var near: bool = foe.rushing() and foe.global_position.distance_to(me.global_position) < 2.6
+					var out: Vector3 = foe.facing.cross(Vector3.UP)
+					out *= 1.0 if (me.global_position - foe.global_position).dot(out) >= 0.0 else -1.0
+					if dashed < 0 and near:
+						f = kit.frame(side)
+						f.dodge = true
+						dashed = i
+					elif dashed >= 0 and i > dashed + 13 and foe.state == S.ATTACK:
+						if style == "顺着跑":
+							f = kit.frame(side)
+						elif style == "横着走开" and again and foe.run.clock > 8:
+							f = kit.frame(out)
+						elif style == "看准再冲" and again and near:
+							f = kit.frame(out)
+							f.dodge = true
+					var was: bool = foe.rushing()
+					battle.step([f])
+					if dashed >= 0 and was and not foe.rushing() and stopped < 0:
+						stopped = i
+					if again and foe.rushing() and not was:
+						gap = maxi(gap, i - stopped)
+					for e in battle.events:
+						if e.kind == &"hit" and e.target == me and e.dealt and again:
+							hits += 1
+							soonest = mini(soonest, i - dashed)
+							latest = maxi(latest, i - dashed)
+				battle.queue_free()
+		if style in ["站着", "顺着跑"]:
+			kit.expect(hits >= 8, "第二次冲锋，%s：九次挨 %d 次，在起冲后第 %d～%d 步，两次冲锋隔 %d 步" % [style, hits, soonest, latest, gap])
+		else:
+			kit.expect(hits == 0, "第二次冲锋，%s：九次挨 %d 次" % [style, hits])
 
 
 ## 三连怒涛：两层隔多久碰到人、一次冲刺过不去、跟着缺口走没事。
@@ -712,25 +790,82 @@ func _avocado() -> void:
 		battle.step([])
 	var pit := _piece(battle, &"bowl_pit")
 	kit.expect(not _smack(battle, pit), "刚离手的一小段打不到，贴着乱打不白送")
-	for i in 14:
+	for i in 10:
 		battle.step([])
 	battle.fighters[0].facing = Vector3(0, 0, 1)
 	kit.expect(_smack(battle, pit) and pit.returned, "果核打得回去")
+	var full: float = foe.hp
+	var bounced := 0
 	for i in 60:
 		battle.step([])
+		bounced += battle.events.filter(func(e: Dictionary) -> bool: return e.kind == &"pit_bounce" and pit.returned).size()
 		if foe.bare:
 			break
 	kit.expect(foe.state == S.CRACKED and foe.bare, "撞到它：掉料")
+	kit.expect(absf(full - foe.hp - 42.0) < 0.5 and absf(foe.def.pit_back_damage - 42.0) < 0.01, "炮弹打掉它约十分之一的血（%.0f）" % (full - foe.hp))
+	battle.queue_free()
+	# 打偏了不再反弹，碰到场边就碎。
+	battle = _solo(&"avocado_sushi")
+	_place(battle, Vector3.ZERO, Vector3(0, 0, -7))
+	foe = _start(battle, 1)
+	for i in 62:
+		battle.step([])
+	pit = _piece(battle, &"bowl_pit")
+	battle.fighters[0].facing = Vector3(1, 0, -0.4).normalized()
+	_smack(battle, pit)
+	var after := 0
+	for i in 80:
+		battle.step([])
+		after += 1 if is_instance_valid(pit) and not pit.is_queued_for_deletion() and pit.returned and pit.bounces > 0 else 0
+	kit.expect(after == 0 and not foe.bare, "打偏的炮弹不反弹，碰到场边就碎")
+	battle.queue_free()
+	# 撞到别的寿司：一样疼，也过芒果的护盾，但不掉料。
+	battle = kit.duel(kit.party([&"avocado_sushi", &"mango_sushi"]), [Kit.BAGUETTE])
+	for i in 130:
+		battle.step([])
+	battle.encounter.pause = 1000000
+	var other: Sushi = battle.encounter.stage[1]
+	var owner: Sushi = battle.encounter.stage[0]
+	for one: Sushi in [owner, other]:
+		one.let_go()
+		one._enter(S.ROAM)
+	for one in battle.foes.duplicate():
+		if not one is Sushi:
+			one.leaving = true
+	battle.step([])
+	owner.global_position = Vector3(-8, 0, 0)
+	other.global_position = Vector3(6, 0, 0)
+	battle.fighters[0].global_position = Vector3(-3, 0, 0)
+	battle.fighters[0].facing = Vector3(1, 0, 0)
+	pit = battle.encounter.serve(owner.def.pit, Vector3(-1.5, 0, 0), owner)
+	pit.send(Vector3(0, 0, 1))
+	pit.state_ticks = 30
+	_smack(battle, pit)
+	full = other.hp
+	for i in 60:
+		battle.step([])
+	kit.expect(absf(full - other.hp - owner.def.pit_back_damage * (1.0 - battle.encounter.def.guard)) < 0.5 and not other.bare and not owner.bare, "撞到别的寿司：掉 %.0f 血，过护盾，不掉料" % (full - other.hp))
 	battle.queue_free()
 	battle = _solo(&"avocado_sushi")
 	_place(battle, Vector3.ZERO, Vector3(0, 0, -7))
 	foe = _start(battle, 1)
-	battle.fighters[0].global_position = Vector3(10, 0, 9)
-	var bounced := 0
-	for i in 500:
+	battle.fighters[0].global_position = Vector3(3, 0, -5)
+	bounced = 0
+	var hurts := []
+	var paces := []
+	for i in 1400:
+		_heal(battle)
 		battle.step([])
-		bounced += battle.events.filter(func(e: Dictionary) -> bool: return e.kind == &"pit_bounce").size()
-	kit.expect(bounced <= 4 and bounced >= 2 and _piece(battle, &"bowl_pit") == null, "两颗果核一共反弹 %d 次后散掉" % bounced)
+		var one := _piece(battle, &"bowl_pit")
+		if one != null:
+			paces.append(one.flight.length())
+		for e in battle.events:
+			bounced += 1 if e.kind == &"pit_bounce" else 0
+			if e.kind == &"hit" and e.dealt and e.target == battle.fighters[0]:
+				hurts.append(e.amount)
+	kit.expect(bounced == 16 and _piece(battle, &"bowl_pit") == null, "两颗果核各弹八次后散掉（一共 %d 次）" % bounced)
+	kit.expect(paces.max() > paces[0] * 1.6 and absf(paces.max() - foe.def.pit_top) < 0.1, "越弹越快：每秒 %.1f 到 %.1f 米" % [paces[0], paces.max()])
+	kit.expect(hurts.size() > 2 and hurts.max() > hurts.min() and hurts.max() <= foe.def.pit_damage * 1.6 + 0.01, "越弹越疼：%s" % [hurts.map(func(h: float) -> float: return snappedf(h, 0.1))])
 	battle.queue_free()
 
 
@@ -785,41 +920,88 @@ func _duel() -> void:
 # --- 转盘、果汁、进房 ---------------------------------------------------
 
 func _ride() -> void:
-	var battle := kit.duel(kit.party([&"eel_sushi", &"avocado_sushi", &"mango_sushi"]), [Kit.BAGUETTE, Kit.BAGUETTE])
-	var party: RefCounted = battle.encounter
-	var throws: Array[int] = []
-	var falls: Array[int] = []
-	var together := 0
-	var on_belt := true
-	var dizzy := 0
-	for i in 60 * 60:
-		var frames := [kit.frame(), kit.frame()]
-		battle.step(frames)
-		_heal(battle)
-		if party.part == party.Part.RIDE:
-			together = maxi(together, party.stage.filter(func(one: Sushi) -> bool: return one.state == S.ATTACK).size())
-			for one: Sushi in party.stage:
-				if one.riding and party.ride_hop(one) >= 1.0:
-					on_belt = on_belt and one.global_position.distance_to(party.belt_at(party.belt_near(one.global_position))) < 0.3
-		for e in battle.events:
-			if e.kind == &"fire" and party.part == party.Part.RIDE:
-				throws.append(battle.ticks)
-				falls.append(battle.ticks + 44)
-			if e.kind == &"spent":
-				dizzy += 1
-		if dizzy > 0:
-			break
-	kit.expect(throws.size() == 4, "三只轮着丢了 %d 样" % throws.size())
-	var spaced := true
-	for i in range(1, throws.size()):
-		spaced = spaced and throws[i] - 28 >= falls[i - 1]
-	kit.expect(spaced and together == 1, "上一样落地，下一只才抬手")
-	kit.expect(on_belt, "都坐在传送带上")
-	kit.expect(dizzy == 3 and party.stage.all(func(one: Sushi) -> bool: return one.state == S.SPENT), "停下来以后全部转晕")
-	for i in 40:
-		battle.step([])
-	kit.expect(party.stage.all(func(one: Sushi) -> bool: return party.inside(one.global_position, 2.0).distance_to(one.global_position) < 0.4), "从带上摔进场里")
-	battle.queue_free()
+	# 单人两只、双人三只，每样都要见到。
+	var kinds := {}
+	for row: Array in [[[&"eel_sushi", &"avocado_sushi", &"mango_sushi"], 2], [[&"roe_sushi", &"mango_sushi"], 1]]:
+		var battle := kit.duel(kit.party(Array(row[0], TYPE_STRING_NAME, &"", null)), [Kit.BAGUETTE, Kit.BAGUETTE].slice(0, row[1]))
+		var party: RefCounted = battle.encounter
+		var who := "%d 只" % row[0].size()
+		var casts: Array[int] = []
+		var together := 0
+		var on_belt := true
+		var dizzy := 0
+		var got_in := 0
+		var blocked := 0
+		var fast := 0.0
+		var full := {}
+		var worn := false
+		for i in 60 * 70:
+			battle.step([kit.frame(), kit.frame()].slice(0, row[1]))
+			_heal(battle)
+			if party.part == party.Part.RIDE:
+				together = maxi(together, party.stage.filter(func(one: Sushi) -> bool: return one.state == S.ATTACK).size())
+				for one: Sushi in party.stage:
+					if not full.has(one):
+						full[one] = [one.hp, one.poise]
+					if one.riding and party.ride_hop(one) >= 1.0:
+						on_belt = on_belt and one.global_position.distance_to(party.belt_at(party.belt_near(one.global_position))) < 0.3
+						fast = maxf(fast, one.last_motion.length() * 60.0)
+					# 武器和道具都来一下，再试着直接拆它的招。
+					got_in += int(_smack(battle, one, 30.0)) + int(_smack(battle, one, 30.0, &"test"))
+					blocked += 1
+					one.crack(&"slices")
+					worn = worn or one.hp != full[one][0] or one.poise != full[one][1] or one.lying()
+			for e in battle.events:
+				if e.kind == &"cast" and party.part == party.Part.RIDE and String(e.move).begins_with("ride_"):
+					casts.append(battle.ticks)
+					kinds[e.move] = true
+				if e.kind == &"spent":
+					dizzy += 1
+			if dizzy > 0:
+				break
+		var spaced := true
+		for i in range(1, casts.size()):
+			spaced = spaced and casts[i] - casts[i - 1] >= 80
+		kit.expect(casts.size() == 4 and together == 1 and spaced, "转台 %s：一只接一只，一共出手 %d 次" % [who, casts.size()])
+		kit.expect(got_in == 0 and blocked > 200 and not worn, "转台 %s：从跳上去到停下来打不动、削不动韧、拆不掉料（试了 %d 次）" % [who, blocked])
+		kit.expect(on_belt and fast > 7.0, "转台 %s：都坐在传送带上，每秒走 %.1f 米" % [who, fast])
+		kit.expect(dizzy == row[0].size() and party.stage.all(func(one: Sushi) -> bool: return one.state == S.SPENT and one.vulnerable()), "转台 %s：停下来以后全部转晕，又打得动了" % who)
+		for i in 40:
+			battle.step([])
+		kit.expect(party.stage.all(func(one: Sushi) -> bool: return party.inside(one.global_position, 2.0).distance_to(one.global_position) < 0.4), "从带上摔进场里")
+		battle.queue_free()
+	kit.expect(kinds.size() == 4, "四只各放各的招：%s" % [kinds.keys()])
+	_ride_ways()
+
+
+## 转台上每一招：站着不动会挨，只靠走也躲得开。
+func _ride_ways() -> void:
+	for id: StringName in [&"mango_sushi", &"roe_sushi", &"eel_sushi", &"avocado_sushi"]:
+		for style: String in ["still", "reader"]:
+			kit.clear_tally()
+			for seed_value in range(1, 4):
+				var other: StringName = &"roe_sushi" if id != &"roe_sushi" else &"eel_sushi"
+				var battle := kit.duel(kit.party([id, other]), [Kit.BAGUETTE], seed_value)
+				var party: RefCounted = battle.encounter
+				while party.stage.any(func(one: Sushi) -> bool: return one.state != S.ROAM):
+					battle.step([])
+				party._board()
+				while party.part == party.Part.RIDE:
+					# 只看这一只，另一只轮到时跳过去。
+					if party.turn == null and party._thrower % 2 == 1:
+						party._thrower += 1
+					battle.step([kit.call(style, battle, battle.fighters[0])])
+					kit.fence(battle)
+					kit.count(battle)
+					_heal(battle)
+				battle.queue_free()
+			var hits := 0
+			for many: int in kit.landed.values():
+				hits += many
+			if style == "still":
+				kit.expect(hits >= 12, "转台 %s：站着不动，十二次出手挨 %d 下" % [id, hits])
+			else:
+				kit.expect(hits <= 2, "转台 %s：看着走，十二次出手挨 %d 下" % [id, hits])
 
 
 func _juice() -> void:

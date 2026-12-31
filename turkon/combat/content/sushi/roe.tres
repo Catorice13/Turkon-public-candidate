@@ -146,6 +146,38 @@ damage = 8.0
 poise = 0.0
 knockback = 0.15
 
+[sub_resource type="Resource" id="spray"]
+script = ExtResource("shot")
+id = &"roe_spray"
+look = &"roe_spray"
+speed = 7.5
+radius = 0.17
+life_ticks = 170
+damage = 6.0
+poise = 0.0
+knockback = 0.15
+
+[sub_resource type="Resource" id="ride_spray_go"]
+script = ExtResource("strike")
+shape = 11
+open_tick = 28
+close_tick = 28
+hold_ticks = 0
+cuts_shots = false
+
+[sub_resource type="Resource" id="ride_spray"]
+script = ExtResource("action")
+id = &"ride_spray"
+label = "转盘合击 · 撒鱼籽"
+gesture = "fire"
+strikes = Array[ExtResource("strike")]([SubResource("ride_spray_go")])
+commit_tick = 28
+total_ticks = 96
+chain_tick = 96
+cancel_tick = 96
+lunge = 0.0
+lead = 0.5
+
 [resource]
 script = ExtResource("roe")
 id = &"roe_sushi"
@@ -200,6 +232,13 @@ rage_spread = 110.0
 fury = 1.5
 bare_ticks = 210
 elbow = 3.6
+ride = SubResource("ride_spray")
+ride_wait = 100
+spray = SubResource("spray")
+spray_volleys = 3
+spray_every = 24
+spray_count = 7
+spray_spread = 72.0
 small = SubResource("small_roe")
 big = SubResource("big_roe_piece")
 shade = SubResource("roe_shade")

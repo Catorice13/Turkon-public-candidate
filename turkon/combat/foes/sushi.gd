@@ -22,6 +22,8 @@ var struck_at := -9999
 var struck_by: Node3D
 
 var _turns := 0
+## 狂暴时，最后一下放出去以后又站了多久。
+var _spare := 0
 ## 这一步该到哪里。招式每走一格就改它，最后一起走过去。
 var _to := Vector3.ZERO
 var _cruise := Vector3.ZERO
@@ -34,9 +36,14 @@ func lying() -> bool:
 	return state == State.BROKEN or state == State.SPENT or state == State.CRACKED
 
 
-## 罩在餐罩里。
+## 罩在餐罩里：暖场，或坐在传送带上。从跳上去那一下到摔下来转晕之前都罩着。
 func covered() -> bool:
-	return state == State.OPENING
+	return state == State.OPENING or riding
+
+
+## 罩着时一点也打不动：不掉血、不削韧、不破韧、不掉料，也不算玩家道具打中了什么。
+func vulnerable() -> bool:
+	return super() and not riding
 
 
 ## 现在能不能给全场减伤。只有芒果会。
@@ -46,6 +53,15 @@ func guarding() -> bool:
 
 func acting(id: StringName) -> bool:
 	return state == State.ATTACK and run != null and run.def.id == id
+
+
+## 会打人的都放出去了，后面只是收招。绝技要从头到尾演完。
+func free_hands() -> bool:
+	return state != State.ATTACK or run == null or (run.def != def.ultimate and run.clock > _last_release())
+
+
+func _last_release() -> int:
+	return run.def.last_close()
 
 
 func counts_as_kill() -> bool:
@@ -199,12 +215,13 @@ func _begin(action: AttackRun.ActionDef) -> void:
 	run.rate = tempo
 	run.source = &"ranged"
 	_cruise = Vector3.ZERO
+	_spare = 0
 
 
-## 坐在传送带上丢一样东西。
-func throw(action: AttackRun.ActionDef) -> void:
+## 坐在传送带上出一次手，各有各的招。
+func ride_move() -> void:
 	chase_next()
-	_begin(action)
+	_begin(def.ride)
 
 
 func _attack() -> Vector3:
@@ -214,7 +231,7 @@ func _attack() -> Vector3:
 	for beat in run.beats():
 		run.advance(battle)
 		if riding:
-			_toss()
+			_ride_act()
 		else:
 			_act()
 		if run == null:
@@ -222,6 +239,11 @@ func _attack() -> Vector3:
 		if run.finished():
 			recover()
 			break
+	# 只剩它一个时没有别人接手，自己收招就收得快些。
+	if enraged and run != null and not _finale(run.def) and free_hands():
+		_spare += 1
+		if _spare > counter.def.rage_follow_ticks:
+			recover()
 	return _to - global_position
 
 
@@ -230,16 +252,21 @@ func _act() -> void:
 	pass
 
 
-## 丢出去之前落点跟着人，出手那一步定住。
-func _toss() -> void:
-	var strike := run.def.strikes[0]
-	if run.clock > strike.open_tick:
-		return
-	track(12.0)
-	if run.clock < strike.open_tick and target != null:
-		landing = counter.inside(ahead_of(target, run.def.lead * strike.shot.life_ticks), 0.4)
-	if run.clock == strike.open_tick:
-		counter.thrown(strike.shot.life_ticks)
+## 子脚本：坐在传送带上的那一招，这一格做什么。人跟着带子走，不用自己挪。
+func _ride_act() -> void:
+	pass
+
+
+## 这一格是不是正好放出去。放出去以前一直转着对准人。
+func _ride_release(lead: float) -> bool:
+	var open := run.def.first_open()
+	if run.clock <= open:
+		_track_ahead(open - run.clock + lead, 14.0)
+	if run.clock != open:
+		return false
+	counter.thrown(def.ride_wait)
+	battle.note(&"cast", {"foe": self, "move": run.def.id, "at": global_position})
+	return true
 
 
 func recover() -> void:

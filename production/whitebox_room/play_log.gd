@@ -78,7 +78,7 @@ var _bouts := {}
 var _windows := {}
 var _slipped := {}
 ## 每招打掉的是什么，写进日志的说法。
-const CUTS := {&"小鱼籽": "打爆", &"大鱼籽": "打爆", &"甩头飞片": "打落", &"滚核保龄": "打回", &"果核对攻": "打回"}
+const CUTS := {&"小鱼籽": "打爆", &"大鱼籽": "打爆", &"甩头飞片": "打落", &"滚核保龄": "打回", &"果核对攻": "打回", &"转盘合击 · 果核": "打回", &"转盘合击 · 飞片": "打落"}
 const HOWS := {&"slices": "打落飞片", &"big_roe": "头上打爆大鱼籽", &"shades": "认出真身", &"crash": "引到场边翻板", &"bowl": "果核打回去撞到它", &"duel": "赢下对攻"}
 
 func open(target: Node3D, options: PackedStringArray, seed_used: int) -> void:
@@ -271,7 +271,7 @@ func step(events: Array, logic_ms: float) -> void:
 			&"ride":
 				line("一起跳上传送带")
 			&"slice_down":
-				_bout(&"甩头飞片", "cut")
+				_bout(&"转盘合击 · 飞片" if e.get("row", false) else &"甩头飞片", "cut")
 			&"roe_burst":
 				_bout(&"大鱼籽", "cut")
 				line("大鱼籽%s被打爆" % ("还在头上就" if e.head else "飞出来以后"))
@@ -279,7 +279,10 @@ func step(events: Array, logic_ms: float) -> void:
 				if e.get("cut", false):
 					_bout(&"小鱼籽", "cut")
 			&"pit_back":
-				_bout(&"果核对攻" if e.has("returns") else &"滚核保龄", "cut")
+				_bout(&"果核对攻" if e.has("returns") else (&"转盘合击 · 果核" if e.foe.move != &"bowl" else &"滚核保龄"), "cut")
+			&"pit_break":
+				if e.has("target"):
+					line("打回去的果核撞到 %s，剩 %.0f 血" % [e.target.def.label, e.target.hp])
 			&"fooled":
 				line("第 %d 次打中假的影分身" % e.nth)
 			&"broken":

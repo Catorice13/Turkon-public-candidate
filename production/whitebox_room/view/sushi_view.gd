@@ -25,7 +25,7 @@ const GREEN := Color("a9d13e")
 const PIT := Color("6a3b1c")
 const LOOKS: Array[StringName] = [&"mango_slice", &"small_roe", &"big_roe", &"juice_bomb", &"bowl_pit", &"duel_pit"]
 ## 每种先备几个。
-const STOCK := {&"mango_slice": 3, &"small_roe": 6, &"big_roe": 1, &"juice_bomb": 3, &"bowl_pit": 2, &"duel_pit": 1}
+const STOCK := {&"mango_slice": 11, &"small_roe": 6, &"big_roe": 1, &"juice_bomb": 3, &"bowl_pit": 2, &"duel_pit": 1}
 const PLATES := [Color("d94f45"), Color("f2c14e"), Color("4f9fc4"), Color("f7f3ea"), Color("7dbb6a")]
 const PLATE_GAP := 1.7
 ## 圈上排多少片护盾薄片。
@@ -61,8 +61,6 @@ var _pools := {}
 var _spare_pools: Array[MeshInstance3D] = []
 var _circles: Array[MeshInstance3D] = []
 var _circled := 0
-var _shadows: Array[MeshInstance3D] = []
-var _shaded := 0
 
 var _tiles := MultiMesh.new()
 var _tile_node := MultiMeshInstance3D.new()
@@ -252,6 +250,10 @@ func _place(foe: Morsel, node: Node3D, look: StringName) -> void:
 		&"mango_slice":
 			high = 0.62
 			node.basis = Basis(Vector3.UP, _clock * -24.0)
+			if foe.hovering():
+				# 停在最远处认人：转得更快，轻轻一胀。
+				node.basis = Basis(Vector3.UP, _clock * -44.0)
+				size = 1.25
 			if foe.returning and Engine.get_physics_frames() % 2 == 0:
 				_trail(roe, at + Vector3.UP * high, foe.flight, 0.045)
 		&"small_roe":
@@ -286,12 +288,30 @@ func _place(foe: Morsel, node: Node3D, look: StringName) -> void:
 				node.basis = Basis(Vector3.UP.cross(foe.flight.normalized()), fast * DT / 0.5) * node.basis.orthonormalized()
 			var back: bool = foe.returned if look == &"bowl_pit" else foe.homeward
 			_trail(juice if back else sauce, at + Vector3.UP * high, foe.flight, 0.05 if look == &"bowl_pit" else 0.08)
+			if look == &"bowl_pit":
+				_heat(foe, node, at + Vector3.UP * high, back)
+				if foe.rest_left > 0:
+					# 压在场边：沿着弹走的方向压扁，朝两边鼓。
+					var way := foe.flight.normalized().abs()
+					node.basis = node.basis.scaled(Vector3(1.18 - 0.5 * way.x, 1.14, 1.18 - 0.5 * way.z))
 	if foe.flash > 0:
 		size *= 1.0 + 0.05 * foe.flash
 	for part: MeshInstance3D in node.get_children():
 		part.material_overlay = _flash if foe.flash > 3 else null
 	node.basis = node.basis.scaled(Vector3.ONE * size) if size != 1.0 else node.basis
 	node.global_position = Vector3(at.x, high, at.z)
+
+
+## 果核弹得越多越烫：皮从深褐烧到橙红，尾巴越拖越长。打回去以后变成亮绿的炮弹。
+func _heat(foe: Morsel, node: Node3D, at: Vector3, back: bool) -> void:
+	var hot: float = 0.0 if back else foe.heat()
+	var skin: StandardMaterial3D = node.get_child(0).material_override
+	skin.emission_enabled = true
+	skin.albedo_color = Color("6f9a1e") if back else PIT.lerp(Color("d8481a"), hot)
+	skin.emission = Color("c8ff4a") if back else Color("ff5a14")
+	skin.emission_energy_multiplier = 1.1 if back else 1.5 * hot * hot
+	for i in 3 if back else roundi(2.0 * hot):
+		_trail(juice if back else roe, at, foe.flight, 0.07)
 
 
 func _trail(from: Toss, at: Vector3, flight: Vector3, size: float) -> void:
@@ -321,35 +341,6 @@ func _circle(at: Vector3, radius: float, t: float) -> void:
 	mark.show()
 	mark.global_transform = Transform3D(Basis.from_scale(Vector3(radius * 2.0, 1, radius * 2.0)), Vector3(at.x, 0.037, at.z))
 	mark.material_override.set_shader_parameter("progress", clampf(t, 0.0, 1.0))
-
-
-## 盘子飞在半空时，落点上一块越来越实的淡影子。红圈在扔出手那一步已经收了。
-func _show_shadows() -> void:
-	_shaded = 0
-	for shot in battle.shots:
-		if shot.def.look != &"plate":
-			continue
-		if _shaded == _shadows.size():
-			var disc := CylinderMesh.new()
-			disc.top_radius = 1.0
-			disc.bottom_radius = 1.0
-			disc.height = 0.002
-			var paint := StandardMaterial3D.new()
-			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			var node := Models.part(disc, paint)
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
-			_shadows.append(node)
-		var t: float = 1.0 - float(shot.life) / shot.def.life_ticks
-		var dark := _shadows[_shaded]
-		dark.show()
-		dark.global_position = Vector3(shot.landing.x, 0.03, shot.landing.z)
-		dark.scale = Vector3(1, 1, 1) * shot.def.blast_radius * lerpf(0.45, 1.0, t)
-		dark.material_override.albedo_color = Color(0.05, 0.09, 0.10, 0.12 + 0.30 * t)
-		_shaded += 1
-	for i in range(_shaded, _shadows.size()):
-		_shadows[i].hide()
 
 
 # --- 传送带和排队的 -----------------------------------------------------
@@ -570,7 +561,6 @@ func present(delta: float) -> void:
 		for row: Array in _queue.values():
 			row[0].hide()
 	_show_bits()
-	_show_shadows()
 	_show_belt()
 	_show_surge_warning()
 	_show_surges()
@@ -617,6 +607,8 @@ func _happen(e: Dictionary) -> void:
 		&"pit_bounce", &"pit_break":
 			effects._burst(e.at + Vector3.UP * 0.5, 0.8, Color("e2c39a"), 0.18)
 			sauce.ring(e.at + Vector3.UP * 0.4, 0.2, 8, 1.6, 1.6, 0.05, 0.5)
+			if e.has("target"):
+				_boom(e.at, 1.6, Color("d8ff70"), juice)
 		&"pit_back":
 			effects._burst(e.at + Vector3.UP * 0.6, 1.3, Color("f4ffcf"), 0.22)
 		&"parry":
@@ -681,7 +673,7 @@ func rest() -> void:
 		node.hide()
 		_spare_pools.append(node)
 	_pools.clear()
-	for node: MeshInstance3D in _circles + _shadows:
+	for node: MeshInstance3D in _circles:
 		node.hide()
 	_warned = 0.0
 	_surge_warn.hide()

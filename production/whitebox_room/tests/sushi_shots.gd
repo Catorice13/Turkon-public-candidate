@@ -20,6 +20,13 @@ var wanted := {
 	"surge_warn": [["last=eel", "ult", "seed=2"], &"still", func(b: Node) -> bool: return b.surges.is_empty() and _doing(b, &"surge", 74)],
 	"surge_near": [["last=eel", "ult", "seed=2"], &"still", func(b: Node) -> bool: return b.surges.any(func(s: RefCounted) -> bool: return s.out() and s.front > b.fighters[0].global_position.dot(s.way) - 2.6)],
 	"duel": [["last=avocado", "ult", "seed=2"], &"still", func(b: Node) -> bool: return b.foes.any(func(f: Node3D) -> bool: return f.def.look == &"duel_pit" and f.state_ticks > 24)],
+	# 传送带上的四样：两格预警，四格已经放出去。
+	"ride_row_warn": [["order=mango,eel", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_slices", 38)],
+	"ride_row": [["order=mango,eel", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_slices", 62)],
+	"ride_waves_warn": [["order=eel,mango", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_waves", 24)],
+	"ride_waves": [["order=eel,mango", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_waves", 53)],
+	"ride_spray": [["order=roe,avocado", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_spray", 72)],
+	"ride_pit": [["order=roe,avocado", "seed=3"], &"still", func(b: Node) -> bool: return _doing(b, &"ride_pit", 46)],
 	# 下面三格是摆拍：四只一起在场，各自停在要看的那一刻，平时不会这样同时出手。
 	"cast": [[], &"still", func(b: Node) -> bool: return _pose_cast(b)],
 	"pieces": [[], &"still", func(b: Node) -> bool: return _pose_pieces(b)],

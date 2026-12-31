@@ -145,6 +145,8 @@ func reader(battle: Battle, me: Fighter) -> InputFrame:
 	# 地上的一圈浪推过来，迎着冲过去。
 	for wave in battle.waves:
 		var far: float = here.distance_to(wave.at)
+		if wave.def.arc_deg < 360.0 and toward(wave.at, here).angle_to(wave.way) > deg_to_rad(wave.def.arc_deg) * 0.5 + 0.03:
+			continue
 		if far > wave.radius and far - wave.radius < 1.1:
 			var f := frame(toward(here, wave.at))
 			f.dodge = true
@@ -159,8 +161,9 @@ func reader(battle: Battle, me: Fighter) -> InputFrame:
 			return frame(surge.side * signf(off))
 		return frame()
 	if foe == null:
-		return frame()
-	# 飞片：站到两片的路中间，等它们回来，背对芒果把两片一起打落。
+		# 都坐在传送带上，打不动，只管走位。
+		return frame(step_out(battle, me))
+	# 飞片：站到两片的路中间等它们回来。回来的那几片在上面第一条里打。
 	if foe.acting(&"slices"):
 		var lane: Vector3 = foe.facing.rotated(Vector3.UP, deg_to_rad(foe.def.slice_turn) * 0.5)
 		var spot: Vector3 = foe.global_position + lane * 4.6
@@ -168,9 +171,6 @@ func reader(battle: Battle, me: Fighter) -> InputFrame:
 		f.dodge = foe.run.clock > 30 and foe.run.clock < 46 and here.distance_to(spot) > 0.35
 		if here.distance_to(foe.global_position) < 3.4:
 			f.dodge = f.dodge and foe.run.clock > 38
-		for one in battle.foes:
-			if one.def.id == &"mango_slice" and not one.untouchable() and one.global_position.distance_to(here) < 2.5:
-				f.attack = me.state == me.State.FREE
 		return f
 	# 三、正在瞄自己的直线，横着让开；落点和引信，走出去。
 	var step := step_out(battle, me)
@@ -225,7 +225,7 @@ func threat(battle: Battle, me: Fighter) -> Node3D:
 	var best: Node3D
 	var near := 4.6
 	for one in battle.foes:
-		if not one is Morsel or one.def.id in [&"roe_shade", &"juice_bomb", &"mango_slice"] or one.untouchable() and one.def.id != &"duel_pit":
+		if not one is Morsel or one.def.id in [&"roe_shade", &"juice_bomb"] or one.def.id == &"mango_slice" and one.row or one.untouchable() and one.def.id != &"duel_pit":
 			continue
 		if one.def.id == &"duel_pit" and (one.homeward or one.prey != me):
 			continue
@@ -270,16 +270,38 @@ func danger(battle: Battle, here: Vector3) -> float:
 				sum += 1.0
 		if one.hopping() and one.landing.distance_to(here) < one.run.def.strikes[0].reach + 0.4 and one.run.clock < one.run.def.first_open() + 3:
 			sum += 1.0
-		if one.acting(&"throw") and one.run.clock < 30 and one.landing.distance_to(here) < 2.0:
-			sum += 1.0
+		if one.acting(&"ride_slices"):
+			for from: Vector3 in one.row_from:
+				if passes(from, one.row_way * 20.0, here, 0.8):
+					sum += 1.0
+		if one.acting(&"ride_waves") and one.run.clock < one.run.def.first_open():
+			for way: Vector3 in one.crescent_ways():
+				if toward(one.global_position, here).angle_to(way) < deg_to_rad(one.def.crescent.arc_deg) * 0.5 + 0.05:
+					sum += 1.0
 		if one.acting(&"slices") and one.run.clock < 60:
 			for way in one.slice_ways():
 				if off.dot(way) > 0.0 and absf(off.dot(way.cross(Vector3.UP))) < 0.85:
 					sum += 1.0
+	for wave in battle.waves:
+		if wave.def.arc_deg < 360.0 and here.distance_to(wave.at) > wave.radius - 0.3 and toward(wave.at, here).angle_to(wave.way) < deg_to_rad(wave.def.arc_deg) * 0.5 + 0.05:
+			sum += 1.0
 	for shot in battle.shots:
 		if shot.def.arc_height > 0.0 and shot.landing.distance_to(here) < 2.0:
 			sum += 1.0
+		elif shot.def.arc_height <= 0.0 and shot.team == &"foes" and passes(shot.at, shot.flight, here, shot.def.radius + 0.36):
+			sum += 1.0
+	for one in battle.foes:
+		if one.def.id == &"mango_slice" and one.row and passes(one.global_position, one.flight, here, 0.8):
+			sum += 1.0
 	return sum
+
+
+## 照现在的方向飞，一秒内会不会擦到这里。
+func passes(at: Vector3, flight: Vector3, here: Vector3, wide: float) -> bool:
+	var way := flat(flight).normalized()
+	var off := flat(here - at)
+	var ahead := off.dot(way)
+	return ahead > -0.4 and ahead < flight.length() + 0.5 and (off - way * ahead).length() < wide
 
 
 func panic(battle: Battle, me: Fighter) -> bool:

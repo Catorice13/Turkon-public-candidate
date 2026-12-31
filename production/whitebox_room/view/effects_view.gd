@@ -213,16 +213,12 @@ func _make(look: StringName, radius: float) -> Node3D:
 			var tilted := Node3D.new()
 			tilted.add_child(star)
 			return tilted
-		&"plate":
-			# 传送带上丢下来的一碟。
-			var set_of := Node3D.new()
-			var dish := CylinderMesh.new()
-			dish.top_radius = 0.42
-			dish.bottom_radius = 0.24
-			dish.height = 0.11
-			set_of.add_child(Models.part(dish, Models.paint(Color("d94f45"), 0.2, 0.15)))
-			set_of.add_child(Models.part(Models.ball(0.20), Models.paint(Color("fbf6ea"), 0.6), Vector3.UP * 0.14))
-			return set_of
+		&"roe_spray":
+			# 传送带上撒出来的鱼籽：橙红一粒，顶上一点高光。
+			var grain := Node3D.new()
+			grain.add_child(Models.part(Models.ball(radius * 1.1), Models.paint(Color("ff7a28"), 0.12, 0.5)))
+			grain.add_child(Models.part(Models.ball(radius * 0.32), Models.paint(Color.WHITE, 0.2, 0.7), Vector3(-0.4, 0.62, 0.4) * radius))
+			return grain
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)

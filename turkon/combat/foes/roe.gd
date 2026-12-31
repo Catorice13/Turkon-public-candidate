@@ -81,6 +81,30 @@ func _string() -> void:
 	battle.note(&"cast", {"foe": self, "move": &"string", "at": roe.global_position})
 
 
+func _last_release() -> int:
+	return run.def.first_open() + def.small_every * (def.small_count - 1) if run.def.id == &"string" else super()
+
+
+# --- 坐在传送带上：一把一把地撒 -----------------------------------------
+
+## 撒的时候朝哪边，第一把出手时定死，后面几把的空当才跟得住。
+var spray_way := Vector3.ZERO
+
+
+func _ride_act() -> void:
+	if _ride_release(0.0):
+		spray_way = facing
+	var since := run.clock - run.def.first_open()
+	if since < 0 or since % def.spray_every != 0 or since / def.spray_every >= def.spray_volleys:
+		return
+	# 一把多一把少，后一把从前一把的空当里过。
+	var fewer: int = (since / def.spray_every) % 2
+	var step: float = def.spray_spread / (def.spray_count - 1)
+	for shot in battle.fan(self, def.spray, 0.9, def.spray_count - fewer, def.spray_spread - step * fewer, spray_way):
+		shot.owner = self
+		shot.action_id = run.id
+
+
 # --- 大鱼籽 -------------------------------------------------------------
 
 func _hop_goal() -> Vector3:

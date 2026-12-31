@@ -32,6 +32,14 @@ extends "sushi_def.gd"
 @export var burst_radius := 2.6
 @export var burst_damage := 12.0
 
+@export_group("Ride Spray")
+## 坐在传送带上时：一把一把地撒，spray_volleys 把，每把 spray_count 颗，摊开 spray_spread 度。直着飞，不追人。
+@export var spray: ShotDef
+@export var spray_volleys := 3
+@export var spray_every := 24
+@export var spray_count := 7
+@export var spray_spread := 72.0
+
 @export_group("Shades")
 @export var shade: FoeDef
 @export var star: ShotDef

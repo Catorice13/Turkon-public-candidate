@@ -71,6 +71,10 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 				seen["bad_pose"] = foe.def.id
 			if not foe is Sushi:
 				continue
+			if foe.riding and foe.counter.ride_hop(foe) >= 1.0:
+				seen["rode"] = seen.get("rode", 0) + 1
+				if not view._actor._dome.visible:
+					seen["bare_ride"] = true
 			var run: RefCounted = foe.run
 			var before: bool = foe.state == Sushi.State.ATTACK and run.clock < run.def.last_close()
 			# 一招里反复出手的，下一次出手前又该亮。
@@ -78,7 +82,7 @@ func _run(host: Host, most: int, seen: Dictionary) -> bool:
 				before = foe.thrower != null or foe.grudge != null
 			elif foe.acting(&"duel"):
 				before = foe.wind > 0 and (not is_instance_valid(foe.pit) or foe.pit.leaving)
-			var lit: bool = view._actor.marks.lanes.any(func(n: Node3D) -> bool: return n.visible) or view._actor.marks.spot.visible or view._actor.marks.fan.visible
+			var lit: bool = view._actor.marks.lanes.any(func(n: Node3D) -> bool: return n.visible) or view._actor.marks.spot.visible or view._actor.marks.fans.any(func(n: Node3D) -> bool: return n.visible)
 			if lit:
 				seen["lit_" + String(run.def.id if run != null else &"none")] = true
 			# 出手完还亮着的红色提示，最多再留五步收掉。
@@ -129,6 +133,8 @@ func _whole() -> void:
 	var seen := {}
 	kit.expect(await _run(host, 60 * 300, seen), "单人带画面打完整场")
 	_tidy(host, seen, "单人整场")
+	kit.expect(seen.get("rode", 0) > 200 and not seen.has("bare_ride"), "传送带上一直罩着餐罩（%d 步）" % seen.get("rode", 0))
+	kit.expect(["lit_ride_slices", "lit_ride_waves", "lit_ride_spray", "lit_ride_pit"].any(func(key: String) -> bool: return seen.has(key)), "传送带上出手前有红色提示")
 	kit.expect(seen.get(&"sushi_down", 0) == 4 and seen.get(&"room_cleared", 0) == 1, "四只都倒下才清场，只清一次（倒下 %d，清场 %d）" % [seen.get(&"sushi_down", 0), seen.get(&"room_cleared", 0)])
 	host.session.restart()
 	host._react()

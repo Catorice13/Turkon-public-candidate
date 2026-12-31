@@ -1,6 +1,6 @@
 extends "sushi.gd"
 ## 牛油果寿司。bombs 三颗果汁炸弹，爆开留下一滩拖慢出手的果汁；
-## bowl 滚出两颗果核，碰到场边反弹，打回去撞到它就掉料；
+## bowl 滚出两颗果核，在场里弹八次，越弹越快越疼，打回去撞到它就掉料；
 ## duel 果核对攻：砸过来的大果核要打回去，它再顶回来，越来越快，撑过四个来回它就接不住。
 
 const AvocadoDef = preload("../data/avocado_def.gd")
@@ -14,6 +14,8 @@ var pits := 0
 var wind := 0
 
 var _nth := 0
+## 狂暴时，果核还没弹完，先多扔过几次炸弹。
+var _stalls := 0
 
 
 func let_go() -> void:
@@ -33,6 +35,17 @@ func _act() -> void:
 			_bowl()
 		&"duel":
 			_duel()
+
+
+## 果核还在场里弹就先不放绝技，最多多扔两次炸弹让它弹，大果核出手时剩下的一起碎掉。
+func _choose() -> AttackRun.ActionDef:
+	if enraged and _turns % 3 == 2 and counter.pits_out() > 0 and _stalls < 2:
+		_stalls += 1
+		return def.attacks[0]
+	var action := super()
+	if action == def.ultimate:
+		_stalls = 0
+	return action
 
 
 func _open_index() -> int:
@@ -93,6 +106,19 @@ func _bowl() -> void:
 	battle.note(&"cast", {"foe": self, "move": &"bowl", "at": global_position})
 
 
+# --- 坐在传送带上：滚一颗快的 -------------------------------------------
+
+func _ride_act() -> void:
+	var far := global_position.distance_to(target.global_position) if target != null else 8.0
+	bowl_way = facing
+	if not _ride_release(far * 3.0):
+		return
+	bowl_way = Vector3.ZERO
+	var ball: Node3D = counter.serve(def.pit, global_position + facing * 0.9, self)
+	ball.move = run.def.id
+	ball.send(facing, def.pit_bounces - def.ride_bounces)
+
+
 # --- 果核对攻 -----------------------------------------------------------
 
 func _hop_goal() -> Vector3:
@@ -121,6 +147,7 @@ func _duel() -> void:
 		return
 	pits += 1
 	wind = def.duel_wind_ticks
+	counter.sweep_pits()
 	pit = counter.serve(def.duel_pit, global_position + facing * 1.0, self)
 	pit.send(target)
 	battle.note(&"cast", {"foe": self, "move": &"duel", "at": global_position})
