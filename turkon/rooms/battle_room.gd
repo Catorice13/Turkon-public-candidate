@@ -14,6 +14,9 @@ const ARRIVE_SAFE := 45
 const FOE_CLEARANCE := 5.5
 const WAVE_GAP := 45
 
+## Only roots placed by the encounter sheet, never summons or secondary bodies.
+signal wave_member(foe: Battle.Foe, wave_index: int, member_index: int)
+
 class Door:
 	extends RefCounted
 	var at := Vector3.ZERO
@@ -92,12 +95,14 @@ func step(battle: Battle) -> void:
 		_set_blocked(false)
 		battle.note(&"room_cleared", {"room": self})
 		return
-	for def: Resource in waves[wave]:
+	for index in waves[wave].size():
+		var def: Resource = waves[wave][index]
 		if def is PartyDef:
 			# 几只算一个首领的，谁先上、谁补位由它自己安排。
 			battle.open_encounter(def, floor_shape, _foe_spot)
 		else:
-			battle.add_foe(def, _foe_spot(battle, def.radius))
+			var foe := battle.add_foe(def, _foe_spot(battle, def.radius))
+			wave_member.emit(foe, wave, index)
 	wave += 1
 	_gap = WAVE_GAP
 
@@ -172,22 +177,58 @@ func _foe_spot(battle: Battle, body_radius: float) -> Vector3:
 	var bounds := Rect2(floor_shape[0], Vector2.ZERO)
 	for p in floor_shape:
 		bounds = bounds.expand(p)
-	var best := Vector3.ZERO
-	var best_gap := -INF
+	var best := Vector3.INF
+	var best_error := INF
 	for attempt in 40:
 		var at := Vector3(battle.rng.randf_range(bounds.position.x, bounds.end.x), 0.0, battle.rng.randf_range(bounds.position.y, bounds.end.y))
 		if not contains(at) or not spot_is_clear(at, body_radius + 0.35):
 			continue
-		var gap := INF
-		for fighter in battle.living():
-			gap = minf(gap, at.distance_to(fighter.global_position))
-		for foe in battle.foes:
-			gap = minf(gap, at.distance_to(foe.global_position) + FOE_CLEARANCE * 0.6)
+		var gap := _spawn_gap(battle, at, body_radius)
+		if gap < 0.:
+			continue
 		# 不要太近，也不要刷在很远的屏幕外。
 		if gap >= FOE_CLEARANCE and gap <= FOE_CLEARANCE * 1.7:
 			return at
-		var score := -absf(gap - FOE_CLEARANCE)
-		if score > best_gap:
-			best_gap = score
+		var error := absf(gap - FOE_CLEARANCE)
+		if best == Vector3.INF or error < best_error:
+			best_error = error
 			best = at
+	if best != Vector3.INF:
+		return best
+	# 窄岸随机点全被挡住时才放宽额外墙距，不能退回世界原点或与同波敌人重叠。
+	for z in range(ceili(bounds.position.y), floori(bounds.end.y) + 1):
+		for x in range(ceili(bounds.position.x), floori(bounds.end.x) + 1):
+			var at := Vector3(x, 0., z)
+			if not contains(at):
+				continue
+			var gap := _spawn_gap(battle, at, body_radius)
+			if gap < 0. or not spot_is_clear(at, body_radius):
+				continue
+			if gap >= FOE_CLEARANCE:
+				return at
+			if FOE_CLEARANCE - gap < best_error:
+				best_error = FOE_CLEARANCE - gap
+				best = at
+	if best == Vector3.INF:
+		push_error("Room %s has no free enemy spawn." % id)
+		# 无可用地面的异常图纸仍留在本房门内，不向物理引擎传无穷坐标。
+		if not doors.is_empty():
+			return doors[0].at + doors[0].inward * ARRIVE_DEPTH
+		return Vector3(bounds.get_center().x, 0., bounds.get_center().y)
 	return best
+
+
+func _spawn_gap(battle: Battle, at: Vector3, body_radius: float) -> float:
+	var gap := INF
+	for fighter in battle.fighters:
+		var distance := at.distance_to(fighter.global_position)
+		if distance < fighter.radius() + body_radius:
+			return -1.
+		if fighter.alive():
+			gap = minf(gap, distance)
+	for foe in battle.foes:
+		var distance := at.distance_to(foe.global_position)
+		if distance < foe.radius() + body_radius:
+			return -1.
+		gap = minf(gap, distance + FOE_CLEARANCE * 0.6)
+	return gap

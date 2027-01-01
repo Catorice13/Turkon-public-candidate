@@ -37,7 +37,6 @@ func _raise(i: int) -> void:
 	var f: Hall = world.sheet.fittings[i]
 	var root := pieces[i]
 	root.name = "Concourse_"+"ABCDEF"[f.variant-Hall.WINDOW]
-	_loose(root,f.props)
 	for j in f.props.size():
 		var p := f.props[j]
 		var at := pos(p.at.x,0,p.at.y,p.turn)

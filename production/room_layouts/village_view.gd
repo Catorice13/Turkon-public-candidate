@@ -53,8 +53,16 @@ func _prop(root: Node3D,prop: Blueprint.Prop) -> void:
 			var baskets := Shape.new()
 			var cuts := []
 			_pantry.empty_tiers(baskets,part,cuts)
+			var pitch: float = prop.def.size.x / prop.count
+			var scale_xz := pitch / .97
+			if not is_equal_approx(scale_xz, 1.0):
+				# Bake before fracture so rigid shards use the same unscaled basis.
+				var stretch := Vector3(scale_xz, 1, scale_xz)
+				for i in baskets._points.size():
+					baskets._points[i] *= stretch
+					baskets._normals[i] = (baskets._normals[i] / stretch).normalized()
 			var node := _put(root,baskets,_solid,true,false)
-			node.transform = at*pos((part-.5)*.97,0,0)
+			node.transform = at * pos((part-(prop.count-1)*.5)*pitch,0,0)
 			_breaks.attach(node,world.parts[prop][part],Mirror.REAL,"wood",cuts)
 		return
 	if key not in [&"steam_row",&"noodles",&"soy_mill",&"strainer",&"handcart",&"fritter",&"rice_wrap",&"draw_well",&"winnow"]:

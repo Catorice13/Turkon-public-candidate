@@ -1,6 +1,7 @@
 extends SceneTree
 ## Replay the real hall and game input, not a second implementation of the journey.
 const Kit = preload("../../whitebox_room/tests/kit.gd")
+const Fragile = preload("../../room_props/fragile.gd")
 const ENTRY := "res://../production/journey/journey.tscn"
 var kit: Kit
 var game: Node
@@ -215,6 +216,7 @@ func _battle_room(place: Node) -> void:
 	var hero := battle.fighters[0]
 	var set_ok := true
 	var warm := true
+	var displayed := true
 	var arena: Kit.Session.BattleRoom
 	var flagship: int = place.scenery.mall.dining_room
 	kit.expect(flagship >= 0 and place.world.plan.rooms[flagship].plot == place.scenery.mall.plot,
@@ -224,13 +226,23 @@ func _battle_room(place: Node) -> void:
 			continue
 		var allowed := ["bun", "jiao", "soy", "stick", "milk"] if place.stops.plot_themes[room.plot] == &"morning" else ["chocolate", "tea", "lasagna", "ice"]
 		var fit = place.world.sheet.fittings[room.index]
-		for wave in fit.encounter.waves:
-			for foe in wave.foes:
-				set_ok = set_ok and String(foe.id) in allowed
-				warm = warm and place.warm.shown.has(foe)
+		var view = place.scenery.mall if room.plot == place.scenery.mall.plot else place.scenery.market
+		for prop in fit.props:
+			if prop is Fragile:
+				var parts: Array = place.world.parts.get(prop, [])
+				displayed = displayed and parts.size() == prop.count
+				for piece in parts:
+					var item = view._breaks._pieces.get(piece)
+					displayed = displayed and item != null and item.model.mesh != null and item.edge.mesh == item.model.mesh
+		for pack in [fit.encounter, fit.encounter.opening]:
+			for wave in pack.waves:
+				for foe in wave.foes:
+					set_ok = set_ok and String(foe.id) in allowed
+					warm = warm and place.warm.shown.has(foe)
 		if not arena and room.plot == 0:
 			arena = place.world.battle_rooms[room.index]
-	kit.expect(set_ok and warm, "两个地块普通敌人按主题配置且预热覆盖全层")
+	kit.expect(set_ok and warm, "两个地块按主题配置，预热覆盖首战和常规编队")
+	kit.expect(displayed, "每件可破坏物均绑定到所在主题的模型和高光")
 	kit.expect(place.world.boss_room().waves.size() == 2, "首领保留两波队长占位")
 	kit.expect(arena != null, "该种子第一地块含普通战斗房")
 	if not arena:

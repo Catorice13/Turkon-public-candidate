@@ -43,7 +43,7 @@ func _check(s: int) -> void:
 	var world := Rooms.new()
 	root.add_child(world)
 	world.themes.assign([&"morning", &"mall"] if s % 2 else [&"mall", &"morning"])
-	var sheet := Floor.paired(s, s % 2 == 0)
+	var sheet := Floor.trip_sheet(s, s % 2 == 0)
 	Floor.Encounters.populate(sheet, world.themes)
 	for job in world.jobs(sheet):
 		job[1].call()

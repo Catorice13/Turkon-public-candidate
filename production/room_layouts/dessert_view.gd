@@ -24,12 +24,14 @@ func _prop(solid: Forge,prop: Blueprint.Prop) -> void:
 
 func _raise(i: int) -> void:
 	super._raise(i)
-	if i>=world.plan.rooms.size() or not world.sheet.fittings[i] is Dessert:
+	if i>=world.plan.rooms.size():
+		return
+	_loose(pieces[i],world.sheet.fittings[i].props)
+	if not world.sheet.fittings[i] is Dessert:
 		return
 	var fit: Dessert = world.sheet.fittings[i]
 	var root := pieces[i]
 	root.name = "Dessert_"+"ABC"[fit.variant-Dessert.RING]
-	_loose(root,fit.props)
 	var s := Forge.new()
 	var glass := Forge.new()
 	var at := pos(fit.origin.x,0,fit.origin.y,fit.axis)
@@ -63,7 +65,7 @@ func _loose(root: Node3D,props: Array[Blueprint.Prop]) -> void:
 				var parcel := Forge.new()
 				var seams := []
 				_takeaway(parcel,part,seams)
-				var anchor := pos(prop.at.x,0,prop.at.y,prop.turn)*pos((part-.5)*.94,0,0)
+				var anchor := pos(prop.at.x,0,prop.at.y,prop.turn)*pos((part-(prop.count-1)*.5)*.94,0,0)
 				var package := _hang(root,parcel.mesh(),_solid,anchor)
 				package.layers = 1
 				_breaks.attach(package,world.parts[prop][part],1,"wood",seams)

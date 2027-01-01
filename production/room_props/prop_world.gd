@@ -3,6 +3,7 @@ extends "res://floors/floor_world.gd"
 const Fragile = preload("fragile.gd")
 const Path = preload("res://combat/weapon_path.gd")
 signal melee_contact(at: Vector3, power: float)
+signal piece_broken(piece: Piece, breaker: int)
 signal props_restored
 
 class Piece:
@@ -62,10 +63,10 @@ func resolve_props(battle: Battle) -> void:
 		if event.kind == &"shot_end" and not event.hit and event.shot.team == &"crew":
 			var shot: Battle.Shot = event.shot
 			var end := shot.at + shot.flight.normalized() * shot.def.radius
-			_impact(end, shot.flight.normalized(), battle.ticks)
+			_impact(end, shot.flight.normalized(), battle.ticks, shot.owner)
 	for beam in battle.beams:
 		if beam.blocked and beam.run.owner.team == &"crew":
-			_impact(beam.to, beam.from.direction_to(beam.to), battle.ticks)
+			_impact(beam.to, beam.from.direction_to(beam.to), battle.ticks, beam.run.owner)
 	for fighter in battle.living():
 		var run := fighter.run
 		if run == null or not run.committed:
@@ -87,11 +88,11 @@ func resolve_props(battle: Battle) -> void:
 						var push := origin.direction_to(piece.center)
 						if strike.shape == Battle.StrikeDef.Shape.ARC or strike.shape == Battle.StrikeDef.Shape.RING:
 							push = (push + Vector3.UP.cross(push) * strike.side * 0.58).normalized()
-						_break(piece, battle.ticks, push, hit.position, clampf(run.power, 1.0, 1.55))
+						_break(piece, battle.ticks, push, hit.position, clampf(run.power, 1.0, 1.55), fighter)
 						melee_contact.emit(piece.contact, piece.power)
 
 
-func _impact(point: Vector3, heading: Vector3, tick: int) -> void:
+func _impact(point: Vector3, heading: Vector3, tick: int, source: Node3D = null) -> void:
 	for group: Array in parts.values():
 		for piece: Piece in group:
 			if piece.broken_at >= 0:
@@ -99,13 +100,16 @@ func _impact(point: Vector3, heading: Vector3, tick: int) -> void:
 			var local := piece.shape.transform.affine_inverse() * (point + Battle.CHEST)
 			var half: Vector3 = piece.shape.shape.size * 0.5
 			if absf(maxf(absf(local.x) - half.x, absf(local.z) - half.z)) < 0.002:
-				_break(piece, tick, heading, point + Battle.CHEST, 0.85)
+				_break(piece, tick, heading, point + Battle.CHEST, 0.85, source)
 				return
 
 
-func _break(piece: Piece, tick: int, heading: Vector3, point: Vector3, force: float) -> void:
+func _break(piece: Piece, tick: int, heading: Vector3, point: Vector3, force: float, source: Node3D = null) -> void:
+	if piece.broken_at >= 0:
+		return
 	piece.impulse = heading
 	piece.contact = point
 	piece.power = force
 	piece.broken_at = tick
 	piece.shape.disabled = true
+	piece_broken.emit(piece, source.slot if source is Battle.Fighter else -1)
