@@ -23,6 +23,7 @@ const GooView = preload("goo_view.gd")
 const Surf = preload("surf.gd")
 const Sesame = preload("sesame.gd")
 const Strokes = preload("strokes.gd")
+const Scraps = preload("scraps.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -54,6 +55,8 @@ var surf := Surf.new()
 var sesame := Sesame.new()
 ## 首领出手那一下的笔触和水花，接在收掉的红色预警后面。
 var strokes := Strokes.new()
+## 茶叶蛋、锅盔、豆花的占位特效。
+var scraps := Scraps.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -140,6 +143,7 @@ func _init() -> void:
 	add_child(sesame)
 	strokes.drops = surf.drops
 	add_child(strokes)
+	add_child(scraps)
 
 
 func setup(target: Battle) -> void:
@@ -210,6 +214,17 @@ func _make(look: StringName, radius: float) -> Node3D:
 			var held := Node3D.new()
 			held.add_child(grain)
 			return held
+		&"curd_sweet", &"curd_salty":
+			# 一团豆花，浇着自己那一色的汁。
+			var curd := Node3D.new()
+			for i in 3:
+				var lump := Models.part(Models.ball(radius * (0.95 - 0.14 * i)), Models.paint(Color("fdfaf2"), 0.25), Vector3(0.3 * (i - 1), 0.12 * (i % 2), 0.22 * (1 - i)) * radius)
+				lump.scale = Vector3(1.05, 0.72, 1.0)
+				curd.add_child(lump)
+			var sauce := Models.part(Models.ball(radius * 0.72), Models.paint(Color("c8782c") if look == &"curd_sweet" else Color("4a3226"), 0.15), Vector3.UP * radius * 0.34)
+			sauce.scale = Vector3(1.0, 0.6, 1.2)
+			curd.add_child(sauce)
+			return curd
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -268,6 +283,7 @@ func show_off(at: Vector3) -> void:
 	surf.show_off(at)
 	sesame.show_off(at)
 	strokes.show_off(at)
+	scraps.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -288,6 +304,7 @@ func rest() -> void:
 	surf.rest()
 	sesame.rest()
 	strokes.rest()
+	scraps.rest()
 
 
 func _exit_tree() -> void:
@@ -432,6 +449,10 @@ func present(delta: float) -> void:
 					# 被屏障挡下：身子不闪，也不飘数字。火花迸在武器碰到水晶片的地方；碎掉的那一片由它身边那一圈自己画。
 					var broke: bool = e.get("chipped", false)
 					_burst(_face_of(e), (0.95 if e.shield == 0 else 0.70) if broke else 0.36, SHIELD, 0.16 if broke else 0.12)
+				elif e.dealt and e.has("plate"):
+					# 打在饼盾上：身子不闪，数字换成饼的颜色。
+					_burst(_face_of(e) + Vector3.UP * 0.1, 0.5, SHIELD, 0.14)
+					numbers.damage(e)
 				elif e.dealt:
 					_burst(e.at + Vector3.UP * chest(e.target), 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
 					numbers.damage(e)
@@ -485,6 +506,8 @@ func present(delta: float) -> void:
 			&"cracked":
 				_burst(e.foe.global_position + Vector3.UP * 1.0, 1.9, SHIELD, 0.36)
 				numbers.word(e.foe.global_position, "破盾", NumbersView.Look.WORD)
+			&"plate_broken":
+				numbers.word(e.foe.global_position, "盾碎", NumbersView.Look.WORD)
 			&"shield_moved":
 				_burst(e.to.global_position + Vector3.UP * chest(e.to), 0.8, SHIELD, 0.2)
 			&"shield_back":
@@ -531,6 +554,7 @@ func present(delta: float) -> void:
 	moves.present(battle.events, delta)
 	carpets.present(battle.goos, delta)
 	strokes.present(battle, _on_floor)
+	scraps.present(battle, delta, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
 

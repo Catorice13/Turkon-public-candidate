@@ -15,6 +15,9 @@ const PeanutHeart = preload("foes/peanut_heart.gd")
 const SmallQingtuan = preload("foes/small_qingtuan.gd")
 const StandIn = preload("foes/stand_in.gd")
 const Sushi = preload("foes/sushi.gd")
+const Egg = preload("foes/egg.gd")
+const Guokui = preload("foes/guokui.gd")
+const Douhua = preload("foes/douhua.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
 const WARNING = preload("warning.gdshader")
@@ -69,6 +72,12 @@ func setup(target: Foe) -> void:
 		_actor = PeanutHeart.new()
 	elif key == &"xiao_qingtuan":
 		_actor = SmallQingtuan.new(foe.def)
+	elif key == &"egg":
+		_actor = Egg.new()
+	elif key == &"guokui":
+		_actor = Guokui.new()
+	elif key == &"sweet_douhua" or key == &"salty_douhua":
+		_actor = Douhua.new(key)
 	elif Sushi.COLORS.has(key):
 		_actor = Sushi.new(key)
 	elif key in [&"lasagna", &"ice"]:
@@ -198,6 +207,9 @@ func present(delta: float) -> void:
 		Vector3.UP * up)
 	if _actor != null and (not _iced or foe.frozen == 0):
 		_actor.pose(foe, _clock, sin(_stride) if moving else 0.0)
+	elif _actor != null and _actor.has_method("still"):
+		# 整只冻着，只更新不归冰管的部分，比如锅盔的盾。
+		_actor.still(foe)
 	_iced = foe.frozen > 0
 	edge.present(foe)
 	if _beam != null:
@@ -252,6 +264,18 @@ func _show_warning() -> bool:
 	_paint.set_shader_parameter("lane", false)
 	_paint.set_shader_parameter("progress", t)
 	_paint.set_shader_parameter("half_angle", 3.2)
+	_paint.set_shader_parameter("far", 0.0)
+	if foe.has_method("warned_area"):
+		# 画多大一块由它自己的规则说，和判定读同一份数。
+		var area: Dictionary = foe.warned_area()
+		if area.shape == &"lane":
+			_warn.transform = Transform3D(turn.scaled_local(Vector3(area.width, 1, area.length)), facing * (area.from + area.length * 0.5) + Vector3.UP * 0.035)
+			_paint.set_shader_parameter("lane", true)
+		else:
+			_warn.transform = Transform3D(turn * Basis.from_scale(Vector3(area.length, 1, area.length) * 2.0), facing * area.get("from", 0.0) + Vector3.UP * 0.035)
+			_paint.set_shader_parameter("half_angle", area.get("half", 3.2))
+			_paint.set_shader_parameter("far", area.length if area.shape == &"fan" else 0.0)
+		return true
 	if strike.shape == StrikeDef.Shape.CONTACT:
 		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.reach * 2.0), Vector3.UP * 0.035)
 		return true

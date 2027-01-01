@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="DouhuaDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/douhua_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="4"]
+[ext_resource type="Script" path="res://combat/foes/douhua.gd" id="5"]
+[ext_resource type="Script" path="res://combat/data/foe_def.gd" id="6"]
+[ext_resource type="Resource" path="res://combat/content/salty_douhua.tres" id="7"]
+
+[sub_resource type="Resource" id="Curd"]
+script = ExtResource("4")
+id = &"curd_sweet"
+look = &"curd_sweet"
+speed = 7.0
+radius = 0.24
+life_ticks = 108
+damage = 9.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="Drop"]
+script = ExtResource("4")
+id = &"curd_sweet_fast"
+look = &"curd_sweet"
+speed = 9.6
+radius = 0.24
+life_ticks = 53
+damage = 9.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="Splash"]
+script = ExtResource("3")
+shape = 11
+open_tick = 66
+close_tick = 105
+every_ticks = 39
+reach = 0.7
+spread_deg = 80.0
+shot = SubResource("Curd")
+
+[sub_resource type="Resource" id="Quarrel"]
+script = ExtResource("2")
+id = &"quarrel"
+label = "对泼"
+gesture = "lob"
+strikes = Array[ExtResource("3")]([SubResource("Splash")])
+commit_tick = 66
+total_ticks = 150
+lunge = 0.0
+
+[sub_resource type="Resource" id="Stream"]
+script = ExtResource("3")
+shape = 11
+open_tick = 48
+close_tick = 73
+every_ticks = 5
+reach = 0.55
+shot = SubResource("Drop")
+
+[sub_resource type="Resource" id="Pour"]
+script = ExtResource("2")
+id = &"pour"
+label = "朝玩家泼"
+gesture = "lob"
+strikes = Array[ExtResource("3")]([SubResource("Stream")])
+commit_tick = 48
+total_ticks = 96
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("5")
+id = &"sweet_douhua"
+look = &"sweet_douhua"
+label = "甜豆花"
+description = "浇糖水、撒红枣，认定豆花就该是甜的。"
+effect = "甜咸两只一起上场，血条各管各的。先互相泼，豆花块会穿过对方；吵完一前一后朝玩家泼。对泼时打倒一只，另一只愣一秒就冲你来。"
+role = "shooter"
+max_hp = 70.0
+radius = 0.62
+weight = 1.1
+poise = 3.0
+speed = 2.0
+attacks = Array[ExtResource("2")]([SubResource("Quarrel"), SubResource("Pour")])
+attack_range = 9.0
+keep_range = Vector2(3.5, 6.5)
+rest_ticks = Vector2i(45, 75)
+steady_ticks = 150
+bodies = Array[ExtResource("6")]([ExtResource("7")])

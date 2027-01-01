@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>早市三只：攻击范围和特效</title>
+<style>
+body{margin:0 auto;max-width:1060px;padding:24px;background:#e9ece6;color:#26302f;font:15px/1.6 "Microsoft YaHei",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}p{margin:0;max-width:60em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:18px}
+.card{background:#f7f8f4;border:1px solid #cbd2ca;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:3/2}.card div{padding:10px 14px 14px}.card b{font-size:16px}
+.card p{font-size:14px;margin-top:3px}.fx{color:#4c5f5d}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+</style></head><body>
+<h1>早市三只：攻击范围和特效</h1>
+<p>俯视示意，大小看左下角 1 米的标尺。范围和快慢是占位的提议，血量和伤害不在这里定。红色只在出手前出现，出手后收掉，地面让给特效。</p>
+<div class="key"><span><i style="background:#1f5f6b;border-radius:50%"></i>玩家</span><span><i style="background:#dd6a55"></i>出手前的预警</span><span><i style="background:#3f8f9c"></i>锅盔正面免伤的 210 度</span><span><i style="background:#6d7a72"></i>栏杆、摊位</span></div>
+<h2>咕噜茶叶蛋</h2><div class="grid" id="a"></div><h2>硬核锅盔</h2><div class="grid" id="b"></div><h2>甜咸豆花</h2><div class="grid" id="d"></div>
+<script>
+const W=480,H=320,M=24,T=Math.PI*2;let c;
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),pr=(t,a,b)=>cl((t-a)/(b-a)),ez=k=>k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k,rnd=i=>{const s=Math.sin(i*127.1+11.7)*43758.5;return s-Math.floor(s)};
+const walk=(t,ks)=>{if(t<=ks[0][0])return[ks[0][1],ks[0][2]];for(let i=1;i<ks.length;i++)if(t<ks[i][0]){const k=ez(pr(t,ks[i-1][0],ks[i][0]));return[mix(ks[i-1][1],ks[i][1],k),mix(ks[i-1][2],ks[i][2],k)]}const e=ks[ks.length-1];return[e[1],e[2]]};
+const disc=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,Math.max(0,r),0,T);c.fill()};
+const ring=(x,y,r,f,w=2,a=0,b=T)=>{c.strokeStyle=f;c.lineWidth=w;c.beginPath();c.arc(x,y,Math.max(0,r),a,b);c.stroke()};
+const line=(pts,f,w,dash)=>{c.strokeStyle=f;c.lineWidth=w;c.lineJoin=c.lineCap='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.setLineDash([])};
+const fan=(x,y,r,a,h,f)=>{c.fillStyle=f;c.beginPath();c.moveTo(x,y);c.arc(x,y,r,a-h,a+h);c.fill()};
+const red=k=>`rgba(221,80,60,${.14+.34*k})`,box=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+const me=([x,y],hit,t)=>{disc(x,y,7.5,'#1f5f6b');disc(x,y,3,'#e9f2ee');if(hit&&t%.34<.17)ring(x,y,17,'#1f5f6b',3,t*9,t*9+2)};
+const eyes=(x,y,a,d=4)=>{for(const s of[-1,1])disc(x+Math.cos(a)*d-Math.sin(a)*s*4,y+Math.sin(a)*d+Math.cos(a)*s*4,2,'#22201e')};
+const bits=(x,y,k,n,r,cols,seed=0)=>{if(k<=0||k>=1)return;for(let i=0;i<n;i++){const a=rnd(i+seed)*T,d=r*(.45+.55*rnd(i+seed+50))*(1-(1-k)**2);c.globalAlpha=1-k;disc(x+Math.cos(a)*d,y+Math.sin(a)*d,1.5+2.5*rnd(i+seed+90),cols[i%cols.length])}c.globalAlpha=1};
+const bar=(x,y,k,f,w=38)=>{box(x-w/2,y,w,5,'rgba(38,48,47,.35)');box(x-w/2,y,w*cl(k),5,f)};
+const word=(s,x,y,f='#26302f')=>{c.font='13px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillStyle=f;c.fillText(s,x,y)};
+const rails=()=>{c.strokeStyle='#a9c6c8';c.lineWidth=12;c.strokeRect(5,5,W-10,H-10);c.strokeStyle='#6d7a72';c.lineWidth=4;c.strokeRect(13,13,W-26,H-26)};
+
+// 茶叶蛋：真按镜面反射算出路线
+const ST=[300,178,76,48],ER=11;
+function roll(p,d,n){const P=[p.slice()];for(let b=0;b<=n;b++){let best=1e9,ax=0;const X=d[0]>0?W-15-ER:15+ER,Y=d[1]>0?H-15-ER:15+ER,tx=(X-p[0])/d[0],ty=(Y-p[1])/d[1];if(tx>1e-3&&tx<best){best=tx;ax=0}if(ty>1e-3&&ty<best){best=ty;ax=1}
+ const x0=ST[0]-ER,x1=ST[0]+ST[2]+ER,y0=ST[1]-ER,y1=ST[1]+ST[3]+ER,ex=((d[0]>0?x0:x1)-p[0])/d[0],ey=((d[1]>0?y0:y1)-p[1])/d[1],qx=((d[0]>0?x1:x0)-p[0])/d[0],qy=((d[1]>0?y1:y0)-p[1])/d[1],en=Math.max(ex,ey);if(en>1e-3&&en<Math.min(qx,qy)&&en<best){best=en;ax=ex>ey?0:1}
+ if(b===n)best=Math.min(best,84);p=[p[0]+d[0]*best,p[1]+d[1]*best];P.push(p.slice());d=d.slice();d[ax]*=-1}return P}
+const E0=[64,262],EA=-.72,EP=roll(E0,[Math.cos(EA),Math.sin(EA)],3),EL=EP.slice(1).map((p,i)=>Math.hypot(p[0]-EP[i][0],p[1]-EP[i][1])),V0=580;
+const ES=EL[0]+EL[1]+EL[2],ET=ES/V0,eat=s=>{for(let i=0;i<EL.length;i++){if(s<=EL[i]||i===EL.length-1){const k=cl(s/EL[i]);return[mix(EP[i][0],EP[i+1][0],k),mix(EP[i][1],EP[i+1][1],k)]}s-=EL[i]}};
+const egg=([x,y],t,spin,mad)=>{disc(x,y,ER,'#6f4328');c.strokeStyle='#3d2416';c.lineWidth=1.3;for(let i=0;i<4;i++){const a=spin+i*1.57;c.beginPath();c.moveTo(x+Math.cos(a)*3,y+Math.sin(a)*3);c.lineTo(x+Math.cos(a+.4)*ER,y+Math.sin(a+.4)*ER);c.stroke()}disc(x+Math.cos(spin)*4,y+Math.sin(spin)*4,4,'#d9b68c');if(mad)ring(x,y,ER+2,'#cc3d2c',2)};
+
+const A=Math.PI/180*105;
+// 锅盔：a 朝向，up 盾的状态 1 举在身前 0 没有
+const gk=(x,y,a,o={})=>{if(o.up){c.globalAlpha=.16;fan(x,y,44,a,A,'#3f8f9c');c.globalAlpha=1;ring(x,y,44,'#3f8f9c',2,a-A,a+A)}
+ disc(x,y,16,'#e0c08a');c.fillStyle='#fbf6ea';c.beginPath();c.arc(x,y,16,a+Math.PI-1.15,a+Math.PI+1.15);c.fill();disc(x+Math.cos(a)*2,y+Math.sin(a)*2,10,'#3a3f42');ring(x+Math.cos(a)*2,y+Math.sin(a)*2,10,'#8b9294',1.5);eyes(x+Math.cos(a)*8,y+Math.sin(a)*8,a,2);
+ if(o.up){c.save();c.translate(x+Math.cos(a)*19,y+Math.sin(a)*19);c.rotate(a);c.fillStyle='#c4924a';c.beginPath();c.ellipse(0,0,6,23,0,0,T);c.fill();c.strokeStyle='#7d5526';c.lineWidth=1.5;c.stroke();if(o.crack)for(let i=0;i<o.crack;i++)line([[-5,-14+i*13],[5,-9+i*13]],'#5b3a18',1.6);c.restore()}
+ if(o.mad)ring(x,y,18,'#cc3d2c',2);if(o.ice){disc(x,y,25,'rgba(150,205,225,.5)');ring(x,y,25,'#7fb6cb',2);line([[x-12,y-14],[x-4,y-5]],'#fff',2)}};
+const cake=(x,y,r)=>{disc(x,y,r,'#c4924a');ring(x,y,r,'#7d5526',2);ring(x,y,r*.68,'#a87636',2);for(let i=0;i<9;i++)disc(x+Math.cos(i*2.4)*r*.5*rnd(i+3),y+Math.sin(i*2.4)*r*.5,1.5,'#f6ecd2')};
+
+const SW='#b0632c',SA='#3f3a35';
+const bowl=(x,y,sweet,a,o={})=>{disc(x,y,sweet?16:13,sweet?'#a8442f':'#3b2f2a');disc(x,y,sweet?13:10,'#f8f5ec');ring(x,y,sweet?8:6,sweet?SW:SA,2.5);eyes(x,y,a,7);const sw=o.sw||0;line([[x,y],[x+Math.cos(a)*mix(-20,18,sw),y+Math.sin(a)*mix(-20,18,sw)]],'#b9823d',3);if(o.mad)ring(x,y,18,'#cc3d2c',2)};
+const curd=(x,y,r,sweet)=>{const q=rnd(Math.round(r*37)),P=k=>{c.beginPath();for(let i=0;i<5;i++){const a=i*T/5+q*6,d=(r+k)*(.8+.45*rnd(i+Math.round(r*37)));c.lineTo(x+Math.cos(a)*d*1.25,y+Math.sin(a)*d*.85)}c.closePath()};c.lineJoin='round';P(2.5);c.fillStyle=sweet?'#cf8a4a':'#6a5c50';c.fill();P(0);c.fillStyle='#fdfaf2';c.fill();line([[x-r*.7,y-r*.25],[x+r*.1,y-r*.45],[x+r*.7,y-r*.1]],sweet?'rgba(176,99,44,.75)':'rgba(63,58,53,.7)',1.6);if(!sweet&&q>.5)line([[x-3,y+2],[x+2,y+3]],'#3f6b4a',1.6)};
+const FH=40*Math.PI/180,FR=13*M;
+// 大扇形一拨：弹块排成弧，半径错开，留空隙
+const wave=(x,y,a,t,sweet,seed)=>{const k=t*170;if(k<=12||k>FR)return;for(let i=0;i<8;i++){const b=a-FH+FH*2*(i+.5+(rnd(i+seed)-.5)*.5)/8,r=k-26*rnd(i+seed+20);if(r<14)continue;c.globalAlpha=cl((FR-k)/50);line([[x+Math.cos(b)*Math.max(12,r-22),y+Math.sin(b)*Math.max(12,r-22)],[x+Math.cos(b)*r,y+Math.sin(b)*r]],sweet?'rgba(190,105,40,.35)':'rgba(70,60,52,.32)',6);curd(x+Math.cos(b)*r,y+Math.sin(b)*r,5+3*rnd(i+seed+40),sweet);c.globalAlpha=1}};
+const jet=(x,y,a,t,sweet)=>{const R=9*M;for(let i=0;i<6;i++){const k=(t-i*.09)*230;if(k<12||k>R)continue;const b=a+(rnd(i+7)-.5)*.13;c.globalAlpha=cl((R-k)/40);curd(x+Math.cos(b)*k,y+Math.sin(b)*k,6.5-i*.5,sweet);c.globalAlpha=1}};
+
+const S=[
+['a','滚撞','直径约 0.9 米。红线只画到第一次撞栏，约半秒就出手。最高约每秒 24 米，十来米的距离眨眼就到；弹满三次才急刹，然后晕住。','特效：身后一道茶色水痕，很快干掉；每次撞栏震落一圈露水和碎蛋壳；急刹时冒一小团茶雾。',5.2,t=>{rails();box(...ST,'#6d7a72');const g=.55,u=t-g;
+ if(t<g)line([EP[0],EP[1]],red(t/g),22);let s=0;if(u>0)s=u<ET?u*V0:ES+EL[3]*(1-(1-pr(u,ET,ET+.6))**3);
+ if(u>0){const pts=[];for(let q=0;q<9;q++)pts.push(eat(Math.max(0,s-q*13)));if(u<ET+.7)for(let q=1;q<9;q++)line([pts[q-1],pts[q]],`rgba(122,72,38,${.42*(1-q/9)})`,15-q)}
+ let acc=0;for(let i=0;i<3;i++){acc+=EL[i];const k=(u-acc/V0)/.45;bits(EP[i+1][0],EP[i+1][1],k,14,46,['#9cc3c8','#dfeef0','#6f4328'],i*9);if(k>0&&k<1)ring(EP[i+1][0],EP[i+1][1],8+34*k,`rgba(110,160,168,${1-k})`,2)}
+ const p=u>0?eat(s):[E0[0]-Math.cos(EA)*5*pr(t,0,g),E0[1]-Math.sin(EA)*5*pr(t,0,g)];bits(p[0],p[1],(u-ET-.2)/.9,10,26,['#c9ab8c','#e6d6c4'],60);egg(p,t,u<ET+.75?s/8+(u<0?t*16:0):t*3,u<ET+.5);
+ if(u>ET+.75)for(let i=0;i<3;i++)disc(p[0]+Math.cos(t*5+i*2.1)*14,p[1]-17+Math.sin(t*5+i*2.1)*4,2.3,'#d6a52f');const L=eat(1e9);me(walk(t,[[.1,172,166],[.5,140,118],[2.6,140,118],[3.5,L[0]-22,L[1]+20]]),t>3.5,t)}],
+['b','正面免伤','朝向两侧各 105 度由饼盾承担，从背后 150 度打到本体。盾上的裂纹越打越多，碎掉那一下不伤本体。','特效：挡下时溅芝麻和一圈面粉；打中背后掉雪白饼芯；盾碎时裂成几大块带焦边的饼，向前崩开。',6.4,t=>{const x=240,y=165,B=[[0,.3],[-95,1],[165,1.8],[60,2.6],[-150,3.4],[20,4.2]];let sh=1,bd=1;
+ B.forEach(([d,s],i)=>{const a=d*Math.PI/180,f=Math.abs(d)<=105,stop=f?27:16,k=pr(t,s,s+.55);if(t>=s+.55){f?sh-=i===5?.9:.22:bd-=.18}if(t>s&&k<1){const r=mix(150,stop,k);line([[x+Math.cos(a)*(r+20),y+Math.sin(a)*(r+20)],[x+Math.cos(a)*r,y+Math.sin(a)*r]],'#1f5f6b',5)}
+  bits(x+Math.cos(a)*stop,y+Math.sin(a)*stop,(t-s-.55)/.5,f?10:14,f?26:34,f?['#f6ecd2','#e8dcc0']:['#fffdf6','#f3e7cd','#e0a890'],i*13);if(t>s+.55&&t<s+1.15)word(f?'盾挡下':'打到本体',x+Math.cos(a)*78,y+Math.sin(a)*70+4,f?'#2f7480':'#b23b2a')});
+ const broke=t>4.75;gk(x-(broke?6*Math.sin(pr(t,4.75,5.2)*Math.PI):0),y,0,{up:!broke,crack:cl(Math.floor((1-sh)*4.6),0,3)});if(broke)for(let i=0;i<6;i++){const k=pr(t,4.75,5.5),a=-1.2+i*.48;c.globalAlpha=1-pr(t,5.3,6);fan(x+28+Math.cos(a)*70*k,y+Math.sin(a)*70*k,13,a+k*3,.5,'#c4924a');c.globalAlpha=1}
+ bar(x+112,y+62,broke?0:sh,'#c4924a');word('饼盾',x+76,y+69);bar(x+112,y+78,bd,'#b23b2a');word('本体',x+76,y+85)},[1.65,232,172]],
+['b','顶盾冲锋','宽约 1.9 米，方向锁死，慢慢冲到撞上东西为止。躲开后追着背后打。第二遍演示被冻住：冰雕照样往前冲。','特效：盾前推着一道面粉弧，脚下拖两条白印；撞停时饼渣往前喷；冰雕冲锋一路掉冰屑。',13,t0=>{const fz=t0>6.5,t=t0%6.5;rails();box(414,120,34,86,'#6d7a72');const x=mix(90,372,pr(t,.8,3.7)),run=t>.8&&t<3.7,ice=fz&&t>1.5;
+ if(t<.8)box(90,162-23,324,46,red(t/.8));if(run){c.globalAlpha=.6;line([[x-20,154],[Math.max(90,x-110),154]],'#f4ede0',4);line([[x-20,172],[Math.max(90,x-110),172]],'#f4ede0',4);c.globalAlpha=1;ring(x+8,162,30+Math.sin(t*22)*2,'rgba(248,243,230,.9)',5,-.9,.9);if(ice)for(let i=0;i<6;i++)disc(x-26-((t*60+i*19)%90),150+rnd(i)*26,2,'#a9d6e6')}
+ bits(398,162,(t-3.7)/.7,18,50,['#f6ecd2','#c4924a','#fffaf0'],5);gk(x,162,0,{up:1,mad:run||t<.8,ice});if(ice)word('冻住了，还在冲',x,226,'#3b7f96');
+ me(walk(t,fz?[[.3,230,162],[.9,170,96],[1.35,112,140],[2.2,150,60],[5.9,240,60]]:[[.3,230,162],[.95,206,104],[1.8,150,140],[3.7,330,162],[5.2,338,162]]),fz?t>1.15&&t<1.6:t>1.8&&t<5.3,t)}],
+['b','举盾砸地','身前一块圆，直径约 4.4 米。砸下以后盾嵌在地里，正面也能打到本体，直到它把盾拔起来重新举好。','特效：砸中的圆里石缝积水一齐跳起，饼渣和芝麻向外飞一圈；拔盾时扯出几缕热气。',6.2,t=>{const x=180,y=162,cx=230,R=53,up=t<1||t>4.5;if(t<1)disc(cx,y,R,red(t));const k=pr(t,1,1.55);if(k>0&&k<1){disc(cx,y,R,`rgba(70,88,92,${.42*(1-k)})`);ring(cx,y,R*(.35+.65*k),`rgba(160,200,206,${1-k})`,6)}bits(cx,y,(t-1)/.7,34,R+14,['#9cc3c8','#eef6f6','#c4924a','#f6ecd2'],3);
+ gk(x,y,0,{up:t>4.5,mad:t<1});if(t<1){const z=pr(t,.1,.7);cake(x+14,y-10*z,18+9*z)}else if(t<4.5){cake(cx-4,y,24);ring(cx-4,y,28,'rgba(50,60,62,.5)',2)}if(t>1.1&&t<4.5)word('没有正面护盾',x,y+52,'#b23b2a');if(t>4.5)word('护盾回来了',x,y+66,'#2f7480');for(let i=0;i<3;i++)if(t>3.9&&t<4.6)line([[cx-14+i*12,y-14-20*pr(t,3.9,4.6)],[cx-10+i*12,y-26-24*pr(t,3.9,4.6)]],'rgba(255,255,255,.7)',3);
+ me(walk(t,[[.1,232,170],[.7,300,232],[1.5,300,232],[2.1,203,188],[4.1,203,188],[4.7,262,244]]),t>2.1&&t<4.2,t)},[1.5,222,172]],
+['b','盾碎以后：铁锅头槌','转身、走路都变快，连着短冲刺撞人，每次约 2.6 米，伤害比顶盾冲锋低。现在四面都能打。','特效：低头时铁锅闪一下光；冲刺带两道短墨线；撞空后铁锅“当”地震一圈。',5,t=>{rails();const pts=[[120,220],[196,158],[282,196],[228,100]],ts=[.55,1.9,3.25],ppos=walk(t,[[.3,190,160],[.7,244,120],[1.5,262,190],[2,298,236],[2.9,236,112],[3.4,160,120],[4.2,206,84]]);let x=pts[0][0],y=pts[0][1],a=0;
+ ts.forEach((s,i)=>{const A=pts[i],B=pts[i+1];if(t>s-.45)a=Math.atan2(B[1]-A[1],B[0]-A[0]);if(t>s-.45&&t<s)line([A,B],red(pr(t,s-.45,s)),30);const k=pr(t,s,s+.3);if(k>0){x=mix(A[0],B[0],ez(k));y=mix(A[1],B[1],ez(k))}if(t>s&&t<s+.6){const f=1-pr(t,s+.25,s+.6);for(const q of[-9,9])line([[A[0]-Math.sin(a)*q,A[1]+Math.cos(a)*q],[x-Math.sin(a)*q,y+Math.cos(a)*q]],`rgba(45,58,62,${.5*f})`,4)}const h=(t-s-.3)/.45;if(h>0&&h<1)ring(x+Math.cos(a)*10,y+Math.sin(a)*10,10+22*h,`rgba(70,80,84,${1-h})`,2)});
+ gk(x,y,a,{mad:ts.some(s=>t>s-.45&&t<s+.3)});me(ppos,t>4.1,t)}],
+['d','对泼','各朝对方泼一个约 80 度的大扇形，连泼两拨，穿过对方再飞约 5 米。中间的上下两侧和扇形外最安全，也能从豆花块的空隙钻过去。','特效：甜的拖琥珀糖丝，咸的拖酱色水线，夹着紫菜和虾皮；两拨在中间撞出双色浪花；落地就散，不留痕迹。',5.4,t=>{const a=[142,160],b=[338,160];if(t<1.1){const k=red(t/1.1);fan(...a,FR,0,FH,k);fan(...b,FR,Math.PI,FH,k)}[[1.1,0],[1.75,40]].forEach(([s,q])=>{wave(...a,0,t-s,1,q);wave(...b,Math.PI,t-s,0,q+15);bits(240,160,(t-s-.5)/.6,20,62,['#fbf8f0',SW,SA],q)});
+ const sw=Math.max(...[1.1,1.75].map(s=>t>s-.08?1-pr(t,s+.1,s+.5):0));bowl(...a,1,0,{sw,mad:t<2});bowl(...b,0,Math.PI,{sw,mad:t<2});me(walk(t,[[.2,240,176],[.9,240,38],[2.9,240,38],[3.8,312,140]]),t>3.8,t)}],
+['d','朝玩家泼','吵完一起回头。一前一后各泼一道窄弹道，宽约 1.4 米、长约 9 米，横着走一步就能让开。','特效：几块豆花排成一串飞过来，像甩出去的一条水袖。',4.8,t=>{const a=[110,90],b=[130,246],p1=[340,160],p2=[330,104],p3=[392,140],P=walk(t,[[.9,...p1],[1.3,...p2],[2,...p2],[2.45,...p3]]),aa=Math.atan2(p1[1]-a[1],p1[0]-a[0]),ab=Math.atan2(p2[1]-b[1],p2[0]-b[0]);
+ const lane=(o,an,k)=>{c.save();c.translate(...o);c.rotate(an);box(14,-17,9*M-14,34,red(k));c.restore()};if(t>.3&&t<1.1)lane(a,aa,pr(t,.3,1.1));if(t>1.3&&t<2.1)lane(b,ab,pr(t,1.3,2.1));jet(...a,aa,t-1.1,1);jet(...b,ab,t-2.1,0);bowl(...a,1,aa,{sw:t>1.05?1-pr(t,1.3,1.8):0,mad:t>.3&&t<1.3});bowl(...b,0,ab,{sw:t>2.05?1-pr(t,2.3,2.8):0,mad:t>1.3&&t<2.3});me(P)}],
+['d','对泼途中打败一只','甜的先倒下，咸的愣一秒，马上转头盯住你。从此只用窄弹道，不再对泼。','特效：倒下的那只豆花摊成一朵花再散掉；剩下那只头顶的虾皮全竖起来。',5.6,t=>{const a=[142,160],b=[338,160],die=1.6;if(t<1.1){const k=red(t/1.1);fan(...a,FR,0,FH,k);fan(...b,FR,Math.PI,FH,k)}wave(...a,0,t-1.1,1,0);wave(...b,Math.PI,t-1.1,0,15);const P=walk(t,[[.3,108,196],[3.1,108,196],[3.5,150,256]]),an=Math.atan2(196-160,108-338);
+ if(t<die)bowl(...a,1,0,{sw:t>1.02?1-pr(t,1.2,1.6):0,mad:t<1.3});else{const k=pr(t,die,die+.9);for(let i=0;i<7;i++)if(k<1){c.globalAlpha=1-k;curd(a[0]+Math.cos(i*.9)*30*ez(k),a[1]+Math.sin(i*.9)*30*ez(k),8*(1-k*.5),1);c.globalAlpha=1}}
+ if(t>die&&t<die+1)word('愣住一秒',b[0],b[1]-28);if(t>die+1&&t<die+1.8){c.save();c.translate(...b);c.rotate(an);box(14,-17,10*M-14,34,red(pr(t,die+1,die+1.8)));c.restore()}jet(...b,an,t-die-1.8,0);const mad=t>die+1&&t<die+2;bowl(...b,0,t<die+.9?Math.PI:an,{sw:t>1.02&&t<1.6?1-pr(t,1.2,1.6):t>die+1.74?1-pr(t,die+2,die+2.5):0,mad:mad||t<1.3});if(t>die&&t<die+1)for(let i=-1;i<2;i++)line([[b[0]+i*6,b[1]-16],[b[0]+i*9,b[1]-23]],'#d98a6a',2);me(P,t>.5&&t<die,t)}]];
+const V=S.map(([g,n,cap,fx,len,draw,z])=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<canvas width="960" height="640"></canvas><div><b>${n}</b><p>${cap}</p><p class="fx">${fx}</p></div>`;document.getElementById(g).append(d);return{x:d.firstChild.getContext('2d'),len,draw,z:z||[1,W/2,H/2]}});
+function frame(v,t){c=v.x;c.setTransform(2,0,0,2,0,0);c.globalAlpha=1;c.fillStyle='#d9ded6';c.fillRect(0,0,W,H);const[z,x,y]=v.z;c.translate(W/2,H/2);c.scale(z,z);c.translate(-x,-y);v.draw(t);c.setTransform(2,0,0,2,0,0);line([[26,H-24],[26+M*z,H-24]],'#26302f',2);word('1 米',26+M*z/2,H-30)}
+let hold=null;function paint(now){V.forEach((v,i)=>frame(v,hold?hold[i]:now/1000%v.len));requestAnimationFrame(paint)}requestAnimationFrame(paint);
+</script></body></html>

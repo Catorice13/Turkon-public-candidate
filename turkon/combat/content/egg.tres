@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EggDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/egg_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/foes/egg.gd" id="4"]
+
+[sub_resource type="Resource" id="Ram"]
+script = ExtResource("3")
+shape = 7
+open_tick = 34
+close_tick = 334
+width = 0.9
+damage = 13.0
+knockback = 0.9
+
+[sub_resource type="Resource" id="Roll"]
+script = ExtResource("2")
+id = &"roll"
+label = "滚撞"
+gesture = "spin"
+strikes = Array[ExtResource("3")]([SubResource("Ram")])
+commit_tick = 34
+total_ticks = 424
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("4")
+id = &"egg"
+look = &"egg"
+label = "咕噜茶叶蛋"
+description = "卤了一整夜，壳上全是裂纹。一看见人就缩起脚，咕噜噜地滚过来。"
+effect = "沿直线滚撞，碰到墙和摊位按镜面弹开。弹满三次急刹，原地晕住。"
+role = "shooter"
+max_hp = 46.0
+radius = 0.45
+weight = 1.1
+poise = 2.0
+speed = 2.3
+attacks = Array[ExtResource("2")]([SubResource("Roll")])
+attack_range = 12.0
+keep_range = Vector2(3.5, 7.5)
+rest_ticks = Vector2i(40, 70)
+steady_ticks = 150

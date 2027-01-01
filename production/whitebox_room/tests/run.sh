@@ -11,6 +11,9 @@ one() {
 one names class_names_test &
 one combat combat_test &
 one enemy enemy_test &
+one egg egg_test &
+one guokui guokui_test &
+one douhua douhua_test &
 one qingtuan qingtuan_test &
 one goo goo_test &
 one bowl bowl_test &

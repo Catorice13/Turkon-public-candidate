@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>早市普通敌人：招式俯视动图</title>
+<style>
+body{margin:0 auto;max-width:1080px;padding:24px;background:#e9ece6;color:#26302f;font:15px/1.55 "Microsoft YaHei",sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 10px}p{margin:0;max-width:62em}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:#f7f8f4;border:1px solid #cbd2ca;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;aspect-ratio:3/2}.card div{padding:9px 12px 12px}.card b{font-size:16px}
+.pick{font-size:13px;color:#96412f;margin-left:8px}.card p{font-size:14px;margin-top:2px}
+</style></head><body>
+<h1>早市普通敌人：招式俯视动图</h1>
+<p>从正上方看的示意，只表示范围、先后和怎么躲，不代表最终外观和数值。未批准。</p>
+<div class="key"><span><i style="background:#1f5f6b;border-radius:50%"></i>玩家</span><span><i style="background:#b98a4a;border-radius:50%"></i>敌人</span><span><i style="background:#dd6a55"></i>出手前的预警</span><span><i style="background:#3d4a4c"></i>真正伤人</span><span><i style="background:#a9c6c8"></i>水</span><span><i style="background:#6d7a72"></i>石栏、摊位</span></div>
+<h2>1.0 档</h2><div class="grid" id="a"></div><h2>1.25 档</h2><div class="grid" id="b"></div>
+<script>
+const W=300,H=200,T=Math.PI*2;let c;
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),pr=(t,a,b)=>cl((t-a)/(b-a)),ez=k=>k*k*(3-2*k),mix=(a,b,k)=>a+(b-a)*k;
+const along=(pts,k)=>{let L=[],s=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);s+=d}let d=cl(k)*s;for(let i=0;i<L.length;i++){if(d<=L[i]||i==L.length-1){const q=cl(d/L[i]);return[mix(pts[i][0],pts[i+1][0],q),mix(pts[i][1],pts[i+1][1],q)]}d-=L[i]}};
+// 按时间表走：[[时刻,x,y],...]
+const walk=(t,ks)=>{if(t<=ks[0][0])return[ks[0][1],ks[0][2]];for(let i=1;i<ks.length;i++)if(t<ks[i][0]){const k=ez(pr(t,ks[i-1][0],ks[i][0]));return[mix(ks[i-1][1],ks[i][1],k),mix(ks[i-1][2],ks[i][2],k)]}const e=ks[ks.length-1];return[e[1],e[2]]};
+const disc=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,T);c.fill()};
+const ring=(x,y,r,f,w=2)=>{c.strokeStyle=f;c.lineWidth=w;c.beginPath();c.arc(x,y,r,0,T);c.stroke()};
+const line=(pts,f,w,dash)=>{c.strokeStyle=f;c.lineWidth=w;c.lineJoin=c.lineCap='round';c.setLineDash(dash||[]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.setLineDash([])};
+const box=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+const red=k=>`rgba(221,80,60,${.16+.34*k})`,ink=a=>`rgba(45,58,62,${a})`;
+const me=([x,y],o={})=>{disc(x,y,8,'#1f5f6b');disc(x,y,3.5,'#e9f2ee');if(o.hit)ring(x,y,13,'#1f5f6b',2)};
+const foe=(x,y,r=12,f='#b98a4a',mad)=>{disc(x,y,r,f);disc(x-3.5,y-2,1.7,'#26302f');disc(x+3.5,y-2,1.7,'#26302f');if(mad)ring(x,y,r+2,'#cc3d2c',2)};
+const water=(x,y,w,h)=>{box(x,y,w,h,'#a9c6c8');c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;for(let i=y+12;i<y+h;i+=22){c.beginPath();c.moveTo(x+w*.2,i);c.lineTo(x+w*.8,i);c.stroke()}};
+const rail=(x,y,w,h)=>box(x,y,w,h,'#6d7a72');
+const dizzy=(x,y,t)=>{for(let i=0;i<3;i++)disc(x+Math.cos(t*5+i*2.1)*14,y-15+Math.sin(t*5+i*2.1)*4,2.2,'#d6a52f')};
+const qb=(a,b,d,k)=>[(1-k)**2*a[0]+2*(1-k)*k*b[0]+k*k*d[0],(1-k)**2*a[1]+2*(1-k)*k*b[1]+k*k*d[1]];
+const arc=(a,b,d)=>Array.from({length:21},(_,i)=>qb(a,b,d,i/20));
+const S=[
+['a','入味茶叶蛋',1,'撞栏折返，路线提前画全。站进折线的夹角里。',5,t=>{water(0,0,W,20);rail(0,20,W,6);box(238,120,40,36,'#6d7a72');
+ const P=[[48,160],[140,40],[222,147]],k=pr(t,1.1,2.5);if(t<1.1)line(P,red(t/1.1),24);
+ const p=walk(t,[[.3,94,100],[1,140,120],[3,140,120],[3.6,195,142]]),e=along(P,ez(k));if(k>0&&k<1)line([along(P,Math.max(0,ez(k)-.16)),e],ink(.35),15);
+ foe(e[0],e[1],12,'#8b5a35',t<2.5);if(t>2.5)dizzy(e[0],e[1],t);me(p,{hit:t>3.7&&t%.4<.2})}],
+['a','抱团冰花锅贴',1,'横条很宽但很浅。左右跑不掉，退一步或穿过去。',4.2,t=>{const d=pr(t,1.1,1.25),back=pr(t,3.2,3.7);if(t<1.1)box(62,76,176,46,red(t/1.1));
+ if(t>1.1&&t<1.6)box(62,76,176,46,ink(.5*(1-pr(t,1.1,1.6))));const y=52+18*(d-back);box(64,y+8,172,7+30*(d-back),'#e0b04e');for(let i=0;i<4;i++)foe(86+i*43,y,17,'#d9b27a',t<1.1);
+ me(walk(t,[[.2,150,100],[.9,150,146],[1.7,150,146],[2.2,150,126]]),{hit:t>2.3&&t<3.2&&t%.4<.2})}],
+['a','合不拢烧卖',0,'第一团落脚下，后两团顺着你跑的方向追。拐弯就好。',4.2,t=>{const X=[128,172,216];box(74,70,22,60,'#6d7a72');
+ X.forEach((x,i)=>{const a=.5+i*.35,b=1.4+i*.35;if(t>a&&t<b){disc(x,100,20,red(pr(t,a,b)));const k=pr(t,a,b);disc(mix(42,x,k),100-Math.sin(k*Math.PI)*62,6,'#f3eee0');ring(mix(42,x,k),100-Math.sin(k*Math.PI)*62,6,'#8d7a5a',1)}if(t>b&&t<b+.35)disc(x,100,20,ink(.55*(1-pr(t,b,b+.35))))});
+ foe(42,100,14,'#dcb867',t<2.1);me(walk(t,[[.4,128,100],[1.15,158,100],[1.7,158,50]]))}],
+['a','一口小馄饨',1,'直接飘过水道。圆环外面安全，贴着身体也安全。',5,t=>{water(96,0,52,H);rail(92,0,4,H);rail(148,0,4,H);const x=mix(40,205,ez(pr(t,0,1.7))),y=100+Math.sin(t*3)*4;
+ const R=(f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,62,0,T);c.arc(x,y,27,0,T,true);c.fill()};if(t>1.7&&t<2.7)R(red(pr(t,1.7,2.7)));if(t>2.7&&t<3.2)R(ink(.5*(1-pr(t,2.7,3.2))));
+ disc(x,y,16+3*Math.sin(t*4),'rgba(240,226,205,.85)');foe(x,y,8,'#e39a86',t>1.7&&t<2.7);me(walk(t,[[1.8,252,118],[2.5,225,106]]),{hit:t>3.1&&t%.4<.2})}],
+['a','葱油花卷',0,'两片弯弹在你原来的位置会合。往前走，别左右闪。',4,t=>{const A=[46,100],D=[240,100],B=[143,-30],E=[143,230];
+ if(t<1)[B,E].forEach(m=>line(arc(A,m,D),red(t),12));const k=pr(t,1,2.3);if(k>0&&k<1)[B,E].forEach((m,i)=>{const p=qb(A,m,D,k);line([qb(A,m,D,Math.max(0,k-.12)),p],'#86a24f',5);disc(p[0],p[1],8,'#6f8f3c')});
+ if(t>2.3&&t<2.7)disc(240,100,16,ink(.5*(1-pr(t,2.3,2.7))));foe(46,100,14,'#e6d3a6',t<1);me(walk(t,[[.4,240,100],[1.6,150,100],[2.6,76,100]]))}],
+['a','定胜糕',0,'给一个同伴壮胆，那只就打不断了。先打它，或拉开距离。',5,t=>{const cut=t>3.1,bx=mix(128,158,ez(pr(t,.8,2)));box(64,26,18,46,'#6d7a72');
+ if(t>.6&&!cut){line([[42,56],[bx,112]],`rgba(222,110,140,${.55+.35*Math.sin(t*12)})`,4);ring(bx,112,19,'#de6e8c',3)}foe(bx,112,15,'#eadfc8',!cut&&t%1.6<.8);
+ if(t<3.9){foe(42,56,11,'#e58ca0');if(t>3)ring(42,56,18*pr(t,3,3.9)+10,ink(.4),2)}me(walk(t,[[.5,205,118],[1.3,184,114],[1.9,184,114],[2.9,72,84]]),{hit:(t>1.3&&t<1.9||t>2.9&&t<3.8)&&t%.3<.15})}],
+['b','硬核锅盔',1,'正面减伤，被顶到栏杆上才受伤。绕到背后，或引它拍饼。',6,t=>{water(276,0,24,H);rail(270,0,6,H);const x=mix(50,160,pr(t,.3,2.6)),s=t>3.5&&t<5.3;if(t>2.6&&t<3.5)disc(x+34,100,33,red(pr(t,2.6,3.5)));if(t>3.5&&t<3.9)disc(x+34,100,33,ink(.55*(1-pr(t,3.5,3.9))));
+ foe(x,100,17,'#efe2c2',t>2.6&&t<3.5);if(s){disc(x+34,100,23,'#c79a55');ring(x+34,100,23,'#8b6330',2)}else{c.fillStyle='#c79a55';c.beginPath();c.ellipse(x+21,100,8,28,0,0,T);c.fill();for(let i=-1;i<2;i++)disc(x+22,100+i*13,2,'#f4ead0')}
+ me(walk(t,[[.5,118,100],[2.4,212,100],[2.7,212,100],[3.3,190,42],[3.9,138,68]]),{hit:t>4&&t<5.4&&t%.35<.17})}],
+['b','流油咸鸭蛋',1,'住在栏外的水上。横渡整间房，最后卡在对面栏杆上。',6.4,t=>{water(0,0,38,H);water(262,0,38,H);rail(38,0,5,H);rail(257,0,5,H);const y=mix(30,112,ez(pr(t,0,1.4)));let x=18;if(t>1.4)x=mix(18,10,pr(t,1.4,2.3));if(t>2.4)x=mix(10,255,ez(pr(t,2.4,3.1)));if(t>5.6)x=mix(255,284,pr(t,5.6,6));
+ if(t>1.4&&t<2.4)box(43,94,214,36,red(pr(t,1.4,2.4)));if(t>2.4&&t<3.5)box(43,98,Math.max(0,x-43),28,ink(.35*(1-pr(t,2.9,3.5))));if(t<2.4)for(let i=1;i<4;i++)ring(x,y-i*7*(t<1.4),12+i*3,'rgba(255,255,255,.5)',1);
+ disc(x,y,16,'#dfe8e2');ring(x,y,16,'#9fb3ab',2);foe(x,y,10,'#e98a2e',t>1.4&&t<2.4);if(t>3.1&&t<5.6)dizzy(x,y,t);me(walk(t,[[1.5,150,112],[2.1,150,62],[3.1,150,62],[3.9,228,104]]),{hit:t>4&&t<5.5&&t%.35<.17})}],
+['b','甜咸豆花',0,'两碗互泼，不瞄你。别站在两碗中间。',5,t=>{const a=[mix(70,56,pr(t,0,1)),50],b=[mix(225,246,pr(t,0,1)),152];if(t>.6&&t<1.7)line([a,b],red(pr(t,.6,1.7)),26);const k=pr(t,1.7,2.1);if(k>0&&t<2.7){const f=1-pr(t,2.2,2.7);c.globalAlpha=f;line([a,[mix(a[0],b[0],k/2),mix(a[1],b[1],k/2)]],'#9c4a2f',13);line([b,[mix(b[0],a[0],k/2),mix(b[1],a[1],k/2)]],'#4a4038',13);c.globalAlpha=1}
+ [[a,'#9c4a2f'],[b,'#4a4038']].forEach(([p,f])=>{disc(p[0],p[1],16,'#f6f2e6');ring(p[0],p[1],16,f,4);disc(p[0]-4,p[1]-1,1.8,'#26302f');disc(p[0]+4,p[1]-1,1.8,'#26302f')});me(walk(t,[[.8,150,100],[1.4,112,142],[2.3,112,142],[3.1,214,166]]),{hit:t>3.2&&t%.35<.17})}],
+['b','阳春面',1,'倒影沿你走过的路再走一遍。别回头，别原地打转。',7,t=>{const P=s=>{const q=s*.95+2.2;return[150+Math.cos(q)*92,112+Math.sin(q)*56]};box(128,96,44,30,'#6d7a72');if(t>.9&&t<5.6){const g=P(Math.max(0,t-1.5)),tr=[];for(let s=Math.max(0,t-1.5);s<t;s+=.1)tr.push(P(s));if(tr.length>1)line(tr,'rgba(31,95,107,.28)',3,[3,6]);disc(g[0],g[1],17,'#a9c6c8');ring(g[0],g[1],17,'#cc3d2c',2);disc(g[0],g[1],8,ink(.75));line([[g[0],g[1]],[g[0],g[1]+12]],ink(.45),5)}if(t>5.6&&t<6.2){const g=P(4.1);ring(g[0],g[1],17+22*pr(t,5.6,6.2),`rgba(90,140,145,${1-pr(t,5.6,6.2)})`,3)}
+ disc(150,34,18,'#f2ead2');ring(150,34,18,'#6b8a90',3);foe(150,34,11,'#ead9a0',t<.9);const last=P(4.9),p=t<4.9?P(t):[mix(last[0],176,ez(pr(t,4.9,5.4))),mix(last[1],50,ez(pr(t,4.9,5.4)))];me(p,{hit:t>5.4&&t%.35<.17})}],
+['b','五花大绑粽',0,'松绳落地就是预警。蹲下是顺绳飞过来，后仰是把绳绷直。',6.4,t=>{water(112,0,54,H);rail(108,0,4,H);rail(166,0,4,H);rail(284,0,6,H);const A=[48,56],B=[282,150],far=[262,142],sl=[];for(let i=0;i<=20;i++){const k=i/20;sl.push([mix(A[0],B[0],k),mix(A[1],B[1],k)+Math.sin(k*Math.PI*3)*9*(1-pr(t,1.5,1.6))])}
+ if(t>.5&&t<1.6)line([A,B],red(pr(t,.5,1.6)),22);let e=A;if(t>1.6)e=along([A,far],ez(pr(t,1.6,2.3)));if(t>.3&&t<2.3)line(t<1.6?sl:[e,B],'#8a7347',3);if(t>1.6&&t<2.6)line([A,e],ink(.35*(1-pr(t,2.1,2.6))),16);
+ if(t>3.3){const Q=[62,62];if(t<4.6)line([far,Q],red(pr(t,3.3,4.6)),16);if(t>4.6&&t<5)line([far,Q],ink(.7*(1-pr(t,4.6,5))),12);line([far,Q],'#8a7347',t>4.6?4:2)}
+ c.fillStyle='#5d7f4b';c.beginPath();for(let i=0;i<3;i++)c.lineTo(e[0]+Math.cos(i*T/3-.5)*19,e[1]+Math.sin(i*T/3-.5)*19);c.fill();foe(e[0],e[1],9,'#7c9c62',t>.5&&t<1.6||t>3.3&&t<4.6);me(walk(t,[[.6,214,122],[1.4,220,74],[3.5,206,118],[4.3,216,70]]))}],
+['b','一条肠粉',0,'闪过卷头以后别停在粉皮上，不然会被卷到它面前。',5.6,t=>{const out=ez(pr(t,1,1.7)),back=ez(pr(t,3,3.9)),L=200*(out-back);if(t<1)box(62,82,200,36,red(t));if(L>1){box(62,84,L,32,'#f4f1e6');for(let i=14;i<L;i+=26)line([[62+i,86],[58+i,114]],'rgba(150,140,115,.35)',1);disc(62+L,100,9,'#dcd5c0');if(t<1.7||t>3)ring(62+L,100,13,ink(.8),4)}
+ const jar=t<3?170:Math.min(170,Math.max(84,62+L-12));disc(jar,100,7,'#8d6f55');foe(44,100,16,'#f0ece0',t<1||t>2.7&&t<3);if(t>3.9&&t<4.3)disc(88,100,22,ink(.55*(1-pr(t,3.9,4.3))));me(walk(t,[[.3,212,100],[.9,212,146],[4.3,212,146],[5,96,126]]),{hit:t>5&&t%.35<.17})}]];
+const V=S.map(([g,n,pick,cap,len,draw])=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<canvas width="600" height="400"></canvas><div><b>${n}</b>${pick?'<span class="pick">推荐先做</span>':''}<p>${cap}</p></div>`;document.getElementById(g).append(d);return{x:d.firstChild.getContext('2d'),len,draw}});
+const at=new URLSearchParams(location.search).get('t');
+function paint(now){for(const v of V){c=v.x;c.setTransform(2,0,0,2,0,0);c.fillStyle='#d9ded6';c.fillRect(0,0,W,H);v.draw(at===null?now/1000%v.len:+at)}if(at===null)requestAnimationFrame(paint)}
+requestAnimationFrame(paint);
+</script></body></html>

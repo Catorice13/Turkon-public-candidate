@@ -29,8 +29,8 @@ func _initialize() -> void:
 		var near := false
 		var red := false
 		var released := false
-		# 有开场的首领要先演完才出招。
-		for i in 275 + def.opening_ticks:
+		# 有开场的首领要先演完才出招；空场里没有墙，滚撞和冲锋要走满全程才收势。
+		for i in maxi(275, def.attacks[0].total_ticks + 120) + def.opening_ticks:
 			battle.step([])
 			view.present(Kit.Battle.DT)
 			var state := view.edge.current

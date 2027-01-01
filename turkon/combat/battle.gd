@@ -771,7 +771,8 @@ func _beam(run: AttackRun, s: StrikeDef, index: int) -> void:
 			if target.alive() and covers.call(target.global_position, target.radius()):
 				deal(target, target.global_position - facing, def.damage * run.power, def.knockback, def.poise, {
 					"action": run.id, "strike": index, "weapon": run.weapon_id,
-					"source": run.source, "owner": owner, "deed": run.deed, "safe_ticks": s.safe_ticks})
+					"source": run.source, "owner": owner, "deed": run.deed, "safe_ticks": s.safe_ticks,
+					"contact": touch_point(from, to, target.global_position, def.radius + target.radius())})
 	if owner.team == &"foes" and _dodge_open():
 		_graze(covers)
 
@@ -967,9 +968,19 @@ static func _in_way(shot: Shot, from: Vector3, to: Vector3, at: Vector3, body: f
 	return along >= -reach and along <= from.distance_to(to) + reach and absf(away.dot(heading.cross(Vector3.UP))) <= shot.def.span * 0.5 + body
 
 
+## 沿 from → to 过来的东西，最先碰到 at 处目标的是哪一点。命中信息里的 contact 就是它，正面免伤的敌人靠它认方向。
+static func touch_point(from: Vector3, to: Vector3, at: Vector3, reach: float) -> Vector3:
+	var way := from.direction_to(to)
+	var along := (at - from).dot(way)
+	var aside := (from + way * along).distance_squared_to(at)
+	return from + way * clampf(along - sqrt(maxf(reach * reach - aside, 0.0)), 0.0, from.distance_to(to))
+
+
 ## 直接打中一个目标：结算伤害，再从他背后喷出后续的弹。
 func _land(shot: Shot, victim: Node3D, from: Vector3) -> void:
-	deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), _shot_info(shot))
+	var info := _shot_info(shot)
+	info["contact"] = from if shot.def.arc_height > 0.0 or shot.def.span > 0.0 else touch_point(from, shot.at, victim.global_position, shot.def.radius + victim.radius())
+	deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), info)
 	if shot.def.back_shot != null:
 		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, shot.def.back_spread_deg, shot.owner):
 			_inherit(child, shot)

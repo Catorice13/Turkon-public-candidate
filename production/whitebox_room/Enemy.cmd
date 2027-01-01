@@ -3,10 +3,11 @@ setlocal
 echo   1. Bun       2. Dumpling    3. Milk
 echo   4. Soy       5. Youtiao     6. Lasagna
 echo   7. Ice cream 8. Chocolate   9. Bubble tea
+echo   E. Tea egg   G. Guokui      D. Douhua pair
 echo   0. Qingtuan (boss)
 echo   Q. Qingtuan, second phase only
 echo   S. Four Sushi (boss, belt sushi shop)
-choice /c 1234567890QS /n /m "Choose opponent [0-9, Q, S]: "
+choice /c 1234567890QSEGD /n /m "Choose opponent [0-9, E, G, D, Q, S]: "
 set "pick=%errorlevel%"
 if "%pick%"=="1" set "foe=bun"
 if "%pick%"=="2" set "foe=jiao"
@@ -20,6 +21,9 @@ if "%pick%"=="9" set "foe=tea"
 if "%pick%"=="10" set "foe=qingtuan"
 if "%pick%"=="11" set "foe=qingtuan2"
 if "%pick%"=="12" goto sushi
+if "%pick%"=="13" set "foe=egg"
+if "%pick%"=="14" set "foe=guokui"
+if "%pick%"=="15" set "foe=douhua"
 if defined foe call "%~dp0Play.cmd" foe=%foe% %*
 exit /b
 

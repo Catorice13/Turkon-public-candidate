@@ -77,8 +77,14 @@ var _room_ticks := 0
 var _bouts := {}
 var _windows := {}
 var _slipped := {}
+## 早市第二批的敌人：哪次出手打中过人。出手编号 → 哪一招。没打中过的就算被躲开。
+var _open_throws := {}
+## 锅盔的盾挡下几次、碎了几次，茶叶蛋弹了几次。
+var _plates := {}
 ## 每招打掉的是什么，写进日志的说法。
 const CUTS := {&"小鱼籽": "打爆", &"大鱼籽": "打爆", &"甩头飞片": "打落", &"滚核保龄": "打回", &"果核对攻": "打回", &"转盘合击 · 果核": "打回", &"转盘合击 · 飞片": "打落"}
+## 这几只和泗寿司一样，每招分开数出手、命中和被躲开。
+const COUNTED: Array[StringName] = [&"egg", &"guokui", &"sweet_douhua", &"salty_douhua"]
 const HOWS := {&"slices": "打落飞片", &"big_roe": "头上打爆大鱼籽", &"shades": "认出真身", &"crash": "引到场边翻板", &"bowl": "果核打回去撞到它", &"duel": "赢下对攻"}
 
 func open(target: Node3D, options: PackedStringArray, seed_used: int) -> void:
@@ -285,6 +291,13 @@ func step(events: Array, logic_ms: float) -> void:
 					line("打回去的果核撞到 %s，剩 %.0f 血" % [e.target.def.label, e.target.hp])
 			&"fooled":
 				line("第 %d 次打中假的影分身" % e.nth)
+			&"plate_broken":
+				line("%s 的饼盾碎了，本体剩 %.0f 血" % [e.foe.def.label, e.foe.hp])
+				_plates["broken"] = _plates.get("broken", 0) + 1
+			&"bounce":
+				_plates["bounce"] = _plates.get("bounce", 0) + 1
+			&"shocked":
+				line("对泼时倒下一只，%s 愣 %.1f 秒" % [e.foe.def.label, e.ticks / 60.0])
 			&"broken":
 				if e.foe is Sushi:
 					_opening(e.foe, "破韧", e.ticks)
@@ -319,6 +332,11 @@ func step(events: Array, logic_ms: float) -> void:
 					_moves[e.run.id] = e.run.def.label
 					if e.run.owner is Sushi:
 						_bout(e.run.def.label, "thrown")
+					elif e.run.owner.def.id in COUNTED:
+						var move := StringName("%s·%s" % [e.run.owner.def.label, e.run.def.label])
+						_bout(move, "thrown")
+						_bout(move, "missed")
+						_open_throws[e.run.id] = move
 					if _moves.size() > 200:
 						_moves.erase(_moves.keys()[0])
 			&"hit":
@@ -357,8 +375,12 @@ func step(events: Array, logic_ms: float) -> void:
 func _hit(e: Dictionary) -> void:
 	if e.target is Fighter and is_instance_valid(e.get("owner")) and e.owner is Sushi:
 		_against(e)
+	elif e.target is Fighter and _open_throws.has(e.get("action", 0)):
+		_counted(e)
 	if not e.dealt:
 		return
+	if e.has("plate"):
+		_plates["blocked"] = _plates.get("blocked", 0) + 1
 	_first("命中数字（%s）" % ("武器" if e.by == &"" else "道具"))
 	if e.target is Fighter:
 		_add(e.target, "hurt")
@@ -394,9 +416,24 @@ func _against(e: Dictionary) -> void:
 		_slipped[key] = _room_ticks
 
 
-func _bout(move: StringName, what: String) -> void:
+## 茶叶蛋、锅盔、豆花的一下。出手时先算“没打中”，真打中人了再划掉，所以走开躲掉的也算躲开。
+func _counted(e: Dictionary) -> void:
+	var move: StringName = _open_throws[e.action]
+	if e.dealt:
+		_bout(move, "landed")
+		if move != &"" and not _slipped.has([e.action, "hit"]):
+			_slipped[[e.action, "hit"]] = 0
+			_bout(move, "missed", -1)
+	elif e.target.dodging():
+		var key := [e.action, e.target.slot]
+		if not _slipped.has(key):
+			_bout(move, "slipped")
+		_slipped[key] = _room_ticks
+
+
+func _bout(move: StringName, what: String, by := 1) -> void:
 	var row: Dictionary = _bouts.get_or_add(move, {})
-	row[what] = row.get(what, 0) + 1
+	row[what] = row.get(what, 0) + by
 
 
 func _opening(foe: Node3D, what: String, ticks: int) -> void:
@@ -467,13 +504,20 @@ func _write_sheet(title: String) -> void:
 			n.call("moved"), n.call("both"), n.call("came"), n.call("cleared"), n.call("stung")])
 	for move: StringName in _bouts:
 		var row: Dictionary = _bouts[move]
+		if row.has("missed"):
+			line("  %s：出手 %d，打中人 %d 下，整招被躲开 %d 次（冲刺穿过 %d 次）" % [move, row.get("thrown", 0), row.get("landed", 0), row.missed, row.get("slipped", 0)])
+			continue
 		line("  %s：出手 %d，命中 %d，被冲刺躲开 %d%s" % [move, row.get("thrown", 0), row.get("landed", 0), row.get("slipped", 0),
 			"，被%s %d" % [CUTS[move], row.get("cut", 0)] if CUTS.has(move) else ""])
-	if not _bouts.is_empty():
+	if not _plates.is_empty():
+		line("  茶叶蛋反弹 %d 次；锅盔的盾挡下 %d 次、碎 %d 次" % [_plates.get("bounce", 0), _plates.get("blocked", 0), _plates.get("broken", 0)])
+	if _bouts.values().any(func(row: Dictionary) -> bool: return not row.has("missed")):
 		line("  窗口：%s" % ("，".join(_windows.keys().map(func(what: String) -> String: return "%s %d 次" % [what, _windows[what]])) if not _windows.is_empty() else "一次也没有"))
 	_bouts.clear()
 	_windows.clear()
 	_slipped.clear()
+	_plates.clear()
+	_open_throws.clear()
 	_sheet.clear()
 	_duel.clear()
 	_room_ticks = 0

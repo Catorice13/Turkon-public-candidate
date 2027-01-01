@@ -460,6 +460,13 @@ func _react() -> void:
 					camera.shake(0.18)
 			&"sushi_down", &"crash":
 				camera.shake(0.16)
+			&"bounce":
+				camera.shake(0.045)
+			&"plate_broken":
+				camera.shake(0.14)
+			&"charge_stop":
+				if e.crashed:
+					camera.shake(0.10)
 			&"topping_off", &"enraged", &"roe_burst":
 				camera.shake(0.12)
 			&"juice_burst", &"pit_back", &"parry":

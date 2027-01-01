@@ -94,10 +94,15 @@ func _draw() -> void:
 		for i in chiefs.size():
 			_chief(chiefs[i], i)
 	for foe in session.battle.foes:
-		if foe.def.rank != FoeDef.Rank.BOSS and foe.solid() and (foe.hp < foe.def.max_hp or foe.state == foe.State.BROKEN) and foe.state != foe.State.ENTER:
+		var second: float = foe.second_bar() if foe.has_method("second_bar") else -1.0
+		if foe.def.rank != FoeDef.Rank.BOSS and foe.solid() and (foe.hp < foe.def.max_hp or foe.state == foe.State.BROKEN or (second >= 0.0 and second < 1.0)) and foe.state != foe.State.ENTER:
 			var at := camera.unproject_position(foe.global_position + Vector3.UP * 1.25 * maxf(foe.def.radius * 2.0, 1.0))
 			draw_rect(Rect2(at.x - 26, at.y, 52, 5), Color(0, 0, 0, 0.35))
 			draw_rect(Rect2(at.x - 26, at.y, 52 * foe.hp / foe.def.max_hp, 5), Color("cf4a35"))
+			if second >= 0.0:
+				# 锅盔的饼盾，自己一条血。
+				draw_rect(Rect2(at.x - 26, at.y - 6, 52, 4), Color(0, 0, 0, 0.35))
+				draw_rect(Rect2(at.x - 26, at.y - 6, 52 * second, 4), Color("d9a14c"))
 			if foe.tough():
 				PoiseBar.draw(self, Rect2(at.x - 26, at.y + 7, 52, 2.5), foe, _clock)
 	# 打首领时上方让给血条。

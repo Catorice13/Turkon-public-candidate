@@ -7,7 +7,7 @@ const StrikeDef = preload("res://combat/data/strike_def.gd")
 const FoeView = preload("../view/foe_view.gd")
 const Effects = preload("../view/effects_view.gd")
 const Models = preload("../view/models.gd")
-const DEFS := ["bun", "chocolate", "ice", "jiao", "lasagna", "milk", "soy", "stick", "tea", "qingtuan", "qingtuan_bowl", "xiao_qingtuan"]
+const DEFS := ["bun", "chocolate", "ice", "jiao", "lasagna", "milk", "soy", "stick", "tea", "egg", "guokui", "douhua", "salty_douhua", "qingtuan", "qingtuan_bowl", "xiao_qingtuan"]
 ## 波跟在砸地后面，提示随砸地那一下播完；水镜花生的红圈在水面上，等它冒出来才算出手；叫小的出来不伤人。
 const APART := [StrikeDef.Shape.WAVE, StrikeDef.Shape.SEED, StrikeDef.Shape.SUMMON]
 const S := Foe.State

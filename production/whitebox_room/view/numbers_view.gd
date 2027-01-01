@@ -2,7 +2,7 @@ extends Node3D
 ## 飘起来的伤害数字和短词，循环使用。只读战斗事件，与命中同一步出现。
 ## 武器伤害是墨色大字、白边；道具触发的伤害是青色小字，排在右侧。
 
-enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD }
+enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE }
 
 const Fighter = preload("res://combat/fighter.gd")
 const MAX_LABELS := 96
@@ -23,6 +23,8 @@ const STYLES := {
 	Look.GOLD: [Color("ffcf3d"), Color("5b3a08"), 46, 1.20],
 	Look.HEAL: [Color("8fe07a"), INK, 42, 0.90],
 	Look.WORD: [Color("d6f0ff"), INK, 44, 0.90],
+	# 打在锅盔的饼盾上，不是打在它身上。
+	Look.PLATE: [Color("d9a14c"), Color("4a2e12"), 38, 0.55],
 }
 
 var _labels: Array[Label3D] = []
@@ -56,6 +58,8 @@ func _init() -> void:
 func damage(e: Dictionary) -> void:
 	var look := Look.WEAPON if e.by == &"" else Look.TRIGGER
 	var amount: float = e.amount
+	if e.has("plate"):
+		look = Look.PLATE
 	if e.target is Fighter:
 		look = Look.HURT
 		amount = e.lost
@@ -138,7 +142,7 @@ func _put(at: Vector3, text: String, look: Look) -> int:
 ## 预热用：每种字号把会用到的字先画一遍。
 func show_off(at: Vector3) -> void:
 	for look: Look in STYLES:
-		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+金完美闪避破韧盾", look)
+		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+金完美闪避破韧盾碎", look)
 
 
 func rest() -> void:
