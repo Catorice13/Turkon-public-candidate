@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## 谁先响：3 破韧、掉料、爆火、打飞、对攻；2 抬手的提示；1 出手和落地；0 小颗粒。位子满了，后来的只能顶掉不比自己重要的。
 ## 抬手的提示在响时，零碎的声音和环境声自动让一让。提示的长度正好到出手那一步，招被打断它也立刻收住。
-## 所有判断都按步数算，不看播放器，所以没有声卡时也照样能检查。声音本身由 production/audio/source/sushi_foley.py 合成。
+## 所有判断都按步数算，不看播放器，所以没有声卡时也照样能检查。声音本身由 production/audio/source/sushi_foley_r2.py 做，
+## 主体都是实物录音。同一招连着响几声时只差一点点快慢，不拿音高排队，不然又成了一串提示音。
 
 const Foley = preload("../room_props/foley.gd")
 const Session = preload("res://rooms/floor_session.gd")
@@ -29,7 +30,8 @@ const CATCH_GAP := 14
 ## 每米小几分贝、最多小多少，按轻重分。提示隔着整间店也要听得见。
 const FAR := [Vector2(1.10, 20.0), Vector2(0.70, 13.0), Vector2(0.30, 6.0), Vector2(0.30, 6.0)]
 ## 整体再加减多少，按轻重分。
-const LEVEL := [-5.0, -2.5, 1.5, 0.0]
+## 提示要压过战斗音乐的失真吉他，所以比别的高一截。
+const LEVEL := [-5.0, -2.5, 3.5, 0.0]
 ## 提示在响、大动静在响时，各档让多少。
 const YIELD_TELL := [-5.0, -1.0, 0.0, 0.0]
 const YIELD_BIG := [-7.0, -4.0, -2.0, 0.0]
@@ -49,12 +51,16 @@ const CASTS := {
 	&"charge": "eel_charge", &"ride_waves": "eel_wave", &"bombs": "avocado_lob", &"bowl": "avocado_bowl", &"ride_pit": "avocado_bowl",
 }
 ## 打在身上时，每只多一层自己的材质，压得很低。
-const FLESH := {&"mango_sushi": "mango_pop", &"roe_sushi": "roe_pop", &"eel_sushi": "eel_brake", &"avocado_sushi": "avocado_lob"}
+const FLESH := {&"mango_sushi": "mango_pop", &"roe_sushi": "roe_pop", &"eel_sushi": "eel_dab", &"avocado_sushi": "avocado_lob"}
 const HELLO := {&"mango_sushi": "hello_mango", &"roe_sushi": "hello_roe", &"eel_sushi": "hello_eel", &"avocado_sushi": "hello_avocado"}
 const BIG := ["broken", "topping", "rage", "thrown", "pose", "won", "avocado_duel", "avocado_core", "avocado_return", "avocado_parry", "roe_burst", "eel_surge", "eel_slam", "eel_crash"]
-const SMALL := ["mango_pop", "mango_catch", "mango_turn", "roe_pop", "avocado_knock", "dome_hit", "twinkle", "hop", "land", "eel_brake", "lamp", "crouch", "flap", "case"]
-## 一直响着的底声：[平时多大]。
-const LOOPS := ["belt_loop", "tank_loop", "ride_loop", "roe_chase_loop", "eel_surf_loop", "fire_loop"]
+const SMALL := ["mango_pop", "mango_catch", "mango_turn", "roe_pop", "avocado_knock", "dome_hit", "twinkle", "hop", "land", "eel_brake", "eel_dab", "lamp", "crouch", "flap", "case"]
+## 上餐铃：亮相前几步先轻轻摇起来，亮相那步重重一下接着摇，跃下之前余音已经退下去。
+## 短开场和跳过时摇不完，跃下前几步一把捂住。
+const BELL_LEAD := 20
+const BELL_HUSH := 10
+## 一直响着的底声。
+const LOOPS := ["room_air_loop", "belt_loop", "tank_loop", "ride_loop", "roe_chase_loop", "eel_surf_loop", "fire_loop"]
 
 class Voice:
 	var player: AudioStreamPlayer2D
@@ -76,6 +82,8 @@ class Loop:
 	var speed := 1.0
 	var at := Vector3.ZERO
 	var level := 0.0
+	## 现在实际多大，一点点挪到 level，进出战斗时不会一下子掉下去。
+	var shown := 0.0
 
 class Seen:
 	var state := -1
@@ -287,9 +295,9 @@ func _happen(e: Dictionary) -> void:
 			later(10, "won", _middle)
 		&"cast":
 			if CASTS.has(e.move):
-				# 一串里一颗比一颗高，听得出数到第几颗。
+				# 一串里一颗比一颗重一点。
 				var nth := roundi((e.foe.run.clock - e.foe.run.def.first_open()) / 10.0) if e.move == &"string" and e.foe.run != null else 0
-				play(CASTS[e.move], e.at, 0.0, 1.0 + 0.07 * nth)
+				play(CASTS[e.move], e.at, 0.5 * nth, 1.0 + 0.02 * nth)
 			elif e.move == &"duel":
 				play("avocado_duel", e.at)
 		&"slam":
@@ -301,7 +309,7 @@ func _happen(e: Dictionary) -> void:
 				play("mango_guard", e.at, 2.0)
 				play("land", e.at, 6.0)
 		&"encore_beat":
-			play("mango_beat", e.foe.global_position, 1.5, 1.0 + 0.045 * int(e.beat))
+			play("mango_beat", e.foe.global_position, 1.0 + 0.4 * int(e.beat), 1.0 + 0.015 * int(e.beat))
 		&"slice_down":
 			play("mango_pop", e.at, 4.0)
 		&"roe_pop":
@@ -317,13 +325,13 @@ func _happen(e: Dictionary) -> void:
 		&"pit_burst":
 			play("avocado_core", e.at)
 		&"pit_bounce":
-			play("avocado_knock", e.at, 3.0, 1.0 + 0.35 * float(e.heat))
+			play("avocado_knock", e.at, 3.0 + 2.0 * float(e.heat), 1.0 + 0.12 * float(e.heat))
 		&"pit_break":
 			play("avocado_break", e.at)
 		&"pit_back":
-			play("avocado_return", e.at, 0.0, 1.0 + 0.09 * int(e.get("returns", 0)))
+			play("avocado_return", e.at, minf(0.4 * int(e.get("returns", 0)), 2.0), minf(1.0 + 0.025 * int(e.get("returns", 0)), 1.12))
 		&"parry":
-			play("avocado_parry", e.at, 0.0, 1.0 + 0.09 * int(e.returns))
+			play("avocado_parry", e.at, minf(0.4 * int(e.returns), 2.0), minf(1.0 + 0.025 * int(e.returns), 1.12))
 		&"crash":
 			play("eel_crash", e.at)
 		&"slick":
@@ -362,7 +370,7 @@ func _happen(e: Dictionary) -> void:
 					play("dome_hit", e.at, 5.0)
 
 
-## 开场演出：每一声都对着画面上的那一步。跳过时不把漏掉的一股脑放出来，只留亮相那一下。
+## 开场演出：每一声都对着画面上的那一步。跳过时不把漏掉的一股脑放出来，只留铃响。
 func _perform() -> void:
 	var arena := _place.arena
 	var now := arena.clock
@@ -374,7 +382,7 @@ func _perform() -> void:
 	var marks := arena.marks()
 	if now - before > 3 and before >= 0:
 		for voice in voices:
-			if voice.key == "slide_in":
+			if voice.key in ["slide_in", "pose_lead"]:
 				voice.closing = true
 		play("pose", corner)
 		return
@@ -382,14 +390,20 @@ func _perform() -> void:
 	var each := Place.EACH_ON if full else 4
 	for i in Place.BossShop.GROUPS:
 		if now == Place.FIRST_ON + each * i:
-			play("lamp", _place.global_position.lerp(corner, float(i) / (Place.BossShop.GROUPS - 1)), 3.0, 0.92 + 0.05 * i)
+			play("lamp", _place.global_position.lerp(corner, float(i) / (Place.BossShop.GROUPS - 1)), 3.0, 0.97 + 0.015 * i)
 	if now == Opening.SLIDE[arena.play].x:
 		play("slide_in", corner, 2.0, 1.0 if full else 1.7)
 	for k in Opening.LINE.size():
 		if now == Opening.LIDS[arena.play][k]:
-			play("dome_open", corner, 0.0, 0.94 + 0.05 * k)
+			play("dome_open", corner, 0.0, 0.96 + 0.025 * k)
 			play(HELLO[Opening.LINE[k]], corner, 3.0)
-	if now == Opening.POSE[arena.play]:
+	if now == marks.y - BELL_HUSH:
+		for voice in voices:
+			if voice.key == "pose" and _tick - voice.started < 40:
+				voice.closing = true
+	if full and now == Opening.POSE[arena.play] - BELL_LEAD:
+		play("pose_lead", corner)
+	elif now == Opening.POSE[arena.play]:
 		play("pose", corner)
 	elif now == marks.x:
 		play("crouch", corner, 4.0)
@@ -434,7 +448,7 @@ func _watch(battle: Node) -> void:
 		was.perched = one.perched()
 		# 芒果的料长回来，全场又有了减伤，轻轻应一声。
 		if one.guarding() and not was.guarding and one.state != one.State.OPENING:
-			play("mango_guard", at, -7.0, 1.12)
+			play("mango_guard", at, -7.0, 1.06)
 		was.guarding = one.guarding()
 		_follow(one, was)
 		if one.has_method("rushing") and (one.rushing() or one.cresting()):
@@ -453,9 +467,9 @@ func _watch(battle: Node) -> void:
 		elif foe is Bomb and foe.state_ticks == foe.boss.def.bomb_fly_ticks:
 			play("avocado_fuse_wind", foe.global_position)
 		elif foe is BigRoe and foe.alive() and not foe.on_head() and not foe.leaving:
-			# 越追越快，音就越爬越高。
+			# 越追越快，滚得也越急越响。
 			var fast := inverse_lerp(foe.boss.def.big_from, foe.boss.def.big_top, foe.speed())
-			_hum("roe_chase_loop", foe.global_position, 1.0 + 5.0 * fast, 0.85 + 0.95 * fast)
+			_hum("roe_chase_loop", foe.global_position, 1.0 + 5.0 * fast, 0.85 + 0.6 * fast)
 
 
 func _follow(one: Node3D, was: Seen) -> void:
@@ -473,7 +487,7 @@ func _follow(one: Node3D, was: Seen) -> void:
 		for k in one.def.spray_volleys:
 			var when: int = run.def.first_open() + one.def.spray_every * k
 			if was.clock < when and run.clock >= when:
-				play("roe_spray", one.global_position, 0.0, 1.0 + 0.08 * k)
+				play("roe_spray", one.global_position, 0.7 * k, 1.0 + 0.02 * k)
 	elif run.def.id == &"charge_again" and was.clock < run.def.first_open() and run.clock >= run.def.first_open():
 		play("eel_charge", one.global_position, 0.0, 1.1)
 	was.clock = run.clock
@@ -490,10 +504,12 @@ func _hum(key: String, at: Vector3, db: float, speed: float) -> void:
 func _ambience(battle: Node) -> void:
 	var party: RefCounted = battle.encounter
 	var fighting: bool = party != null and _place.arena.clock < 0
+	# 抽风、冷柜、几桌人说话。打起来退到后面，打完再慢慢回来。
+	_hum("room_air_loop", _middle, -5.0 if fighting else 4.0, 1.0)
 	if _place.pace > 0.02:
-		_hum("belt_loop", _middle, -5.0 if fighting else 2.0, lerpf(0.55, 1.0, _place.pace))
+		_hum("belt_loop", _middle, -4.0 if fighting else 4.0, lerpf(0.55, 1.0, _place.pace))
 		loops["belt_loop"].goal = _place.pace
-	_hum("tank_loop", BossStage.TANK, 3.0, 1.0)
+	_hum("tank_loop", BossStage.TANK, 0.0 if fighting else 4.0, 1.0)
 	if party != null and party.part == party.Part.RIDE:
 		_hum("ride_loop", _middle, 0.0, 1.0)
 
@@ -533,11 +549,12 @@ func _settle() -> void:
 			_mix(voice)
 	for key: String in loops:
 		var loop: Loop = loops[key]
+		loop.shown = move_toward(loop.shown, loop.level, 0.25 if loop.shown > loop.level else 0.08) if loop.gain > 0.0 else loop.level
 		loop.gain = move_toward(loop.gain, loop.goal, 0.06)
 		if listening and loop.gain > 0.0:
 			var away := loop.at - _middle
 			away.y = 0.0
-			hums.append([_tick, key, linear_to_db(loop.gain) + loop.level - minf(maxf(away.length() - 2.0, 0.0) * 0.9, 24.0) + _yield[0] * 0.6, loop.speed, _side(loop.at)])
+			hums.append([_tick, key, linear_to_db(loop.gain) + loop.shown - minf(maxf(away.length() - 2.0, 0.0) * 0.9, 24.0) + _yield[0] * 0.6, loop.speed, _side(loop.at)])
 		if loop.player == null:
 			continue
 		if loop.gain <= 0.0:
@@ -547,7 +564,7 @@ func _settle() -> void:
 		off.y = 0.0
 		var middle := loop.player.get_viewport_rect().size * 0.5
 		loop.player.position = middle + Vector2.RIGHT * _side(loop.at) * middle.x * 0.8
-		loop.player.volume_db = linear_to_db(loop.gain) + loop.level - minf(maxf(off.length() - 2.0, 0.0) * 0.9, 24.0) + _yield[0] * 0.6
+		loop.player.volume_db = linear_to_db(loop.gain) + loop.shown - minf(maxf(off.length() - 2.0, 0.0) * 0.9, 24.0) + _yield[0] * 0.6
 		loop.player.pitch_scale = lerpf(loop.player.pitch_scale, loop.speed, 0.15)
 		if not loop.player.playing:
 			loop.player.play()

@@ -335,8 +335,9 @@ def start(font, bars):
 
 # ---- 几段 ----
 def near(font):
-    """走近水池。前 4 秒只有水声，然后音乐慢慢渗进来。16 小节一圈。"""
-    late = 6  # 循环点放在音乐完全进来以后
+    """走近水池。前 4 秒只有水声，然后伴奏慢慢渗进来，扬琴最后才从水对面飘过来。16 小节一圈。
+    第一圈是渐入，从第二圈的开头起循环。"""
+    late = 22
     s = start(font, 16 + late)
     total = (16 + late) * BAR * E8
     lap = 16 * BAR * E8
@@ -352,15 +353,25 @@ def near(font):
     for n in range(16 + late):
         groove(s, n * BAR, n, ("Dm", "Dm", "Bb", "Bb", "Dm", "Dm", "C", "C")[n % 8], LOW, "静")
     # 主旋律的头几个音，放慢一倍，像刚睡醒
-    for b, m, d in ((4, 77, 6), (4.75, 79, 2), (5, 77, 4), (5.5, 74, 8),
-                    (9, 69, 4), (9.5, 74, 6), (10.25, 72, 2), (10.5, 74, 6), (12, 77, 6), (12.75, 79, 2), (13, 77, 4), (13.5, 74, 8), (17, 69, 4), (17.5, 74, 6), (18.25, 72, 2), (18.5, 74, 6), (20, 77, 6), (20.75, 79, 2), (21, 77, 4), (21.5, 74, 4)):
-        s.play("lead", YANGQIN, b * BAR, m + LOW, d, 78, tail=0.9)
+    tune = ((4, 77, 6), (4.75, 79, 2), (5, 77, 4), (5.5, 74, 8), (9, 69, 4), (9.5, 74, 6), (10.25, 72, 2), (10.5, 74, 6),
+            (12, 77, 6), (12.75, 79, 2), (13, 77, 4), (13.5, 74, 8), (17, 69, 4), (17.5, 74, 6), (18.25, 72, 2), (18.5, 74, 6))
+    # 第一圈的扬琴：先只有句尾落下来的那一声，第二句开始才说完整，越来越近
+    first = [(5.5, 74, 8, 44), (9.5, 74, 6, 48), (10.5, 74, 6, 52)] + [(b, m, d, 58 + (b - 12) * 2.2) for b, m, d in tune if b >= 12]
+    again = [(b + lap, m, d, 78) for lap in (16, 32) for b, m, d in tune if b + lap < 16 + late]
+    for b, m, d, vel in first + again:
+        s.play("lead", YANGQIN, b * BAR, m + LOW, d, int(vel), tail=0.9)
         s.notes.append((b * BAR, d, m + LOW))
-    into = np.clip((np.arange(s.n) / SR - 4.0) / 2.6, 0, 1) ** 1.5
-    for k in ("lead", "arp", "pad"):
+    sec = np.arange(s.n) / SR
+    into = np.clip((sec - 4.0) / 5.0, 0, 1) ** 1.5
+    for k in ("arp", "pad"):
         s.bus[k] = s.bus[k] * into
+    # 远的声音高频先没掉：开头是闷的，走近了才亮
+    close = np.clip((sec / (BAR * E8) - 5) / 15, 0, 1)
+    dull = np.stack([band(c, 80, 1500) for c in s.bus["lead"]])
+    s.bus["lead"] = dull * (1 - close) + s.bus["lead"] * close
+    s.bus["lead"] *= 0.45 + 0.55 * close
     levels = {**SOFT, "lead": -20.0, "arp": -25.0, "pad": -29.0, "amb": -25.0}
-    return s, mix(s, levels, (6, 16), -27.0, ((0, .9),)), (16, 16 + late)
+    return s, mix(s, levels, (22, 32), -27.0, ((0, 2.4), (6, 2.4), (20, .9))), (16, 16 + late)
 
 
 def one(font):

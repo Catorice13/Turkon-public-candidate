@@ -14,6 +14,9 @@ const SkipHint = preload("view/skip_hint.gd")
 const EdgeMark = preload("view/edge_mark.gd")
 const Foley = preload("../room_props/foley.gd")
 const Sound = preload("sound.gd")
+const Deck = preload("../music/deck.gd")
+const Score = preload("music.gd")
+const Phase = preload("res://rooms/battle_room.gd").Phase
 const SUSHI := BossStage.SUSHI
 
 var place: BossPlace
@@ -23,6 +26,9 @@ var mark := EdgeMark.new()
 ## 玩家的声音，和寿司、店里的声音。
 var foley := Foley.new()
 var sound := Sound.new()
+## 音乐，走自己的总线。不出声或跑检查时是空的。
+var deck: Deck
+var score: Score
 var _stood := {}
 
 
@@ -63,6 +69,12 @@ func _begin(options: PackedStringArray) -> void:
 	sound.setup(self, session, place, opening, foley, silent)
 	if not live:
 		return
+	if not silent:
+		deck = Deck.new()
+		add_child(deck)
+		deck.setup(Score.FILES)
+		score = Score.new(deck)
+		hud.help += "\n音乐：- 小声 · = 大声 · M 关掉或打开"
 	add_child(play_log)
 	play_log.open(self, options, session.battle.rng.seed)
 	if not "cold" in options:
@@ -165,6 +177,64 @@ func _present_place() -> void:
 		foley.foot(here, here.distance_to(_stood.get(fighter.slot, here)), fighter.slot, "")
 		_stood[fighter.slot] = here
 	sound.frame(camera.shot_mix)
+	_play_music()
+
+
+# --- 音乐 ---------------------------------------------------------------
+
+## 战斗到了哪一步，给音乐看。写法见 music.gd 的 step。
+func moment() -> Dictionary:
+	if session.wiped_ticks >= 0:
+		return {"where": &"lost"}
+	match arena().phase:
+		Phase.IDLE:
+			return {"where": &"shop"}
+		Phase.CLEARED:
+			return {"where": &"won"}
+	if arena().holding():
+		return {"where": &"intro", "clock": arena().clock, "brief": arena().play == arena().Play.BRIEF}
+	var party: RefCounted = session.battle.encounter
+	# 最后一只已经倒下，不等清场就收尾，最后一击才踩得上。
+	if party == null:
+		return {"where": &"won" if arena().wave >= arena().waves.size() and session.battle.foes.is_empty() else &"wait"}
+	if party.beaten.size() >= party.total:
+		return {"where": &"won"}
+	if party.stage.size() == 1 and party.stage[0].enraged:
+		var last: Node3D = party.stage[0]
+		return {"where": &"rage", "who": _player_of(last.def.look), "ultimate": last.run != null and last.state == last.State.ATTACK and (last.run.def == last.def.ultimate or last._finale(last.run.def))}
+	return {"where": &"fight", "down": party.beaten.map(_player_of)}
+
+
+## 谁管哪件乐器：&"mango_sushi" → &"mango"。
+func _player_of(look: StringName) -> StringName:
+	return StringName(String(look).trim_suffix("_sushi"))
+
+
+func _play_music() -> void:
+	if deck == null:
+		return
+	score.step(moment(), session.battle.events)
+	deck.advance(DT)
+	if score.news != "":
+		play_log.line("♪ %s（%s）" % [score.news, score.label()])
+		score.news = ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	super(event)
+	if deck == null or not (event is InputEventKey and event.pressed):
+		return
+	match event.physical_keycode:
+		KEY_F4:
+			if not event.echo:
+				play_log.line("♪ %s" % score.label())
+		KEY_M:
+			if not event.echo:
+				deck.muted = not deck.muted
+				hud.say("音乐 关" if deck.muted else "音乐 开")
+		KEY_MINUS, KEY_EQUAL:
+			deck.volume = clampf(deck.volume + (2.0 if event.physical_keycode == KEY_EQUAL else -2.0), -31.0, 3.0)
+			hud.say("音乐 %+d 分贝" % roundi(deck.volume))
 
 
 ## 这里不摆木桩。

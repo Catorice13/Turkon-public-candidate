@@ -83,9 +83,11 @@ func _table(line: PackedVector2Array, loop: bool, door: Vector2, outer: float) -
 	belt.name = "Belt"
 	add_child(belt)
 	belt.build(line, loop, paint, door, outer)
-	see.adopt(belt.quartz)
+	for skin in belt.skins:
+		see.adopt(skin)
 	for node: GeometryInstance3D in belt.find_children("*", "GeometryInstance3D", true, false):
-		node.layers = 1 | PLACE_LAYER
+		# 会走的碟子不进反射探头：探头只拍一次，拍进去就成了不动的倒影。地上实时的倒影照常有。
+		node.layers = 1 if node.has_meta(&"moving") else 1 | PLACE_LAYER
 
 
 ## 台下那道冷光照在镜面地上的一点亮。

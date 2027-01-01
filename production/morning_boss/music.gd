@@ -32,7 +32,7 @@ const BURST := 2.5
 ## 两个阶段的第 0 小节各在文件的第几秒。二阶段迸出来以后先有两小节齐奏重击。
 const ORIGIN := {&"one": WAKE, &"two": BURST + 2.0 * BAR}
 const FILES := {
-	&"near": [DIR + "near.ogg", 8.0, 4.0],
+	&"near": [DIR + "near.ogg", 22.0 * BAR, 4.0],
 	&"one": [DIR + "one.ogg", 52.5, 0.0],
 	&"two": [DIR + "two.ogg", BURST + 38.0 * BAR, 0.0],
 	&"end": [DIR + "end.ogg", -1.0, 0.0],
