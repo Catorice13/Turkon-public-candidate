@@ -25,6 +25,7 @@ var wanted := {
 	"ward": [["seed=3", "cut"], [&"hugger"], "in", func(h: Node) -> bool: return _ringing(h)],
 	"north": [["seed=3", "cut"], [&"still"], "in", func(h: Node) -> bool: return _go(h, Vector3(-4.0, 0, -23.5), 200)],
 	"west": [["seed=3", "cut"], [&"still"], "in", func(h: Node) -> bool: return _go(h, Vector3(-10.0, 0, -15.0), 200)],
+	"south": [["seed=3", "cut"], [&"still"], "in", func(h: Node) -> bool: return _go(h, Vector3(-6.0, 0, -5.9), 200)],
 	"won": [["cut", "seed=3"], [&"still"], "in", func(h: Node) -> bool: return _win(h)],
 }
 var _wait := 0

@@ -2,10 +2,13 @@ extends Node
 ## 放战斗音乐的唱机：一首曲子分成几段文件，在段与段、小节与小节之间接着放。
 ## 音乐走自己的总线，直接送主输出，不经过房间音效的混响；水面回响已经烘在音乐文件里。
 ## 接的时候放两份：旧的几十毫秒里收掉，新的从对应的拍点接上，所以拍子不会断。
+## 一段可以由几条等长的分轨叠成（第 0 条是底子），放的时候能单独把某一条调大调小。
 
 const BUS := &"TurkonMusic"
 ## 同时最多几份：正在放的、正在收的，再留一份余量。
 const VOICES := 3
+## 分轨调到这么小就等于没有。
+const SILENT := -60.0
 
 class Voice:
 	var player: AudioStreamPlayer
@@ -32,19 +35,32 @@ var _lift := {}
 var _voices: Array[Voice] = []
 var _now: Voice
 var _limiter: AudioEffectHardLimiter
+## 每条分轨现在多大、要到多大、每秒变多少，都是分贝：段名 → [[现在, 目标, 快慢], …]
+var _layers := {}
+## 暂时压低多少分贝，和要压到多少。
+var _under := 0.0
+var _under_goal := 0.0
 
 
-## files：段名 → [文件, 从第几秒开始循环（负数是不循环）, 这一段额外加几分贝]。
+## files：段名 → [文件或一串分轨文件, 从第几秒开始循环（负数是不循环）, 这一段额外加几分贝]。
 func setup(files: Dictionary) -> void:
 	for name: StringName in files:
-		var stream := AudioStreamOggVorbis.load_from_file(ProjectSettings.globalize_path(files[name][0]))
+		var row: Array = files[name]
+		var stream: AudioStream
+		if row[0] is Array:
+			var sheaf := AudioStreamSynchronized.new()
+			sheaf.stream_count = row[0].size()
+			_layers[name] = []
+			for i: int in row[0].size():
+				sheaf.set_sync_stream(i, _open(row[0][i], row[1]))
+				_layers[name].append([0.0, 0.0, 0.0])
+			stream = sheaf
+		else:
+			stream = _open(row[0], row[1])
 		if stream == null:
-			push_error("音乐文件打不开：%s" % files[name][0])
 			continue
-		stream.loop = files[name][1] >= 0.0
-		stream.loop_offset = maxf(files[name][1], 0.0)
 		_bank[name] = stream
-		_lift[name] = files[name][2]
+		_lift[name] = row[2]
 	if AudioServer.get_bus_index(BUS) < 0:
 		var index := AudioServer.bus_count
 		AudioServer.add_bus()
@@ -63,6 +79,16 @@ func setup(files: Dictionary) -> void:
 	_apply()
 
 
+func _open(file: String, loop: float) -> AudioStreamOggVorbis:
+	var stream := AudioStreamOggVorbis.load_from_file(ProjectSettings.globalize_path(file))
+	if stream == null:
+		push_error("音乐文件打不开：%s" % file)
+		return null
+	stream.loop = loop >= 0.0
+	stream.loop_offset = maxf(loop, 0.0)
+	return stream
+
+
 func _exit_tree() -> void:
 	for i in AudioServer.get_bus_effect_count(0):
 		if AudioServer.get_bus_effect(0, i) == _limiter:
@@ -76,7 +102,7 @@ func _exit_tree() -> void:
 func _apply() -> void:
 	var index := AudioServer.get_bus_index(BUS)
 	if index >= 0:
-		AudioServer.set_bus_volume_db(index, volume)
+		AudioServer.set_bus_volume_db(index, volume + _under)
 		AudioServer.set_bus_mute(index, muted)
 
 
@@ -100,6 +126,22 @@ func play(name: StringName, from := 0.0, rise := 0.0, fall := 0.06) -> void:
 	_now.player.play(maxf(from, 0.0))
 
 
+## 把某一段的第 i 条分轨在 seconds 秒里调到 db 分贝，SILENT 就是收掉。正在放、正在收的那几份一起变。
+func blend(name: StringName, i: int, db: float, seconds := 0.0) -> void:
+	if not _layers.has(name):
+		return
+	var row: Array = _layers[name][i]
+	if row[1] == db:
+		return
+	row[1] = db
+	row[2] = absf(db - row[0]) / maxf(seconds, 0.001)
+
+
+## 整首暂时压低几分贝，让要紧的提示音透出来；0 是放回去。大约四分之一秒到位。
+func duck(db: float) -> void:
+	_under_goal = db
+
+
 ## 同一段里换个地方接着放。放过了 from 才来接，过头多少，新的那份也往后挪多少。
 func leap(from: float, to: float, fall := 0.06) -> void:
 	play(piece, to + at() - from, 0.0, fall)
@@ -115,6 +157,15 @@ func stop(fall := 0.06) -> void:
 
 
 func advance(delta: float) -> void:
+	if _under != _under_goal:
+		_under = move_toward(_under, _under_goal, 12.0 * delta)
+		_apply()
+	for name: StringName in _layers:
+		for i: int in _layers[name].size():
+			var row: Array = _layers[name][i]
+			if row[0] != row[1]:
+				row[0] = move_toward(row[0], row[1], row[2] * delta)
+				_bank[name].set_sync_stream_volume(i, row[0])
 	for voice in _voices:
 		if voice.level == voice.goal:
 			continue

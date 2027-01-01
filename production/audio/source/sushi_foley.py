@@ -1,4 +1,5 @@
-"""泗寿司首领房的全部音效。离线跑一次，导出到 ../exports/sushi/。用 Earshot 那套环境运行，不是 Godot。
+"""【旧版，已停用】第一版泗寿司音效，设计者嫌电子提示音太重。正在用的是 sushi_foley_r2.py。
+留作对照：跑它只导出到 ../candidates/sushi_r1/，不碰游戏里的声音，也不改清单。用 Earshot 那套环境运行，不是 Godot。
 
 四只各有一种材质，闭着眼也分得开：
   芒果  清亮、多汁：玻璃一样的高音拨片，加一口咬下去的汁水
@@ -17,9 +18,9 @@ from earshot.make import make
 from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).parent))
-from room_foley import RATE, RENDERER, ROOT, band, rms, update_manifest  # noqa: E402
+from room_foley import RATE, RENDERER, ROOT, band, rms  # noqa: E402
 
-EXPORT = ROOT / "production/audio/exports/sushi"
+EXPORT = ROOT / "production/audio/candidates/sushi_r1"
 TICK = 1 / 60
 rng = np.random.default_rng(20261231)
 used = {}
@@ -472,8 +473,6 @@ def run():
             licenses.append([asset, path.name, "", "Turkon", "Original synthesis" + ("; CC0 1.0 source models" if sources else ""), "Yes", "No", "Yes", "2026-12-31",
                              (f"Earshot {RENDERER[:7]} " + " ".join(sources) + "; " if sources else "") + "Turkon offline synthesis"])
             assets.append([asset, "SFX", project, project, path.relative_to(ROOT).as_posix(), RATE, 1, "PCM16 WAV", round(len(y) / RATE, 5), asset, "TechnicalOnly", "Preview", ""])
-    update_manifest(ROOT / "production/manifests/audio_manifest.csv", assets)
-    update_manifest(Path(__file__).with_name("audio_license_manifest.csv"), licenses)
 
 
 if __name__ == "__main__":
