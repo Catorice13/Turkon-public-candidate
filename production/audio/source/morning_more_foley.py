@@ -84,7 +84,7 @@ def rou_swim():
 
 def rou_lurk_wind():
     """停在脚下张开嘴：水往下抽，泡越冒越密，整片水鼓起来。"""
-    dur = 30 * TICK
+    dur = 24 * TICK
     return windup(mix(dur, (warp("drain/gurgle", 1, 0.5, dur, 0.45, 1.0, 1.3, lo=75, hi=1500, wobble=0.15), 0, 0), (warp("whoosh/low", 1, 0.15, dur, 0.5, 1.2, 1.2, lo=45, hi=900), 0, -3),
                       (warp("pot/boil", 0, 1.2, dur, 0.5, 1.1, 1.0, lo=250, hi=2800), 0, -1), *bubbles(0.02, dur - 0.08, -3, -10, 0.09, 0.035, 2600)), 1.2, 0.35)
 
@@ -117,9 +117,9 @@ def rou_flop(k):
 
 def rou_bite_wind():
     """往后一缩，馍盖子嘎吱张开，肉汁在里面拉丝。"""
-    dur = 27 * TICK
-    return windup(mix(dur, (cut("leather/grab", 1, 0, 0.3, 0.6, lo=100, hi=2200), 0.0, -2), (smear(1, 0.3, 0.55), 0.04, 0), (strand(0), 0.12, -7), (strand(2), 0.24, -6), (crust(0, 0.9, 0.16), 0.09, -11),
-                      (crust(2, 1.0, 0.14), 0.25, -10), (paper(0, 0.2), 0.03, -8), (grit(2, 0.8), 0.28, -5), (cut("gasp/breath", 0, 0.08, 0.3, 0.7, lo=120, hi=2000, a=0.06), 0.13, -7)), 0.9, 0.42)
+    dur = 19 * TICK
+    return windup(mix(dur, (cut("leather/grab", 1, 0, 0.3, 0.6, lo=100, hi=2200), 0.0, -2), (smear(1, 0.3, 0.55), 0.04, 0), (strand(0), 0.08, -7), (strand(2), 0.17, -6), (crust(0, 0.9, 0.16), 0.06, -11),
+                      (crust(2, 1.0, 0.14), 0.17, -10), (paper(0, 0.2), 0.03, -8), (grit(2, 0.8), 0.19, -5), (cut("gasp/breath", 0, 0.08, 0.3, 0.7, lo=120, hi=2000, a=0.06), 0.06, -7)), 0.9, 0.42)
 
 
 def rou_bite(k):
@@ -171,12 +171,12 @@ def shreds(a, b, top, fall):
 
 def juan_wind():
     """拧紧身子：皮一道道绷住，越拧越密，脚在石板上碾。"""
-    dur = 37 * TICK
-    layers = [(warp("door/creak", 0, 0.5, dur, 0.28, 0.5, 1.2, lo=120, hi=1700, wobble=0.14), 0, -7), (cut("leather/grab", 1, 0, 0.34, 0.5, lo=90, hi=2000), 0.02, -1), (cut("leather/grab", 0, 0, 0.32, 0.58, lo=90, hi=2200), 0.28, 0),
+    dur = 25 * TICK
+    layers = [(warp("door/creak", 0, 0.5, dur, 0.28, 0.5, 1.2, lo=120, hi=1700, wobble=0.14), 0, -7), (cut("leather/grab", 1, 0, 0.34, 0.5, lo=90, hi=2000), 0.02, -1), (cut("leather/grab", 0, 0, 0.32, 0.58, lo=90, hi=2200), 0.17, 0),
               (mash(1, 0.4, 0.5), 0.05, -5)]
-    for k, at in enumerate(beats(0.03, dur - 0.05, 0.11, 0.035, 0.25)):
+    for k, at in enumerate(beats(0.03, dur - 0.05, 0.085, 0.03, 0.25)):
         layers.append((crackle(k), at, -12 + 7 * at / dur + kit.rng.normal(0, 1.5)))
-    return windup(mix(dur, *layers, (grit(0, 0.8), 0.10, -6), (grit(2, 0.85), 0.36, -4)), 1.1, 0.35)
+    return windup(mix(dur, *layers, (grit(0, 0.8), 0.06, -6), (grit(2, 0.85), 0.24, -4)), 1.1, 0.35)
 
 
 def juan_whirl():

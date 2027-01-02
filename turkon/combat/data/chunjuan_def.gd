@@ -9,7 +9,7 @@ extends "foe_def.gd"
 @export var peel_first := 1.6
 @export var peel_full := 2.6
 ## 前几成时间在加速，后几成在减速。
-@export_range(0.05, 0.5, 0.01) var spin_up := 0.24
+@export_range(0.05, 0.5, 0.01) var spin_up := 0.14
 @export_range(0.05, 0.5, 0.01) var spin_down := 0.14
 ## 打中一个人以后，皮至少再转过几成圈才能再打中他。
 @export_range(0.5, 1.0, 0.01) var lap := 0.85

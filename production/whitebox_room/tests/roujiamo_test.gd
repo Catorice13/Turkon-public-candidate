@@ -35,7 +35,7 @@ func dive(b: Battle, foe: Foe, move := Callable()) -> Dictionary:
 	var log := {"under": 0, "lurk": 0, "hits": [], "moved": 0.0, "out": 0.0, "at": Vector3.ZERO, "ticks": 0, "stands": false}
 	Pen.launch(foe, &"leap")
 	var still := Vector3.INF
-	for i in 400:
+	for i in 600:
 		b.step([move.call(i) if move.is_valid() else null])
 		log.ticks += 1
 		log.under += 1 if foe.under else 0
@@ -73,7 +73,7 @@ func _leap() -> void:
 		return null
 	var got := dive(b, foe, poke)
 	kit.expect(refused[1] > 30 and refused[0] == refused[1] and foe.hp == full, "水下挨的 %d 下全都不算" % refused[1])
-	kit.expect(got.under <= 150 + 31, "水下一共 %d 步" % got.under)
+	kit.expect(got.under >= DEF.least_ticks + DEF.lurk_ticks and got.under <= DEF.least_ticks + DEF.lurk_ticks + 90, "水下一共 %d 步" % got.under)
 	kit.expect(got.out <= 0.6, "从人脚下冒出来，差 %.2f 米" % got.out)
 	kit.expect(got.lurk == DEF.lurk_ticks + 1 and got.moved < 0.001, "停住 %d 步才冲出来，红圈不再动" % got.lurk)
 	kit.expect(got.hits.size() == 1 and got.hits[0] <= 4, "只在出水头几步打中一次：%s" % str(got.hits))
@@ -93,7 +93,7 @@ func _chase() -> void:
 	var got := dive(b, foe, func(_i: int) -> Variant:
 		var p := man.global_position
 		return kit.frame(p.normalized().cross(Vector3.UP) + p.normalized() * (0.4 if p.length() < 4.0 else -0.4)))
-	kit.expect(got.under <= 181, "绕圈跑：水下 %d 步，冒头离人 %.2f 米" % [got.under, got.out])
+	kit.expect(got.under <= DEF.swim_ticks + DEF.lurk_ticks + 30, "绕圈跑：水下 %d 步，冒头离人 %.2f 米" % [got.under, got.out])
 	# 走着不跑的人会被追上。
 	man.global_position = Vector3(3, 0, 0)
 	man.hp = man.def.max_hp

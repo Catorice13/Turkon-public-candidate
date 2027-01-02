@@ -11,11 +11,11 @@ const SASH = preload("../../../enemies/morning_three_more/fx/sash.gdshader")
 ## 离地多高、往前挪、前后倒、左右倒、原地转、高矮、馅往外倒几成、外面的面皮比身子多拧多少、脚步。
 enum { HIGH, SHIFT, PITCH, ROLL, YAW, TALL, SPILL, WRING, STEP, COUNT }
 const WIND := {
-	TALL: [[0, 1.0], [8, 1.05], [24, 0.84], [31, 0.80], [36, 1.08], [44, 1.02]],
-	HIGH: [[0, 0.0], [24, 0.0], [31, 0.0], [36, 0.10], [42, 0.0]],
-	PITCH: [[0, 0.0], [20, -0.10], [30, -0.14], [37, 0.06]],
-	YAW: [[0, 0.0], [5, 0.10], [26, -1.75], [31, -1.95], [37, 0.0]],
-	WRING: [[0, 0.0], [8, 0.0], [29, -0.75], [37, 0.35], [46, 0.0]],
+	TALL: [[0, 1.0], [5, 1.05], [16, 0.84], [21, 0.80], [24, 1.08], [30, 1.02]],
+	HIGH: [[0, 0.0], [16, 0.0], [21, 0.0], [24, 0.10], [29, 0.0]],
+	PITCH: [[0, 0.0], [14, -0.10], [20, -0.14], [25, 0.06]],
+	YAW: [[0, 0.0], [3, 0.10], [18, -1.75], [21, -1.95], [25, 0.0]],
+	WRING: [[0, 0.0], [5, 0.0], [20, -0.75], [25, 0.35], [32, 0.0]],
 }
 ## 面皮拆成几个点，平时垂在背后多长、挂在多高多远的地方。
 const KNOTS := 14
@@ -105,10 +105,10 @@ func pose(foe: Foe, clock: float, gait: float) -> void:
 			if foe.run.clock < open:
 				_read(WIND, foe.run.clock, want)
 				# 拧到头的时候浑身绷着抖。
-				want[ROLL] = 0.035 * sin(foe.run.clock * 2.1) * smoothstep(20.0, 30.0, foe.run.clock) * (1.0 - smoothstep(31.0, 35.0, foe.run.clock))
+				want[ROLL] = 0.035 * sin(foe.run.clock * 2.1) * smoothstep(13.0, 20.0, foe.run.clock) * (1.0 - smoothstep(21.0, 24.0, foe.run.clock))
 				want[YAW] *= side
 				want[WRING] *= side
-				want[STEP] = 0.8 * sin(foe.run.clock * 0.55) * (1.0 - smoothstep(18.0, 26.0, foe.run.clock))
+				want[STEP] = 0.8 * sin(foe.run.clock * 0.55) * (1.0 - smoothstep(12.0, 18.0, foe.run.clock))
 			elif foe.whirling():
 				_spin(foe, want)
 				pace = 1.0

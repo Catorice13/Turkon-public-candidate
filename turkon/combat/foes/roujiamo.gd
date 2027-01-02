@@ -201,18 +201,29 @@ func _swim() -> void:
 	if (away.length() <= def.arrive and swum >= def.least_ticks) or swum >= limit:
 		_rise(target.global_position if away.length() <= def.arrive else global_position)
 		return
+	# 追到了但还没游够：绕着人转圈，像鲨鱼一样先围着。
+	var early: bool = swum < def.least_ticks
+	if early and away.length() < def.circle * 1.6:
+		away = _around(away)
 	if away.length() > 0.05:
 		var turn := heading.signed_angle_to(away.normalized(), Vector3.UP)
 		heading = heading.rotated(Vector3.UP, clampf(turn, -def.swim_turn * DT, def.swim_turn * DT)).normalized()
 		# 对不准就慢下来转，免得绕着人打圈。刚入水时慢慢加速。
 		var pace: float = def.swim_speed * DT * clampf(heading.dot(away.normalized()), 0.25, 1.0) * clampf(0.45 + swum / 30.0, 0.0, 1.0)
-		if not _slip(heading * minf(pace, away.length())) and away.length() < radius() * 2.0:
+		if not _slip(heading * minf(pace, away.length())) and not early and away.length() < radius() * 2.0:
 			# 人贴着墙角，再近就钻到墙里去了。
 			_rise(target.global_position)
 			return
 	facing = heading
 	if swum % 4 == 0 and Footing.stands(battle, global_position, radius() + MARGIN):
 		_shore = global_position
+
+
+## 绕着人转时下一步该朝哪儿游：人身边那一圈上，往前领先一小段。顺着现在的朝向转，不急掉头。
+func _around(away: Vector3) -> Vector3:
+	var out := -away.normalized() if away.length() > 0.05 else -heading
+	var side := signf(out.cross(heading).y)
+	return away + out.rotated(Vector3.UP, (side if side != 0.0 else 1.0) * 0.7) * def.circle
 
 
 ## 不越过墙和栏杆；前面挤不下就往两边偏着走。走不了返回 false。

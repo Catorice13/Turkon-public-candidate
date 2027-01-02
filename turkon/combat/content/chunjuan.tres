@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="Peel"]
 script = ExtResource("3")
 shape = 7
-open_tick = 37
-close_tick = 114
+open_tick = 25
+close_tick = 92
 reach = 2.6
 width = 0.35
 damage = 11.0
@@ -21,8 +21,8 @@ id = &"whirl"
 label = "甩皮旋"
 gesture = "spin"
 strikes = Array[ExtResource("3")]([SubResource("Peel")])
-commit_tick = 37
-total_ticks = 188
+commit_tick = 25
+total_ticks = 166
 lunge = 0.0
 
 [resource]

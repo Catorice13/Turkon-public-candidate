@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>道具转盘</title>
+<style>
+:root{
+  color-scheme:light;
+  --paper:#eceeea; --sheet:#f8f8f4; --ink:#22302f; --soft:#5d6b68; --line:#cdd3cc; --water:#dbe5e4; --seal:#a8402c;
+  --la:#b4472f; --suan:#7d9636; --tian:#c77489; --ku:#73593f; --xian:#467b9a; --yuan:#8b8f86;
+  --kai:"STKaiti","KaiTi","Kaiti SC","Noto Serif SC",serif;
+  --hei:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 var(--hei)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;padding:20px 28px 0;max-width:1240px;margin:0 auto}
+h1{font:400 34px/1.2 var(--kai);margin:0}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{border:0;background:none;padding:8px 14px;border-bottom:2px solid transparent;color:var(--soft)}
+nav button[aria-selected=true]{border-color:var(--seal);color:var(--ink);font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:18px 28px 60px}
+h2{font:400 22px/1.3 var(--kai);margin:0}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;border-top:1px solid var(--line);padding:16px 0 20px}
+.step>b{display:block;font-weight:600;margin-bottom:8px}
+.step p{margin:8px 0 0;color:var(--soft);font-size:13px;min-height:1.65em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--sheet);border-radius:4px;padding:5px 12px;min-height:34px}
+.chip:hover{border-color:var(--soft)}
+.chip[aria-pressed=true]{background:var(--c,var(--ink));border-color:var(--c,var(--ink));color:#fff}
+.chip small{opacity:.75;margin-left:5px}
+.ticks{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:13px;color:var(--soft)}
+.ticks label{display:flex;gap:6px;align-items:center}
+.wheels{display:grid;grid-template-columns:1fr 1fr;gap:28px;background:var(--water);border-radius:6px;padding:22px 24px 24px}
+.wheel{display:flex;flex-direction:column;align-items:center;min-width:0}
+.wheel .top{display:flex;justify-content:space-between;align-items:baseline;width:100%;max-width:480px;margin-bottom:10px}
+.wheel .top span{font-size:13px;color:var(--soft)}
+.disc{position:relative;width:100%;max-width:480px;aspect-ratio:1;border:0;background:none;padding:0;border-radius:50%}
+.disc canvas{width:100%;height:100%;display:block}
+.disc:disabled canvas{opacity:.45}
+.disc::after{content:"";position:absolute;right:-9px;top:50%;transform:translateY(-50%);border:11px solid transparent;border-right:20px solid var(--seal);border-left:0}
+.read{width:100%;max-width:480px;text-align:center;margin-top:12px;min-height:84px}
+.read strong{display:block;font:400 27px/1.3 var(--kai)}
+.read span{color:var(--soft);font-size:14px}
+.go{display:flex;justify-content:center;gap:10px;margin:18px 0 26px;flex-wrap:wrap}
+.main{background:var(--seal);color:#fff;border:0;border-radius:4px;padding:11px 30px;font-size:16px;min-height:46px}
+.main:hover{background:#8f3423}
+.main:disabled{background:#b9b2aa}
+.plain{background:var(--sheet);border:1px solid var(--line);border-radius:4px;padding:8px 16px;min-height:38px}
+.plain:hover{border-color:var(--soft)}
+.card{background:var(--sheet);border-radius:6px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 36px}
+.card .who{color:var(--soft);font-size:14px;margin:0 0 6px}
+.card .say{font:400 25px/1.5 var(--kai);margin:0;text-wrap:pretty}
+.card .more{margin:10px 0 0;color:var(--soft)}
+.card ul{margin:8px 0 0;padding:0;list-style:none}
+.card li{padding:7px 0 7px 62px;position:relative;border-top:1px solid var(--line);font-size:14px}
+.card li b{position:absolute;left:0;font-weight:600}
+li.bad b{color:var(--seal)} li.think b{color:#8a6412} li.ok b{color:#41705b}
+.note{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;grid-column:1/-1}
+input[type=text],input[type=search],textarea,select{border:1px solid var(--line);background:#fff;border-radius:4px;padding:7px 10px;min-width:0}
+.saved{margin-top:34px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+.bar h2{margin-right:auto}
+.row{display:grid;grid-template-columns:150px 150px minmax(0,1fr) auto;gap:6px 18px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.row .t{font-weight:600}
+.row small{display:block;color:var(--soft);font-size:13px}
+.link{border:0;background:none;padding:4px 6px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--seal)}
+.empty{color:var(--soft);border-top:1px solid var(--line);padding:14px 0;margin:0}
+.lists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:40px}
+.grp{margin-top:20px}
+.grp h3{font-size:15px;margin:0;padding-bottom:5px;border-bottom:2px solid var(--c,var(--ink));display:flex;gap:10px;align-items:baseline}
+.grp h3 small{font-weight:400;color:var(--soft)}
+.it{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;border-bottom:1px solid var(--line);align-items:start}
+.it input{margin:6px 0 0}
+.it b{font-weight:600}
+.it p{margin:0;color:var(--soft);font-size:13px}
+.it.off b,.it.off p{opacity:.45}
+.tag{font-size:12px;color:var(--soft);margin-left:8px;font-weight:400}
+.tag.new{color:#8a6412}
+dialog{border:0;border-radius:6px;background:var(--sheet);color:var(--ink);padding:24px 26px;width:min(520px,92vw)}
+dialog::backdrop{background:rgba(34,48,47,.45)}
+dialog label{display:block;margin-top:12px;font-size:14px}
+dialog label>input[type=text],dialog select,dialog textarea{display:block;width:100%;margin-top:4px}
+dialog fieldset{border:0;padding:0;margin:12px 0 0}
+dialog legend{font-size:14px;padding:0;margin-bottom:4px}
+dialog .chips label{margin:0;display:flex;gap:6px;align-items:center;padding-right:8px}
+dialog .end{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+@media(max-width:900px){
+  header,main{padding-left:16px;padding-right:16px}
+  .steps,.wheels,.card,.lists,.note{grid-template-columns:minmax(0,1fr)}
+  .wheels{padding:18px 20px}
+  .row{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>道具转盘</h1>
+  <nav role="tablist">
+    <button role="tab" id="tab-spin" aria-selected="true">转盘</button>
+    <button role="tab" id="tab-list" aria-selected="false">清单</button>
+  </nav>
+</header>
+<main>
+  <section id="page-spin">
+    <div class="steps">
+      <div class="step"><b>给谁做</b><div class="chips" id="who"></div><p id="who-note"></p></div>
+      <div class="step"><b>第一步：价格档位</b><div class="chips" id="tier"></div><p id="tier-note">先定档位，转盘才会动。</p></div>
+      <div class="step"><b>味道（最多两味，不选就全抽）</b><div class="chips" id="taste"></div>
+        <div class="ticks">
+          <label><input type="checkbox" id="odd"> 低档也放刻意的条件</label>
+          <label><input type="checkbox" id="plain"> 混进原味</label>
+          <label><input type="checkbox" id="fit"> 只抽配得上的</label>
+        </div>
+      </div>
+    </div>
+    <div class="wheels">
+      <div class="wheel">
+        <div class="top"><h2>第二步：什么时候</h2><span id="n-when"></span></div>
+        <button class="disc" id="disc-when" aria-label="转条件转盘"><canvas></canvas></button>
+        <div class="read" id="read-when" aria-live="polite"></div>
+      </div>
+      <div class="wheel">
+        <div class="top"><h2>第三步：发生什么</h2><span id="n-then"></span></div>
+        <button class="disc" id="disc-then" aria-label="转效果转盘"><canvas></canvas></button>
+        <div class="read" id="read-then" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="go"><button class="main" id="both">条件、效果连着转</button></div>
+    <div class="card" id="card" hidden>
+      <div><p class="who" id="c-who"></p><p class="say" id="c-say"></p><p class="more" id="c-more"></p></div>
+      <ul id="c-check"></ul>
+      <div class="note"><input type="text" id="c-name" placeholder="道具名（可以先空着）" aria-label="道具名"><input type="text" id="c-memo" placeholder="你的想法、数字、要改的地方" aria-label="备注"><button class="plain" id="save">存下来</button></div>
+    </div>
+    <div class="saved">
+      <div class="bar"><h2>存下来的</h2><button class="plain" id="copy">复制成文字</button></div>
+      <div id="saved"></div>
+    </div>
+  </section>
+
+  <section id="page-list" hidden>
+    <div class="bar">
+      <input type="search" id="find" placeholder="找一找，例如：护盾" aria-label="搜索清单" style="flex:1 1 220px">
+      <button class="plain" id="add-when">加一个条件</button>
+      <button class="plain" id="add-then">加一个效果</button>
+      <button class="plain" id="export">导出</button>
+      <button class="plain" id="import">导入</button>
+      <input type="file" id="file" accept=".json" hidden>
+    </div>
+    <div class="lists"><div id="list-when"></div><div id="list-then"></div></div>
+  </section>
+</main>
+
+<dialog id="edit"><form method="dialog" id="form"></form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ---------- 内容 ----------
+   条件：[名字, 类别, 类型, 频率, 程序, 标记, 说明]
+     类型 now 一下子 / while 一段状态 / always 一直；频率 高 中 低；程序 1 现有 0 要新做；标记 f 对空气也能满足，m 要有队友（刻意的、不在打架时的另列在 ODD、AWAY）
+   效果：[名字, 味道, 分支, 类型, 档位, 程序, 说明]
+     类型 act 做一下 / buff 持续几秒 / stat 一直加着 / gain 带得走的好处 / rule 改规矩；档位 1 普通 2 稀有 3 珍贵 4 传说
+     分支写“混味”的要两味都选了才进盘 */
+const WHEN = [
+["每次攻击时","出手","now","高",1,"f","出手就算，不管打没打中。通常带概率。"],
+["每第 n 次攻击","出手","now","中",1,"f","累计，不会断。"],
+["连打 n 次后的下一次","出手","now","中",1,"f","停手 3 秒，或受击并受伤就重新数。"],
+["连续攻击满 n 秒后","出手","while","中",1,"f","一直打着就一直有，断了就没。"],
+["连招最后一段","出手","now","中",0,"f","打完整套连招的收尾那一下。"],
+["蓄力攻击时","出手","now","中",1,"f","松手放出蓄力攻击。"],
+["蓄满才松手时","出手","now","低",0,"f","蓄到最满的那一下才算。"],
+["放武器技能时","出手","now","中",1,"f","右键技能成功放出来。"],
+["放角色技能时","出手","now","低",0,"f","角色自己的特色技能。"],
+["换武器后的第一击","出手","now","中",0,"f","切到另一把武器后打出的第一下。"],
+["歇 n 秒后的第一击","出手","now","低",0,"f","一段时间没出手，再打的第一下。"],
+["每颗弹飞出去时","出手","now","高",1,"f","每颗单独算，弹多的武器要小心。"],
+["攻击全部落空时","出手","now","中",1,"f","一次出手什么都没打中。"],
+
+["每次命中时","命中","now","高",1,"","打中敌人就算。通常带概率。"],
+["每第 n 次命中","命中","now","中",1,"","累计，不会断。"],
+["连续命中 n 次","命中","now","中",1,"","3 秒没命中、整次落空、受击并受伤都会断。"],
+["近战命中时","命中","now","高",1,"","只认近战武器。"],
+["远程命中时","命中","now","高",1,"","只认远程武器。"],
+["技能命中时","命中","now","中",1,"","武器技能打中敌人。"],
+["暴击时","命中","now","中",0,"","要先有暴击。"],
+["连着打中两只不同的","命中","now","中",0,"","同一次攻击里打中两只也算。"],
+["一次打中 n 个以上","命中","now","中",0,"","一次出手同时打到好几个敌人。"],
+["打中满血敌人时","命中","now","中",0,"","每个敌人的第一口。"],
+["打中残血敌人时","命中","now","中",0,"","敌人血量低于几成。"],
+["打中带状态的敌人","命中","now","中",0,"","冻着、烧着、反胃、沾油都算。现在只认油渍。"],
+["从背后打中时","命中","now","中",0,"","看敌人的朝向。"],
+["贴脸打中时","命中","now","高",0,"","离敌人很近时的命中。"],
+["离得很远打中时","命中","now","中",0,"","越远越算数。"],
+["对同一只连打 n 下","命中","now","中",0,"","换目标就重新数。"],
+["打断敌人的招时","命中","now","低",0,"","敌人正要出手，被你打停。"],
+["打空韧性条时","命中","now","低",0,"","精英和首领进入破韧的那一刻。"],
+["弹撞墙停下时","命中","now","中",0,"f","反弹次数用完、停在墙上的那一下。"],
+["切碎或弹反子弹时","命中","now","中",1,"","要先有格挡能力。"],
+
+["击杀时","击杀","now","中",1,"","放战斗效果用，木桩也算。"],
+["击杀奖励","击杀","now","中",1,"","给金币、回血、叠层用，木桩不算。"],
+["每击杀 n 个","击杀","now","低",1,"","累计，不会断。"],
+["几秒内连杀 n 个","击杀","now","低",0,"","一口气清掉一片。"],
+["一下打死 n 个以上","击杀","now","低",0,"","同一次出手里。"],
+["击杀精英或首领时","击杀","now","低",0,"","一层没几次。"],
+["用技能击杀时","击杀","now","低",1,"","最后一下是武器技能。"],
+["道具打死敌人时","击杀","now","中",1,"","最后一下是别的道具打的。"],
+["击杀带状态的敌人","击杀","now","中",0,"","倒下时身上还有状态。"],
+
+["闪避时","闪避和挨打","now","高",1,"f","按下冲刺就算。"],
+["完美闪避时","闪避和挨打","now","中",1,"","无敌时躲开了本来会中的一下。"],
+["每第 n 次闪避","闪避和挨打","now","中",1,"f","累计。"],
+["闪避后的下一击","闪避和挨打","now","中",0,"f","冲刺完几秒内打出的第一下。"],
+["冲刺穿过敌人时","闪避和挨打","now","中",0,"","从敌人身上穿过去。"],
+["受击时","闪避和挨打","now","中",1,"","被打中就算，扣不扣血都行。"],
+["受伤时","闪避和挨打","now","中",1,"","真的扣了血。"],
+["挨了很重的一下","闪避和挨打","now","低",0,"","一次扣掉几成血。"],
+["攻击被完全挡下时","闪避和挨打","now","中",0,"","护盾或挡伤吃掉了整下。"],
+["护盾破掉时","闪避和挨打","now","低",0,"","最后一点护盾没了。"],
+["血第一次掉到几成时","闪避和挨打","now","低",0,"","每间房最多一次。"],
+["快要倒下时","闪避和挨打","now","低",0,"","这一下会把你打倒之前。"],
+["回血时","闪避和挨打","now","低",1,"","真的回了血才算，满血不算。"],
+["自己扣血时","闪避和挨打","now","中",1,"","自己付的血，不算受击。"],
+
+["每走 n 米","走位","now","中",1,"f","自己走出来的才算，顶着墙不算。"],
+["站定 n 秒","走位","now","中",1,"f","每满一份算一次。"],
+["停下脚步时","走位","now","高",1,"f","从走变站的那一刻。"],
+["起步时","走位","now","高",1,"f","从站变走的那一刻。"],
+["被 n 个以上围住时","走位","while","中",0,"","近处敌人够多就一直算。"],
+["附近没有敌人时","走位","while","中",0,"f","拉开了距离。"],
+["踩着自己留的东西","走位","while","中",0,"f","自己的火、油、冰、黏地。"],
+
+["满血时","身上的样子","while","中",0,"f","一受伤就没了。"],
+["血少于几成时","身上的样子","while","低",0,"f","残血时一直有。"],
+["有护盾时","身上的样子","while","中",0,"f","护盾还在就有。"],
+["n 秒没受伤后","身上的样子","while","中",0,"f","受伤就重新数。"],
+["拿着近战时","身上的样子","while","中",0,"f","换成远程就没了。"],
+["拿着远程时","身上的样子","while","中",0,"f","换成近战就没了。"],
+["一近一远都带着时","身上的样子","while","中",0,"f","两把武器不同类。"],
+["金币多于 n 时","身上的样子","while","低",0,"f","看现在的余额。"],
+["场上只剩一只时","身上的样子","while","低",0,"","最后一只，包括首领。"],
+
+["战斗开始的头几秒","房间和一局","while","低",0,"f","锁门后的一小段。"],
+["清完一间房时","房间和一局","now","低",0,"","每间结算一次。"],
+["没受伤清完房时","房间和一局","now","低",0,"","整间一下没挨。"],
+["每来一波敌人时","房间和一局","now","低",0,"","新一波落地的时候。"],
+["见到首领时","房间和一局","now","低",0,"","开战那一刻。"],
+["到下一层时","房间和一局","now","低",0,"","一局只有几次。"],
+["打碎瓦罐木箱时","房间和一局","now","中",0,"","每个主题的可破坏物。"],
+["开箱子时","房间和一局","now","低",0,"","清房箱、奖励箱、首领箱。"],
+["买东西时","房间和一局","now","低",0,"","商店和付费事件。"],
+["捡到金币时","房间和一局","now","中",0,"","按次算，不按枚。"],
+["拿到新道具时","房间和一局","now","低",0,"","越早拿到这件，赚得越多。"],
+["用回血瓶时","房间和一局","now","低",0,"","现场喝的那一下。"],
+["烹煮一次后","房间和一局","now","低",0,"","休息处做完一道菜。"],
+["战斗中每隔 n 秒","房间和一局","now","中",0,"f","不打也会来。"],
+
+["队友受伤时","队友","now","中",1,"m","别人真的扣了血。"],
+["队友击杀时","队友","now","中",1,"m","别人打出最后一击。"],
+["队友倒下时","队友","now","低",0,"m","最需要你的时候。"],
+["救起队友时","队友","now","低",0,"m","按满救援的那一刻。"],
+["离队友很近时","队友","while","中",0,"m","挤在一起就有。"],
+["机器人出手时","队友","now","中",0,"","单人也有，它自己会打。"],
+
+["没有条件，一直有","一直","always","高",1,"","按设计者的分法，这种更像天赋。"]
+];
+
+// 要专门改变打法才能满足的。普通、稀有档默认不进盘
+const ODD = new Set(["换武器后的第一击","歇 n 秒后的第一击","攻击全部落空时","从背后打中时","离得很远打中时","打断敌人的招时","切碎或弹反子弹时","用技能击杀时","完美闪避时","冲刺穿过敌人时","站定 n 秒","被 n 个以上围住时","附近没有敌人时","踩着自己留的东西","没受伤清完房时","离队友很近时"]);
+// 发生时场上没有敌人的
+const AWAY = new Set(["清完一间房时","没受伤清完房时","到下一层时","开箱子时","买东西时","拿到新道具时","烹煮一次后"]);
+
+const BRANCH = {
+"辣":["这一下要疼",{"暴击":"更容易暴、暴得更疼、暴击时发生什么","重击":"把力气攒到一下里放出来","趁势":"对残血、破韧、倒地的敌人更狠","炸开":"一下疼，周围也疼"}],
+"酸":["一激灵，快起来",{"提速":"攻速、移速、冷却","觉醒":"躲得漂亮，换来几秒爆发","灵动":"冲刺变多、变长、变成攻击","连发":"多打一次、多飞一颗"}],
+"甜":["多一口气",{"养血":"上限、回血、吸血","护身":"护盾、挡一下、把伤害转走","容错":"犯了错还能救回来","以命换攻":"血和护盾变成伤害"}],
+"苦":["先忍着，后面才值",{"财路":"金币、折扣、多开一件","决断":"多一个选择，改掉一条规矩","隐忍":"残血、蓄势、带代价的强","积累":"越往后越厚"}],
+"咸":["腌着，慢慢入味",{"上状态":"冷冻、炙烤、反胃、油渍","加深":"更久、更疼、叠更多","扩散":"传给旁边，或一起引爆","控场":"减速、聚拢、击退、易伤"}],
+"原味":["哪一味都能配",{"弹形":"投射物怎么飞","帮手":"机器人和跟在身边的东西","本事":"多一项能力","探路":"看得更多、捡得更远"}],
+"混味":["两味都选了才进盘",{}]
+};
+
+const THEN = [
+["这一击必定暴击","辣","暴击","act","23",0,"条件满足的那一下直接暴。"],
+["暴击率提高","辣","暴击","stat","123",0,"最基础的一条，档位越高给得越多。"],
+["暴击更疼","辣","暴击","stat","123",0,"提高暴击伤害。"],
+["暴击率溢出变伤害","辣","暴击","rule","34",0,"超过十成的部分，改成加暴击伤害。"],
+["暴上加暴","辣","暴击","rule","4",0,"暴击以后再掷一次，中了再翻一次。"],
+["没暴就攒着","辣","暴击","buff","2",0,"每次没暴，下次更容易暴，暴了清零。"],
+["下一击大幅加伤","辣","重击","act","123",0,"只管紧跟着的那一下。"],
+["攒辣劲，满了放","辣","重击","act","23",0,"每次攒一层，攒满以后一击全放出去。"],
+["追打一下","辣","重击","act","123",1,"按武器伤害的几成，对目标再补一下。"],
+["每段都加一点","辣","重击","stat","12",0,"固定附伤，连打的武器更划算。"],
+["武器和弹变大","辣","重击","stat","34",0,"模型、范围、伤害一起涨。弹变大已有真珠的做法。"],
+["掷出一颗大家伙","辣","重击","act","34",1,"一颗巨大的投射物，慢、疼、看得见。"],
+["对残血更疼","辣","趁势","stat","12",0,"敌人血越少，打得越重。"],
+["直接收掉残血","辣","趁势","rule","34",0,"普通敌人血低于几成就倒。精英首领不吃。"],
+["对破韧的更疼","辣","趁势","stat","23",0,"和破韧增伤算在同一个乘区里。"],
+["第一口更疼","辣","趁势","stat","12",0,"对满血敌人的伤害提高。"],
+["杀红了眼","辣","趁势","buff","23",0,"几秒内伤害提高，击杀就续上。"],
+["专打大的","辣","趁势","stat","12",0,"对精英和首领伤害提高。"],
+["原地炸开","辣","炸开","act","123",1,"在目标或自己身边爆炸。"],
+["敌人倒下就炸","辣","炸开","rule","23",1,"炸到旁边的敌人，能接着炸。"],
+["爆炸更大更疼","辣","炸开","stat","12",0,"所有爆炸都算。"],
+["暴击溅到旁边","辣","炸开","rule","3",0,"旁边的敌人吃到一部分暴击伤害。"],
+
+["攻速提高","酸","提速","buff","123",1,"几秒内出手更快。可乐已有这种加速。"],
+["跑得更快","酸","提速","buff","12",0,"几秒内移速提高。"],
+["技能冷却缩短","酸","提速","stat","123",0,"所有技能等得更少。"],
+["返还一点冷却","酸","提速","act","12",0,"当前技能的冷却往前推几秒。"],
+["技能立刻好了","酸","提速","act","34",0,"冷却直接清掉。"],
+["蓄力更快","酸","提速","stat","12",0,"蓄满需要的时间变短。"],
+["觉醒几秒","酸","觉醒","buff","34",0,"攻速、移速、冷却一起提，时间一到全没。"],
+["四周慢下来","酸","觉醒","act","4",0,"敌人和敌弹变慢几秒，你和队友照常。"],
+["更容易完美闪避","酸","觉醒","stat","23",0,"判定放宽一点点。"],
+["第 n 次少等一次","酸","觉醒","rule","3",0,"所有“每第几次”的道具都少等一次，最少留两次。"],
+["冲刺立刻好了","酸","灵动","act","23",0,"马上可以再冲一次。"],
+["多一次冲刺","酸","灵动","stat","34",0,"可以连着冲。"],
+["冲刺无敌更久","酸","灵动","stat","4",0,"设计者举过的传说例子。"],
+["冲刺会撞人","酸","灵动","rule","12",0,"冲刺路上碰到的敌人受伤。"],
+["留下一个影子","酸","灵动","act","23",0,"影子在原地引开敌人，几秒后散掉。"],
+["下一击变突进","酸","灵动","act","23",0,"冲刺后的第一下直接斩到敌人面前。"],
+["原样再打一次","酸","连发","act","34",0,"这一击立刻重复一遍。"],
+["多飞一颗弹","酸","连发","act","34",0,"概率多一颗投射物。设计者举过的传说例子。"],
+["朝目标连射几颗","酸","连发","act","12",1,"小弹，一颗接一颗。"],
+["四周射一圈弹","酸","连发","act","123",1,"以自己为中心散开。"],
+["挥出剑气","酸","连发","act","23",1,"近战也打得远。"],
+["弹飞得更快更远","酸","连发","stat","1",0,"只管飞行，不管伤害。"],
+
+["最大生命提高","甜","养血","stat","12",0,"稳稳的。"],
+["回一点血","甜","养血","gain","12",1,"直接补。"],
+["吸血","甜","养血","gain","3",0,"造成伤害的一小部分变成血。"],
+["回血效果提高","甜","养血","stat","12",0,"血瓶和道具都算。"],
+["回多的变护盾","甜","养血","rule","23",0,"满血时回的血不浪费。"],
+["队友也回一口","甜","养血","gain","2",0,"你回血，旁边的人也回一点。"],
+["长出一层护盾","甜","护身","act","123",0,"几秒没用上就化掉。"],
+["挡下一次伤害","甜","护身","act","23",0,"不管多疼，整下抹掉。"],
+["几秒内少受伤","甜","护身","buff","12",0,"减伤。"],
+["伤害转给敌人","甜","护身","act","3",1,"已有千层千面。"],
+["糖块绕着转","甜","护身","buff","23",0,"挡敌弹，碎一块少一块。"],
+["护盾不会化掉","甜","护身","rule","34",0,"一直留到被打掉，能越攒越厚。"],
+["打我的也疼","甜","护身","rule","12",0,"把受到的伤害弹一部分回去。"],
+["免死一次","甜","容错","rule","4",0,"留一滴血，无敌一小会儿。一局一次。"],
+["多一条命","甜","容错","stat","4",0,"复活次数加一。设计者举过的传说例子。"],
+["伤害慢慢扣","甜","容错","rule","34",0,"一下子的伤害分几秒扣，中间回血来得及救。"],
+["受伤后无敌更久","甜","容错","stat","12",0,"被连着打时最有用。"],
+["打回刚丢的血","甜","容错","rule","23",0,"受伤后几秒内打中敌人，能拿回一部分。"],
+["连击不断","甜","容错","rule","12",0,"第一次落空或受伤，不打断连续计数。"],
+["倒下后从房门重来","甜","容错","rule","4",0,"每层一次，这间房重新打，血回到进门时。"],
+["血越满越疼","甜","以命换攻","stat","23",0,"满血时最强。"],
+["有护盾就加伤","甜","以命换攻","stat","12",0,"护盾还在，伤害就高。"],
+["花血多打一次","甜","以命换攻","act","23",0,"付一点血，这一击重复一遍。"],
+["血上限变伤害","甜","以命换攻","stat","3",0,"最大生命越高，打得越疼。"],
+["护盾破时炸开","甜","以命换攻","rule","23",0,"按破掉的护盾算伤害。"],
+
+["掉一点金币","苦","财路","gain","12",1,"落在地上自己捡。"],
+["金币更容易掉","苦","财路","stat","12",0,"提高掉落概率。"],
+["商店打折","苦","财路","stat","23",0,"自己买的便宜，队友不算。"],
+["下一件免单","苦","财路","gain","3",0,"商店里随便拿一件。"],
+["箱子多开一件","苦","财路","gain","34",0,"不是多给钱，是多一件东西。"],
+["瓦罐更值钱","苦","财路","stat","1",0,"可破坏物掉得更多。"],
+["钱越多越疼","苦","财路","stat","23",0,"舍不得花也是一种打法。"],
+["花钱打重一下","苦","财路","act","2",0,"扣几金，这一击大幅加伤。钱不够就没有。"],
+["选奖励多一个","苦","决断","rule","3",0,"三选一变成四选一。"],
+["重摆一次货架","苦","决断","gain","2",0,"每家店一次。"],
+["多烹煮一次","苦","决断","gain","23",0,"每层休息处多一次。"],
+["更容易进化","苦","决断","rule","3",0,"自己道具的进化门槛降一点。"],
+["学上一件道具","苦","决断","rule","4",0,"重复刚刚触发的那件道具的效果。"],
+["五味越杂越强","苦","决断","stat","23",0,"身上每多一种味的道具，加一点伤害。"],
+["同味越多越强","苦","决断","stat","23",0,"身上同一味的道具越多，它们越强。"],
+["每层换个本事","苦","决断","rule","2",0,"到新一层就变成另一件同档道具的效果。"],
+["道具再进化一档","苦","决断","gain","4",0,"选一件身上的道具，直接变成进化后的样子。"],
+["血越少越疼","苦","隐忍","stat","23",0,"残血时最强。"],
+["不出手就攒劲","苦","隐忍","buff","23",0,"停手越久，下一击越重。"],
+["先苦后甜","苦","隐忍","rule","3",0,"头几间房没用，之后大幅变强。"],
+["很疼，但不能回血","苦","隐忍","stat","34",0,"伤害大涨，代价写在明面上。"],
+["挨的打记在账上","苦","隐忍","rule","3",0,"受到的伤害存起来，攒够了一次还给敌人。"],
+["敌人更多，给更多","苦","隐忍","rule","23",0,"每间房多来几只，箱子也更好。"],
+["永久加一点伤害","苦","积累","gain","23",0,"一直叠到这局结束。"],
+["永久加一点血上限","苦","积累","gain","23",0,"一直叠到这局结束。"],
+["攒够了变个样","苦","积累","rule","34",0,"用满多少次，效果升一档。"],
+["每层发一次利息","苦","积累","gain","12",0,"按剩下的金币给一点，有上限。"],
+
+["冻住","咸","上状态","act","23",1,"停住不动。精英短一些，首领不吃。"],
+["攒寒意，满了冻住","咸","上状态","act","12",0,"先变慢，攒满才冻。"],
+["烧起来","咸","上状态","act","12",0,"炙烤：短而疼，首领也吃。"],
+["叠一层反胃","咸","上状态","act","12",0,"长，可以叠，敌人偶尔停下来干呕。"],
+["抹上油","咸","上状态","act","12",1,"沾油的敌人，碰到火会更惨。"],
+["状态更久","咸","加深","stat","12",0,"所有状态都算。"],
+["状态更疼","咸","加深","stat","123",0,"炙烤和反胃每跳更重。"],
+["多叠几层","咸","加深","stat","23",0,"反胃的层数上限提高。"],
+["冻着的挨重击就碎","咸","加深","rule","3",0,"提前解冻，换一大下伤害。"],
+["状态跳得更快","咸","加深","buff","23",0,"同样的伤害，更短时间里结清。"],
+["状态不会自己消","咸","加深","rule","4",0,"上了就一直在，直到敌人倒下。冻住除外。"],
+["每种状态都加易伤","咸","加深","stat","34",0,"身上有几种状态，就多受几份伤害。"],
+["倒下时传给旁边","咸","扩散","rule","23",0,"敌人身上的状态分给附近的敌人。"],
+["传给最近的一只","咸","扩散","act","12",0,"不用打死也能传。"],
+["牵住两只一起疼","咸","扩散","act","2",0,"两只敌人连着，打一只，另一只也分到一些。藕断丝连就是这样。"],
+["一起引爆","咸","扩散","act","34",0,"身上有几种状态，就一起炸开几种。"],
+["油遇火就爆燃","咸","扩散","rule","23",0,"沾油的敌人被点着，烧一小片。"],
+["上一种带出另一种","咸","扩散","rule","34",0,"每次上状态，顺手再上一种别的。"],
+["一只染上全场染上","咸","扩散","act","4",0,"目标身上的状态，在场的敌人都来一份。"],
+["地上留一片热油","咸","控场","act","23",0,"站在上面的敌人一直受伤。"],
+["地上留一片黏的","咸","控场","act","12",0,"踩上去变慢。"],
+["吸到一起","咸","控场","act","23",0,"把附近的敌人拉成一团。"],
+["撞墙也疼","咸","控场","rule","12",0,"击退更远，撞到墙和摊位再受一次伤。"],
+["腌入味","咸","控场","act","23",0,"目标几秒内受到的伤害提高，全队都吃到。"],
+["吓得走不动","咸","控场","act","2",0,"目标几秒内不出手。首领不吃。"],
+
+["穿透多一个","原味","弹形","stat","12",0,"穿过敌人继续往前飞。"],
+["弹会追踪","原味","弹形","stat","23",0,"飞行中实时转向。追得不狠，别追成通解。"],
+["命中后弹射","原味","弹形","stat","23",0,"射向范围内另一个敌人，每跳一次伤害打八折。"],
+["弹打中后分成几颗","原味","弹形","rule","23",0,"小弹不再分。"],
+["撞墙反弹","原味","弹形","stat","12",0,"按角度弹开，不找人。摊位多的房间好用。"],
+["撞墙分出两粒","原味","弹形","rule","3",0,"最后一次撞墙时，向两侧射出会弹射的小弹。炸裂跳跳糖就是这样。"],
+["机器人跟着来一下","原味","帮手","act","23",0,"用它自己的武器。"],
+["机器人勤快一点","原味","帮手","stat","12",0,"出手间隔变短。"],
+["身边飘一只小东西","原味","帮手","stat","34",0,"自己会打，打不死，也不挡路。"],
+["影子替你打几下","原味","帮手","act","4",0,"影子站在原地，用你主武器的第一段普攻。录像瑞士卷就是这样。"],
+["东西绕着你转","原味","帮手","buff","23",0,"碰到敌人就打一下。"],
+["近战能挡子弹","原味","本事","rule","3",1,"小弹切碎，大弹弹反回去。"],
+["够得更远","原味","本事","stat","12",0,"攻击范围变长。"],
+["子弹化为己用","原味","本事","rule","34",1,"已有力克巧克力。"],
+["换武器带一下","原味","本事","rule","12",0,"切换时顺手打一圈。"],
+["捡东西更远","原味","探路","stat","1",0,"金币自己过来。"],
+["看得见暗门在哪","原味","探路","rule","12",0,"地图上多一个记号。"],
+
+["闪避攒暴击率","辣酸","混味","buff","23",0,"每次闪避加一点，暴击后清零。"],
+["暴击刷新冲刺","辣酸","混味","rule","34",0,"打得准就停不下来。"],
+["满血必定暴击","辣甜","混味","rule","34",0,"受伤后要等几秒才恢复。"],
+["暴击长一点护盾","辣甜","混味","rule","23",0,"打得疼，也站得住。"],
+["残血时暴得更疼","辣苦","混味","stat","23",0,"血越少，暴击伤害越高。"],
+["暴击打死多掉钱","辣苦","混味","gain","2",0,"只看最后一下是不是暴击。"],
+["带状态的必暴","辣咸","混味","rule","34",0,"先上状态，再打暴击。"],
+["状态也能暴击","辣咸","混味","rule","4",0,"每跳都可能暴。"],
+["躲得好就长护盾","酸甜","混味","rule","23",0,"完美闪避换一层护盾。"],
+["冲刺甩掉伤害","酸甜","混味","rule","34",0,"还没扣完的伤害，冲刺一次抹掉一部分。"],
+["不挨打越来越快","酸苦","混味","buff","23",0,"受伤就从头来。"],
+["清得快多给钱","酸苦","混味","gain","2",0,"按这间房用的时间算。"],
+["冲刺路上结霜","酸咸","混味","rule","23",0,"踩到的敌人变慢，攒满就冻。"],
+["打得越快叠得越多","酸咸","混味","stat","23",0,"攻速会加快上状态。"],
+["金币变护盾","甜苦","混味","act","23",0,"快倒下时，花金币顶住这一下。"],
+["先少后多","甜苦","混味","rule","34",0,"拿到时血上限减半，每清一间涨回来，最后超过原来。"],
+["护盾破时冻住四周","甜咸","混味","rule","23",0,"破掉也是一次翻身的机会。"],
+["状态养护盾","甜咸","混味","rule","23",0,"敌人身上的状态每跳几次，给你补一点护盾。"],
+["状态憋着一次结清","苦咸","混味","rule","34",0,"中间不掉血，到时间一次全扣。"],
+["状态越多掉得越多","苦咸","混味","gain","2",0,"倒下时身上有几种状态，就多几次掉钱的机会。"]
+];
+
+// 效果落在哪：这一击、一个敌人。没列的落在自己身上或身边
+const ON_HIT = new Set(["这一击必定暴击","原样再打一次","花血多打一次","花钱打重一下"]);
+const ON_FOE = new Set(["追打一下","掷出一颗大家伙","朝目标连射几颗","伤害转给敌人","冻住","攒寒意，满了冻住","烧起来","叠一层反胃","抹上油","传给最近的一只","牵住两只一起疼","一起引爆","吸到一起","腌入味","吓得走不动","一只染上全场染上"]);
+
+/* 第一步是建议，都可以改 */
+const WHO = [
+["不指定",0,"",""],
+["咕噜茶叶蛋",1,"咸苦","建议普通，咸加苦：卤味和茶。"],
+["旋风春卷",1,"酸","建议普通，酸：蘸醋，转得快。"],
+["潜水肉夹馍",2,"咸辣","建议稀有，咸加辣：腊汁肉夹青椒。"],
+["烫嘴糖三角",2,"甜辣","建议稀有，甜加辣：红糖是甜，烫嘴当辣。"],
+["硬核锅盔",3,"苦","建议珍贵，苦：焦香，举着盾慢慢走。"],
+["甜咸豆花",3,"甜咸","建议珍贵，甜加咸：一对两味，正好混味。"]
+];
+const TIERS = ["","普通","稀有","珍贵","传说"], PRICE = [0,12,18,24,36];
+const TIER_SAY = ["","小幅改善，花余钱买也值。照常打就能触发","中等收益，构筑的主要基础。照常打就能触发","大幅提升，明显优化构筑。刻意的条件少用","改变打法，值得为它放弃别的。刻意的条件放这里"];
+const TASTES = ["辣","酸","甜","苦","咸"];
+const COLOR = {"辣":"#b4472f","酸":"#7d9636","甜":"#c77489","苦":"#73593f","咸":"#467b9a","原味":"#8b8f86"};
+const GROUP = {"出手":"#8c4b39","命中":"#a9693c","击杀":"#7a3b46","闪避和挨打":"#4f7f86","走位":"#6b8a5a","身上的样子":"#8a7a4a","房间和一局":"#55637e","队友":"#87627f","一直":"#6d736e"};
+const TYPE_T = {now:"一下子",while:"一段状态",always:"一直"};
+const TYPE_E = {act:"做一下",buff:"持续几秒",stat:"一直加着",gain:"带得走的好处",rule:"改一条规矩"};
+
+/* ---------- 存取 ---------- */
+const KEY = "turkon-item-wheel-v1";
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+let store = {when:{}, then:{}, saved:[]};   // when/then：名字 → 改过的内容、off、gone、mine
+function tidy(s){ const o = s && typeof s === "object" ? s : {}; const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {}; return {when:obj(o.when), then:obj(o.then), saved:Array.isArray(o.saved) ? o.saved : []}; }
+try { store = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e) {}
+function keep(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) { toast("浏览器不让存，关掉前记得导出"); } }
+let toastOff;
+function toast(s){ $("toast").textContent = s; $("toast").classList.add("on"); clearTimeout(toastOff); toastOff = setTimeout(() => $("toast").classList.remove("on"), 2600); }
+
+const baseWhen = WHEN.map(r => ({id:r[0], name:r[0], group:r[1], type:r[2], freq:r[3], have:r[4], air:r[5].includes("f"), team:r[5].includes("m"), odd:ODD.has(r[0]), away:AWAY.has(r[0]), say:r[6]}));
+const baseThen = THEN.map(r => ({id:r[0], name:r[0], taste:r[2] === "混味" ? [...r[1]] : [r[1]], branch:r[2], type:r[3], tiers:[...r[4]].map(Number), have:r[5], on:ON_HIT.has(r[0]) ? "hit" : ON_FOE.has(r[0]) ? "foe" : "me", say:r[6]}));
+function all(kind){
+  const base = kind === "when" ? baseWhen : baseThen, over = store[kind], known = new Set(base.map(b => b.id));
+  return [...base.map(b => ({...b, ...over[b.id]})), ...Object.entries(over).filter(([id, v]) => v.mine && !known.has(id)).map(([id, v]) => ({id, ...v}))].filter(x => !x.gone);
+}
+
+/* ---------- 搭不搭 ---------- */
+function check(t, e, tier){
+  const out = [], put = (k, s) => out.push([k, s]);
+  if (e.type === "gain") {
+    if (t.type !== "now") put("bad", "条件一直满足，就会一直给。改成“清完一间房结算一次”。");
+    else if (t.air) put("bad", "这个条件对着空气也能满足，给钱给血会被刷。改成“击杀奖励”，或者每间房限几次。");
+    else put("ok", "带得走的好处。木桩引出的一律不给，程序里已经管住了。");
+  } else if (e.type === "act" && t.type === "always") put("bad", "“一直有”里没有哪一下，要补一个节奏，例如每隔几秒一次。");
+  else if (e.type === "act" && t.type === "while") put("think", "条件是一段状态，效果是做一下。补一个节奏：刚进入时一次，或每隔几秒一次。");
+  else if ((e.type === "stat" || e.type === "rule") && t.type === "now") put("think", "效果本来是一直在的，配上这个条件，就变成触发后几秒内才有，或者触发一次叠一点。");
+  else if (t.away && e.type === "act") put("bad", "这时候场上没有敌人。改成“下一间房开打时”，或者先攒着、下一间房再放。");
+  else if (t.away && e.type === "buff") put("think", "触发时已经打完了。持续时间按“管到下一间房”算，别按秒算。");
+  else if (t.type === "always") put("think", "没有条件、始终生效。按你的分法，这更像天赋。");
+  else if (t.type === "while") put("ok", "在这个状态里就有，离开就没。");
+  else {
+    if (e.type === "act" && e.on === "hit" && !["出手", "命中"].includes(t.group)) put("think", "条件里没有“这一击”，改成管下一击。");
+    if (e.type === "act" && e.on === "foe" && t.group === "击杀") put("think", "目标已经倒下了，改成落到最近的另一只身上。");
+    if (e.type === "act" && e.on === "foe" && !["命中", "击杀"].includes(t.group)) put("think", "条件里没有指明敌人，要定打谁：最近的，或者血最多的。");
+    if (!out.length) put("ok", "条件和效果直接接得上。");
+  }
+  if (t.odd && tier && tier < 4) put("think", tier === 3 ? "这个条件要刻意去做。珍贵档只能少量例外，回报要对得起。" : "这个条件要刻意去做，按规矩该留给传说档。");
+  if (t.type !== "always") {
+    if (t.freq === "高") put("think", "条件很频繁：单次给小一点，或者加概率、加间隔。");
+    if (t.freq === "低") put("ok", "条件很难得：单次可以给得很猛。");
+  }
+  if (t.team) put("think", "单人玩时用不上，除非机器人也能算队友。");
+  if (tier && !e.tiers.includes(tier)) put("think", "这个效果一般放在" + e.tiers.map(i => TIERS[i]).join("、") + "档。");
+  put(t.have && e.have ? "ok" : "think", "程序：条件" + (t.have ? "现有" : "要新做") + "，效果" + (e.have ? "现有" : "要新做") + "。");
+  return out;
+}
+const WORD = {bad:"要改", think:"想一想", ok:"没问题"};
+
+/* ---------- 状态 ---------- */
+let who = 0, tier = 0, taste = [], busy = false;
+const got = {when:null, then:null};
+function pool(kind){
+  let list = all(kind).filter(x => !x.off);
+  if (kind === "when") return list.filter(t => !t.odd || !tier || tier > 2 || $("odd").checked);
+  if (taste.length) list = list.filter(e => e.branch === "混味" ? e.taste.every(k => taste.includes(k)) : e.taste.some(k => taste.includes(k)) || $("plain").checked && e.taste.includes("原味"));
+  if (tier) list = list.filter(e => e.tiers.includes(tier));
+  if ($("fit").checked && got.when) list = list.filter(e => !check(got.when, e, tier).some(r => r[0] === "bad"));
+  return list;
+}
+// 均匀随机，不偏向任何一格
+function dice(n){ const top = Math.floor(4294967296 / n) * n, box = new Uint32Array(1); do crypto.getRandomValues(box); while (box[0] >= top); return box[0] % n; }
+
+/* ---------- 转盘 ---------- */
+class Wheel {
+  constructor(kind){
+    this.kind = kind; this.turn = 0; this.list = []; this.canvas = $("disc-" + kind).querySelector("canvas"); this.pen = this.canvas.getContext("2d"); this.hot = -1;
+    new ResizeObserver(() => this.draw()).observe(this.canvas);
+  }
+  fill(){ this.list = pool(this.kind); this.hot = -1; $("n-" + this.kind).textContent = this.list.length + " 格"; this.draw(); }
+  colors(x){ return this.kind === "when" ? [GROUP[x.group] || "#6d736e"] : x.taste.map(k => COLOR[k] || COLOR["原味"]); }
+  draw(){
+    const box = this.canvas.clientWidth, dpr = window.devicePixelRatio || 1; if (!box) return;
+    if (this.canvas.width !== Math.round(box * dpr)) this.canvas.width = this.canvas.height = Math.round(box * dpr);
+    const g = this.pen, n = this.list.length, R = box / 2 - 4, r = R * .24; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, box, box); g.translate(box / 2, box / 2);
+    const w = Math.PI * 2 / Math.max(n, 1), size = Math.min(15, w * R * .86 * .78);
+    g.save(); g.rotate(this.turn);
+    this.list.forEach((x, i) => {
+      const c = this.colors(x);
+      c.forEach((col, k) => { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, (i + k / c.length) * w, (i + (k + 1) / c.length) * w + .002); g.closePath(); g.fillStyle = col; g.globalAlpha = i === this.hot ? 1 : i % 2 ? .80 : .92; g.fill(); });
+      g.globalAlpha = 1;
+      if (n < 80) { g.beginPath(); g.moveTo(0, 0); g.lineTo(R * Math.cos(i * w), R * Math.sin(i * w)); g.strokeStyle = "rgba(248,248,244,.55)"; g.lineWidth = 1; g.stroke(); }
+      if (size >= 7.5) { g.save(); g.rotate((i + .5) * w); g.fillStyle = "#fff"; g.textAlign = "right"; g.textBaseline = "middle"; g.font = (i === this.hot ? "700 " : "") + size + "px 'Microsoft YaHei UI','Microsoft YaHei',sans-serif"; g.fillText(x.name, R - 9, 0, R - r - 16); g.restore(); }
+    });
+    g.restore();
+    g.beginPath(); g.arc(0, 0, R, 0, 7); g.strokeStyle = "#22302f"; g.lineWidth = 2.5; g.stroke();
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = "#f8f8f4"; g.fill(); g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = "#22302f"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = r * .52 + "px STKaiti,KaiTi,serif"; g.fillText(n ? "转" : "空", 0, 2);
+  }
+  at(){ const n = this.list.length, full = Math.PI * 2; return Math.floor((((-this.turn) % full + full) % full) / full * n) % n; }
+  spin(){
+    const n = this.list.length; if (!n) return Promise.resolve(null);
+    const pick = dice(n), w = Math.PI * 2 / n, full = Math.PI * 2, from = this.turn, lean = .15 + .7 * Math.random();
+    let to = -(pick + lean) * w; while (to < from + full * 5) to += full;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, long = calm ? 1 : 3600, start = performance.now(); this.hot = -1;
+    return new Promise(done => {
+      const step = now => {
+        const p = Math.min((now - start) / long, 1); this.turn = from + (to - from) * (1 - Math.pow(1 - p, 4)); this.draw(); tell(this.kind, this.list[this.at()], true);
+        if (p < 1) return requestAnimationFrame(step);
+        this.turn = to % full; this.hot = pick; this.draw(); done(this.list[pick]);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+}
+const wheels = {when:new Wheel("when"), then:new Wheel("then")};
+function tell(kind, x, rolling){
+  const box = $("read-" + kind); box.replaceChildren();
+  if (!x) { box.append(el("span", {textContent: kind === "when" ? (tier ? "点转盘，抽一个条件" : "先在上面定档位") : got.when ? "点转盘，抽一个效果" : "先有条件，再转效果"})); return; }
+  box.append(el("strong", {textContent:x.name}));
+  if (!rolling) box.append(el("span", {textContent:x.say || ""}));
+}
+function lock(){ $("disc-when").disabled = $("both").disabled = busy || !tier; $("disc-then").disabled = busy || !tier || !got.when; document.querySelectorAll(".steps button,.steps input").forEach(b => b.disabled = busy); }
+async function spin(kind){
+  if (busy || !tier || kind === "then" && !got.when) return false;
+  busy = true; $("card").hidden = true; got[kind] = null; if (kind === "when") { got.then = null; tell("then"); } lock();
+  const x = await wheels[kind].spin(); got[kind] = x; tell(kind, x); busy = false;
+  if (kind === "when") wheels.then.fill();
+  lock(); show();
+  if (!x) toast("盘上一格都没有，放宽一下档位或味道");
+  return !!x;
+}
+function sentence(t, e){ return (t.type === "always" ? "一直：" : t.name + "，") + e.name + "。"; }
+const label = () => [WHO[who][0] === "不指定" ? "" : WHO[who][0] + "的道具", TIERS[tier] + " " + PRICE[tier] + " 金", taste.length ? taste.join(" + ") : "不限味道"].filter(Boolean).join(" · ");
+function show(){
+  const {when:t, then:e} = got; $("card").hidden = !(t && e); if (!t || !e) return;
+  $("c-who").textContent = label(); $("c-say").textContent = sentence(t, e); $("c-more").textContent = "条件：" + t.say + " 效果：" + e.say;
+  $("c-check").replaceChildren(...check(t, e, tier).map(([k, s]) => el("li", {className:k}, el("b", {textContent:WORD[k]}), s)));
+}
+
+/* ---------- 第一步 ---------- */
+function steps(){
+  $("who").replaceChildren(...WHO.map((w, i) => { const b = el("button", {className:"chip", textContent:w[0]}); b.setAttribute("aria-pressed", who === i); b.onclick = () => { who = i; if (w[1]) { tier = w[1]; taste = [...w[2]]; } fresh(); }; return b; }));
+  $("who-note").textContent = WHO[who][3];
+  $("tier").replaceChildren(...[1,2,3,4].map(i => { const b = el("button", {className:"chip"}, TIERS[i], el("small", {textContent:PRICE[i] + " 金"})); b.setAttribute("aria-pressed", tier === i); b.onclick = () => { tier = i; fresh(); }; return b; }));
+  $("tier-note").textContent = tier ? TIER_SAY[tier] + "。" : "先定档位，转盘才会动。";
+  $("taste").replaceChildren(...TASTES.map(k => { const b = el("button", {className:"chip", textContent:k, title:BRANCH[k][0]}); b.style.setProperty("--c", COLOR[k]); b.setAttribute("aria-pressed", taste.includes(k)); b.onclick = () => { taste = taste.includes(k) ? taste.filter(x => x !== k) : [...taste, k].slice(-2); fresh(); }; return b; }));
+}
+// 档位和味道变了，抽到的效果作废，条件留着
+function fresh(){
+  got.then = null; steps(); wheels.when.fill();
+  if (got.when) { wheels.when.hot = wheels.when.list.findIndex(x => x.id === got.when.id); got.when = wheels.when.list[wheels.when.hot] || null; }
+  wheels.when.draw(); wheels.then.fill(); tell("when", got.when); tell("then"); lock(); show();
+}
+$("plain").onchange = $("fit").onchange = $("odd").onchange = fresh;
+$("disc-when").onclick = () => spin("when");
+$("disc-then").onclick = () => spin("then");
+$("both").onclick = async () => { if (await spin("when")) await spin("then"); };
+
+/* ---------- 存下来 ---------- */
+$("save").onclick = () => {
+  const {when:t, then:e} = got; if (!t || !e) return;
+  store.saved.unshift({for:WHO[who][0], tier, taste:[...taste], when:t.name, then:e.name, line:sentence(t, e), name:$("c-name").value.trim(), memo:$("c-memo").value.trim()});
+  $("c-name").value = $("c-memo").value = ""; keep(); saved(); toast("存好了");
+};
+function saved(){
+  if (!store.saved.length) return $("saved").replaceChildren(el("p", {className:"empty", textContent:"还没有。转到喜欢的就存下来，可以一件存好几组再挑。"}));
+  $("saved").replaceChildren(...store.saved.map((s, i) => {
+    const gone = el("button", {className:"link", textContent:"删掉"}); gone.onclick = () => { store.saved.splice(i, 1); keep(); saved(); };
+    return el("div", {className:"row"}, el("div", {}, el("span", {className:"t", textContent:s.name || "还没起名"}), el("small", {textContent:s.for === "不指定" ? "" : s.for})), el("div", {textContent:TIERS[s.tier] + " " + PRICE[s.tier] + " 金"}, el("small", {textContent:(s.taste || []).join(" + ") || "不限味道"})), el("div", {textContent:s.line}, el("small", {textContent:s.memo || ""})), gone);
+  }));
+}
+$("copy").onclick = async () => {
+  const text = store.saved.map(s => `${s.name || "（没起名）"}｜${s.for}｜${TIERS[s.tier]} ${PRICE[s.tier]} 金｜${(s.taste || []).join(" + ") || "不限味道"}\n${s.line}${s.memo ? "\n备注：" + s.memo : ""}`).join("\n\n");
+  if (!text) return toast("还没有存下来的");
+  try { await navigator.clipboard.writeText(text); } catch(e) { const a = el("textarea", {value:text}); document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
+  toast("复制好了，可以直接贴给我");
+};
+
+/* ---------- 清单 ---------- */
+function lists(){
+  const q = $("find").value.trim(), hit = x => !q || (x.name + x.say + (x.group || "") + (x.taste || []).join("") + (x.branch || "")).includes(q);
+  const item = (kind, x) => {
+    const box = el("input", {type:"checkbox", checked:!x.off, title:"在不在盘上"}); box.setAttribute("aria-label", x.name + " 在盘上");
+    box.onchange = () => { store[kind][x.id] = {...store[kind][x.id], off:!box.checked}; keep(); lists(); fresh(); };
+    const edit = el("button", {className:"link", textContent:"改"}); edit.onclick = () => form(kind, x);
+    const extra = kind === "when" ? TYPE_T[x.type] + (x.odd ? " · 刻意" : "") : TYPE_E[x.type] + " · " + x.tiers.map(i => TIERS[i]).join("、") + (x.branch === "混味" ? " · " + x.taste.join(" + ") : "");
+    return el("div", {className:"it" + (x.off ? " off" : "")}, box, el("div", {}, el("b", {textContent:x.name}), el("span", {className:"tag", textContent:extra}), el("span", {className:"tag" + (x.have ? "" : " new"), textContent:x.have ? "现有" : "要新做"}), el("p", {textContent:x.say})), edit);
+  };
+  const block = (title, note, color, kids) => { const g = el("div", {className:"grp"}, el("h3", {}, title, el("small", {textContent:note})), ...kids); g.style.setProperty("--c", color); return g; };
+  const W = all("when").filter(hit), T = all("then").filter(hit), groups = [...new Set([...Object.keys(GROUP), ...W.map(x => x.group)])];
+  $("list-when").replaceChildren(el("h2", {textContent:"条件，" + W.length + " 个"}), ...groups.map(g => [g, W.filter(x => x.group === g)]).filter(r => r[1].length).map(([g, xs]) => block(g, xs.length + " 个", GROUP[g] || "#6d736e", xs.map(x => item("when", x)))));
+  const out = [el("h2", {textContent:"效果，" + T.length + " 个"})];
+  for (const k of [...TASTES, "原味"]) {
+    const mine = T.filter(x => x.branch !== "混味" && x.taste.includes(k)), names = [...new Set([...Object.keys(BRANCH[k][1]), ...mine.map(x => x.branch)])];
+    for (const b of names) { const xs = mine.filter(x => x.branch === b); if (xs.length) out.push(block(k + " · " + b, BRANCH[k][1][b] || "", COLOR[k], xs.map(x => item("then", x)))); }
+  }
+  const mix = T.filter(x => x.branch === "混味"); if (mix.length) out.push(block("混味", BRANCH["混味"][0], "#22302f", mix.map(x => item("then", x))));
+  $("list-then").replaceChildren(...out);
+}
+$("find").oninput = lists;
+
+function form(kind, x){
+  const old = x || (kind === "when" ? {name:"", say:"", group:"出手", type:"now", freq:"中", have:0, air:false, team:false} : {name:"", say:"", taste:taste.length ? [...taste].slice(0, 1) : ["辣"], branch:"", type:"act", tiers:tier ? [tier] : [1, 2], have:0});
+  const f = $("form"), pick = (title, name, map, now) => el("label", {}, title, Object.assign(el("select", {name}, ...Object.entries(map).map(([v, s]) => el("option", {value:v, textContent:s, selected:v === String(now)})))));
+  const many = (title, name, list, now) => el("fieldset", {}, el("legend", {textContent:title}), el("div", {className:"chips"}, ...list.map(([v, s]) => el("label", {}, el("input", {type:"checkbox", name, value:v, checked:now.map(String).includes(String(v))}), s))));
+  const same = list => Object.fromEntries(list.map(v => [v, v]));
+  f.replaceChildren(el("h2", {textContent:(x ? "改" : "加") + (kind === "when" ? "一个条件" : "一个效果")}),
+    el("label", {}, "名字（十个字以内，盘上放得下）", el("input", {type:"text", name:"name", value:old.name, required:true, maxLength:14})),
+    el("label", {}, "说明", el("textarea", {name:"say", rows:2, value:old.say})));
+  if (kind === "when") f.append(pick("类别", "group", same(Object.keys(GROUP)), old.group), pick("类型", "type", TYPE_T, old.type), pick("多常满足", "freq", {"高":"很频繁","中":"一般","低":"很难得"}, old.freq),
+    many("还有", "flag", [["air","对着空气也能满足"],["odd","要刻意去做"],["away","那时没有敌人"],["team","要有队友"]], ["air", "odd", "away", "team"].filter(k => old[k])));
+  else {
+    const branch = el("select", {name:"branch"}), refill = now => { const ks = [...f.querySelectorAll("[name=taste]:checked")].map(i => i.value), names = [...new Set(ks.flatMap(k => Object.keys(BRANCH[k][1])))]; if (ks.length === 2 && !ks.includes("原味")) names.push("混味"); branch.replaceChildren(...names.map(b => el("option", {value:b, textContent:b === "混味" ? "混味（两味都选了才进盘）" : b, selected:b === now}))); };
+    f.append(many("味道", "taste", [...TASTES, "原味"].map(k => [k, k]), old.taste), el("label", {}, "分支", branch), pick("类型", "type", TYPE_E, old.type), pick("落在哪", "on", {me:"自己身上或身边", hit:"这一击", foe:"一个敌人"}, old.on || "me"), many("适合的档位", "tiers", [1,2,3,4].map(i => [i, TIERS[i]]), old.tiers));
+    f.querySelectorAll("[name=taste]").forEach(i => i.onchange = () => refill(branch.value)); refill(old.branch);
+  }
+  const cancel = el("button", {type:"button", className:"plain", textContent:"不改了"}); cancel.onclick = () => $("edit").close();
+  const drop = el("button", {type:"button", className:"link", textContent:"删掉这个"}); drop.onclick = () => { if (x.mine) delete store[kind][x.id]; else store[kind][x.id] = {...store[kind][x.id], gone:true}; keep(); $("edit").close(); lists(); fresh(); };
+  f.append(el("div", {className:"end"}, ...(x ? [drop] : []), cancel, el("button", {className:"main", textContent:"好", style:"padding:8px 24px;min-height:38px"})));
+  f.onsubmit = ev => {
+    const d = new FormData(f), v = {name:d.get("name").trim(), say:d.get("say").trim(), type:d.get("type"), have:old.have};
+    if (kind === "when") Object.assign(v, {group:d.get("group"), freq:d.get("freq"), ...Object.fromEntries(["air", "odd", "away", "team"].map(k => [k, d.getAll("flag").includes(k)]))});
+    else Object.assign(v, {taste:d.getAll("taste"), branch:d.get("branch"), on:d.get("on"), tiers:d.getAll("tiers").map(Number)});
+    const wrong = !v.name ? "先写个名字" : kind === "then" && !v.taste.length ? "至少选一味" : kind === "then" && !v.tiers.length ? "至少选一个档位" : all(kind).some(y => y.name === v.name && (!x || y.id !== x.id)) ? "已经有同名的了" : "";
+    if (wrong) { ev.preventDefault(); return toast(wrong); }
+    const id = x ? x.id : "my-" + Date.now(); store[kind][id] = {...store[kind][id], ...v, ...(x ? {} : {mine:true})};
+    keep(); lists(); fresh();
+  };
+  $("edit").showModal();
+}
+$("add-when").onclick = () => form("when"); $("add-then").onclick = () => form("then");
+$("export").onclick = () => { const a = el("a", {href:URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], {type:"application/json"})), download:"道具转盘-我的改动.json"}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast("导出了你加的、改的和存下来的"); };
+$("import").onclick = () => $("file").click();
+$("file").onchange = async ev => {
+  const file = ev.target.files[0]; ev.target.value = ""; if (!file) return;
+  try { const s = tidy(JSON.parse(await file.text())), had = new Set(store.saved.map(x => JSON.stringify(x))); store = {when:{...store.when, ...s.when}, then:{...store.then, ...s.then}, saved:[...store.saved, ...s.saved.filter(x => !had.has(JSON.stringify(x)))]}; keep(); lists(); saved(); fresh(); toast("导入好了，和现在的合在一起"); }
+  catch(e) { toast("这个文件读不出来"); }
+};
+
+/* ---------- 切页 ---------- */
+for (const p of ["spin", "list"]) $("tab-" + p).onclick = () => { for (const q of ["spin", "list"]) { $("page-" + q).hidden = q !== p; $("tab-" + q).setAttribute("aria-selected", q === p); } if (p === "list") lists(); else for (const w of Object.values(wheels)) w.draw(); };
+fresh(); saved();
+</script>
+</body>
+</html>

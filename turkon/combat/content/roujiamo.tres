@@ -9,8 +9,8 @@
 [sub_resource type="Resource" id="Gulp"]
 script = ExtResource("3")
 shape = 2
-open_tick = 61
-close_tick = 65
+open_tick = 55
+close_tick = 59
 reach = 1.3
 damage = 20.0
 knockback = 0.9
@@ -22,7 +22,7 @@ label = "潜跃"
 gesture = "vault"
 strikes = Array[ExtResource("3")]([SubResource("Gulp")])
 commit_tick = 30
-total_ticks = 208
+total_ticks = 194
 lunge = 0.9
 lunge_from = 9
 lunge_ticks = 20
@@ -30,8 +30,8 @@ lunge_ticks = 20
 [sub_resource type="Resource" id="BiteOne"]
 script = ExtResource("3")
 shape = 4
-open_tick = 27
-close_tick = 33
+open_tick = 19
+close_tick = 24
 reach = 1.15
 width = 1.1
 damage = 11.0
@@ -40,8 +40,8 @@ knockback = 0.35
 [sub_resource type="Resource" id="BiteTwo"]
 script = ExtResource("3")
 shape = 4
-open_tick = 54
-close_tick = 60
+open_tick = 38
+close_tick = 43
 reach = 1.15
 width = 1.1
 damage = 11.0
@@ -53,28 +53,28 @@ gesture = "thrust"
 
 [sub_resource type="Resource" id="Lunge1"]
 script = ExtResource("5")
-from_tick = 26
+from_tick = 18
 gesture = "thrust"
 travel = 1.4
-travel_ticks = 11
+travel_ticks = 7
 ease_out = 1.7
 
 [sub_resource type="Resource" id="Turn"]
 script = ExtResource("5")
-from_tick = 37
+from_tick = 25
 gesture = "thrust"
 
 [sub_resource type="Resource" id="Lunge2"]
 script = ExtResource("5")
-from_tick = 53
+from_tick = 37
 gesture = "thrust"
 travel = 1.4
-travel_ticks = 11
+travel_ticks = 7
 ease_out = 1.7
 
 [sub_resource type="Resource" id="Settle"]
 script = ExtResource("5")
-from_tick = 64
+from_tick = 44
 gesture = "thrust"
 
 [sub_resource type="Resource" id="Bite"]
@@ -84,8 +84,8 @@ label = "连咬"
 gesture = "thrust"
 strikes = Array[ExtResource("3")]([SubResource("BiteOne"), SubResource("BiteTwo")])
 segments = Array[ExtResource("5")]([SubResource("Ready"), SubResource("Lunge1"), SubResource("Turn"), SubResource("Lunge2"), SubResource("Settle")])
-commit_tick = 26
-total_ticks = 96
+commit_tick = 18
+total_ticks = 76
 lunge = 0.0
 
 [resource]
