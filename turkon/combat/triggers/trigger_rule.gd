@@ -80,6 +80,8 @@ const ShockwaveDef = preload("../data/shockwave_def.gd")
 @export var revives := 0
 @export_range(0.0, 1.0, 0.05) var revive_hp := 0.5
 @export var revive_safe_ticks := 120
+## 全员倒下到自己站起来，整场战斗停住几步，只走演出。没有演出的来源用 45 就够。
+@export var revive_ticks := 45
 @export var revive_order := 0
 
 

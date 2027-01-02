@@ -35,6 +35,9 @@ func add_room(room: BattleRoom) -> void:
 func step(frames: Array) -> void:
 	battle.engaged = current != null
 	battle.step(frames)
+	# 等人自己站起来的时候，门、波次和清场也都停着。
+	if battle.held:
+		return
 	if wiped_ticks >= 0:
 		check_wipe()
 		return

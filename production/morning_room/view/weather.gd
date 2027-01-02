@@ -16,6 +16,7 @@ const HAZE := Color(0.87, 0.90, 0.89)
 
 ## 换层时沿用同一份，不用重新算。
 static var _cloud: ImageTexture
+static var _grain: Image
 static var _sky: Environment
 static var _mirror_sky: Environment
 
@@ -44,6 +45,9 @@ var roll := Transform3D.IDENTITY
 ## 翻转把人搬到了别处，花纹要跟着挪，看起来才没有换地方。
 var shift := Vector2.ZERO
 var ground_shift := Vector2.ZERO
+## 石埠脚印：白的是陆地，和交给着色器的是同一张。
+var _land: Image
+var _land_box := Rect2()
 
 
 static func noise_ready() -> bool:
@@ -64,11 +68,49 @@ static func make_noise() -> Image:
 
 
 static func keep_noise(image: Image) -> void:
+	_grain = image
 	_cloud = ImageTexture.create_from_image(image)
 
 
 static func cloud() -> Texture2D:
 	return _cloud
+
+
+## 和 wet.gdshaderinc 里的 mist 同一张图、同一种取法。
+static func mist(p: Vector2) -> float:
+	var at := p * Vector2(_grain.get_size()) - Vector2(0.5, 0.5)
+	var low := at.floor()
+	var part := at - low
+	var read := func(x: float, y: float) -> float: return _grain.get_pixel(posmod(int(low.x + x), _grain.get_width()), posmod(int(low.y + y), _grain.get_height())).r
+	return lerpf(lerpf(read.call(0, 0), read.call(1, 0), part.x), lerpf(read.call(0, 1), read.call(1, 1), part.x), part.y)
+
+
+## 石板上这一点积没积水：正的是水洼，和 stone.gdshader 画出来的洼地对得上。
+static func soaked(at: Vector2, soak := 0.47) -> float:
+	return mist(at * 0.045) * 0.70 + mist(at * 0.19 + Vector2(0.37, 0.37)) * 0.30 - (1.0 - soak) - 0.012
+
+
+## 这一点是不是石埠。脚印还没算好时都算不是水也不是地。
+func on_land(at: Vector2) -> bool:
+	var spot := Vector2i((at - _land_box.position) * MASK_SCALE)
+	return Rect2i(Vector2i.ZERO, _land.get_size()).has_point(spot) and _land.get_pixelv(spot).r > 0.5
+
+
+## 石埠上的一汪汪积水：离洼边多深，没有就是负的。
+func puddle(at: Vector3) -> float:
+	var spot := Vector2(at.x, at.z)
+	return soaked(spot) if _land != null and _grain != null and on_land(spot) else -1.0
+
+
+## 石埠四周和水道里的云水：离岸大约几米，在岸上就是负的。
+func afloat(at: Vector3) -> float:
+	var spot := Vector2(at.x, at.z)
+	if _land == null or on_land(spot):
+		return -1.0
+	for i in 8:
+		if on_land(spot + Vector2.RIGHT.rotated(TAU * i / 8.0) * 0.5):
+			return 0.2
+	return 1.0
 
 
 func _init() -> void:
@@ -244,6 +286,8 @@ static func footprint(plan: Plan, waterways: Array[Rect2] = []) -> Array:
 func set_ground(made: Array) -> void:
 	var mask := ImageTexture.create_from_image(made[0])
 	var box: Rect2 = made[1]
+	_land = made[0]
+	_land_box = box
 	for paint: ShaderMaterial in [fog_paint, water_paint]:
 		paint.set_shader_parameter("ground", mask)
 		paint.set_shader_parameter("ground_box", Vector4(box.position.x, box.position.y, box.size.x, box.size.y))

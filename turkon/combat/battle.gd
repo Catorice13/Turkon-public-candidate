@@ -32,8 +32,6 @@ const CHEST := Vector3(0.0, 0.6, 0.0)
 const RETURN_SPEED := 2.2
 const RETURN_POWER := 2.0
 const MAX_FIGHTERS := 4
-## 全员倒下后，有复活次数的人停多久才站起来。
-const RISE_TICKS := 45
 ## 同一个玩家的两处爆炸，隔不到这么多步、离不到这么远，后一处的画面和声音就收着。
 const CROWD_TICKS := 10
 const CROWD_REACH := 1.3
@@ -60,6 +58,10 @@ var engaged := false
 var calm := true
 ## 还有几步就自己站起来。-1 是没人在等。
 var rising := -1
+## 这一次一共要等几步，画面据此算演到了哪里。
+var rise_span := 0
+## 正在等人自己站起来，这一步整场停住：敌人、弹、冲击波和一切计时都没走。站起来的那一步已经不算。
+var held := false
 ## 这一步正在喷的光束，供画面读取：{run, strike, from, to, blocked}。
 var beams: Array[Dictionary] = []
 
@@ -137,6 +139,9 @@ func open_encounter(def: Resource, shape: PackedVector2Array, spot := Callable()
 
 ## frames 按玩家槽位排列，缺席的槽位可以为 null。
 func step(frames: Array) -> void:
+	if rising >= 0:
+		_wait()
+		return
 	ticks += 1
 	events.clear()
 	beams.clear()
@@ -193,12 +198,24 @@ func step(frames: Array) -> void:
 	_second_wind()
 
 
+## 等人自己站起来的一步：只倒数，别的都停着。
+func _wait() -> void:
+	events.clear()
+	for fighter in fighters:
+		fighter.last_motion = Vector3.ZERO
+	_second_wind()
+	held = rising >= 0
+
+
 ## 全员倒下时，有复活次数的人停一停，各用一次站起来。和最后的敌人同归于尽也照样先复活。
+## 几个人一起站起来，等最久的那一个。
 func _second_wind() -> void:
 	if rising < 0:
 		if can_rise():
-			rising = RISE_TICKS
-			note(&"second_wind", {"fighters": fighters.filter(func(f: Fighter) -> bool: return f.revive_rule() != null)})
+			var risers := fighters.filter(func(f: Fighter) -> bool: return f.revive_rule() != null)
+			rise_span = risers.map(func(f: Fighter) -> int: return f.revive_rule().revive_ticks).max()
+			rising = rise_span
+			note(&"second_wind", {"fighters": risers, "ticks": rise_span})
 		return
 	rising -= 1
 	# 停着的时候有人被别的办法扶起来了，就不用花这一次。
@@ -250,6 +267,7 @@ func reset() -> void:
 	_reporter.restart()
 	_luck = null
 	rising = -1
+	held = false
 
 
 ## 还挡着清场的敌人。木桩不算。

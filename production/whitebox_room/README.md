@@ -166,16 +166,39 @@
 
 | 道具 | 怎么试 | 看什么 |
 |---|---|---|
-| 迅捷尖牙夹 | F5，进房打真敌人 | 8% 出琥珀金大字。左下角写着暴伤攒了多少，木桩不给 |
-| 血怒三角冠 | F6，按 J 换血量，打木桩 | 低于 70% 和低于 35% 各涨一截，左下角写着现在加多少 |
-| 飓风春卷 | F7，装法棍打木桩，按 H 多摆几个靶 | 两成概率甩出一圈春卷皮，圈里的都挨一下 |
-| 咕噜咕噜茶叶蛋 | F8，按 2 换玉米，闪避一下再打 | 头边冒出一颗小茶叶蛋就是攒好了。下一次打出的弹裹成茶叶蛋，穿过一个人，撞墙折回来一次 |
-| 锅盔护罩 | F9，走廊里按 L 挨两下 | 血条上沿多一条焦黄的护盾，脚边一圈剩多长就剩多少。碎掉、补满各有一下。房间打着的时候不恢复 |
-| 甜咸双生花 | F10，旁边摆几个靶，按 K | 身下开花，站起来满血，一甜一咸两道浪扫过全场。第二次按 K 才算输 |
+| 迅捷尖牙夹 | F5，进房打真敌人 | 8% 出琥珀金大字，同时上下两排馍牙在它身上咬合一下，崩出辣油和馍渣。左下角写着暴伤攒了多少，木桩不给 |
+| 血怒三角冠 | F6，按 J 换血量，打木桩 | 低于 70% 头顶凝出一圈红糖三角冠，低于 35% 冠变大、往下滴糖浆，回血就化掉。左下角写着现在加多少 |
+| 飓风春卷 | F7，装法棍打木桩，按 H 多摆几个靶 | 两成概率甩出一圈薄脆的春卷皮，圈里的都挨一下，转完整张碎成酥片 |
+| 咕噜咕噜茶叶蛋 | F8，按 2 换玉米，闪避一下再打 | 头边冒出一颗小茶叶蛋就是攒好了。下一次打出的弹裹成茶叶蛋，穿过一个人，撞墙折回来一次。穿一次、磕一次，壳上的纹就多几道 |
+| 锅盔护罩 | F9，走廊里按 L 挨两下 | 血条上沿多一条焦黄的护盾，身上平时什么都看不见。挨打只亮被打那侧的几片锅盔，碎掉时朝另一边崩开，攒满时从脚到头拼一圈、扫过一道亮光就淡掉。房间打着的时候不恢复 |
+| 甜咸双生花 | F10，旁边摆几个靶，按 K | 全场停住约两秒半，水里的倒影伸手把他换回来，脚下开一朵粉蓝大花，站起来满血，粉、蓝两道浪扫过全场。第二次按 K 才算输。浪扫过水面会开花，要去有水的地方看：`morning_boss/Play.cmd`、`morning_room/Play.cmd`，同样按 F10 再按 K |
 
 - 多人：给 1P 双生花后只按 K 不会复活，按 Shift + K 让全员倒下才会。F 救起来的不放浪，也不花次数。
 - 数值都在 `turkon/combat/content/items/` 的 `jaws`、`crown`、`spring_roll`、`tea_egg`、`pot_helmet`、`twin_bloom` 六个 `.tres` 里，字段说明在 `turkon/combat/triggers/trigger_rule.gd`。
-- 伤害公式只在 `turkon/combat/damage.gd`，加成表在 `boons.gd`，护盾在 `shields.gd`。画面在 `view/item_fx.gd`，两道浪在 `view/surf.gd`。
+- 伤害公式只在 `turkon/combat/damage.gd`，加成表在 `boons.gd`，护盾在 `shields.gd`。手绘那五件的画面在 `view/item_fx.gd` 和 `view/early/`；双生花单独在 `view/twin/`：`rebirth.gd` 管整段演出的时间线，`stance.gd` 是两个人的身体动作，`tide.gd` 是两道浪，水上的花在 `view/lilies.gd`。复活停多久是 `twin_bloom.tres` 的 `revive_ticks`，时间线写在 `rebirth.gd` 开头的常数里，两边和 `item_foley.py` 里的步数要一起改。
+- 声音在 `item_sound.gd`，录音的取舍在 `../audio/source/item_foley.py`。
+
+## 新主题怎么登记水体
+
+水面、湿地、汤锅、茶海都是“水体”，入口只有 `view/pond.gd`。道具、敌人、天赋只问它“这里是不是水”，不写主题的名字；新主题把自己的水登记上，涟漪、静水、开花就都能用，不用回头改道具。只管画面，能不能走、挡不挡弹仍由规则那边判断。
+
+在搭场景的脚本里（参考 `../morning_room/view/quay.gd` 的 `_register_water`）：
+
+```gdscript
+var soup := Pond.Body.new(self)            # self 是主人，它离场时这片水自动注销
+soup.covers = func(at: Vector3) -> float:  # 离水边多远（米）：水里是正的，岸上是负的
+	return 4.0 - Vector2(at.x, at.z).length()
+soup.level = -0.3                          # 水面多高
+soup.tint = Color("a8632e")                # 水色，花茎和水光照着它染
+soup.deep = true                           # 地上薄薄一层就写 false，花会小一点
+Pond.add(soup)
+```
+
+- 下面几样有就给，没有就不写，用到时安静跳过：`ripple` 起涟漪 (位置, 大小, 等几秒)，`hush` 某处静下来 (位置, 半径, 几成)，`dress` 给别的材质配上水面的参数，`mirror` 这片水用的镜像图。
+- 整个场景都是水镜、特效要跟着换成水上那一套的（像青团房），再写 `whole = true`。
+- 一个场景可以登记好几片，叠在一起时先登记的算数。想提前撤掉用 `Pond.drop(soup)`。
+- 用水的一方：`Pond.at(位置)` 取到那片水或者空；`Pond.splash`、`Pond.hush`；开一枝花 `Pond.bloom(位置, [粉, 蓝])`；跟着浪开一大片用 `Pond.sow` 种下、`Pond.sweep` 一圈圈点开。
+- 检查：`tests/core_item_test.gd -- water`；真房间里走一遍用 `tests/twin_rooms_test.gd -- in=boss`（`morning`、`mall`、`sushi`、`white`，加 `duo` 两个人一起倒下）。
 
 ## 请重点试
 
@@ -207,7 +230,7 @@ sh production/whitebox_room/tests/run.sh
 - `roujiamo_test`、`chunjuan_test`、`tangsanjiao_test`：早市第二批后三只的规则，共用 `pen.gd` 搭的小场地；`more_duel_test` 把三只各从真正的对练入口打一遍，和日志对账
 - `more_look`、`more_mirror`：给后三只拍动作拼图，前一个在对练房（`foe=all` 是早市全员合影），后一个在有镜面水的早市房。要开窗口，不算测试
 - `core_item_test`：伤害公式、暴击、护盾、反弹、三种爆炸弹、自动复活、早市六件和试玩按键。后面写段名只跑那一段：`-- formula items shield shots revive keys`
-- `early_film`：不是测试，把六件的画面各拍几步拼成图。`-- scene=guard,crit,egg,roll,twin close=1.7`，加 `dry` 只走一遍不出图
+- `early_film`：不是测试，把六件的画面各拍几步拼成图。`-- scene=guard,crit,crown,egg,roll close=1.7`，加 `dry` 只走一遍不出图。双生花用 `twin_film`：`-- in=boss at=44,62,94,110,176`，`every=4,0,270` 连着存，拿去接动图
 - `trigger_test`：触发系统的全部规则。其中几条 `ERROR:` 是故意填错规则引出的，不算失败
 - `trigger_bench`：仅限设计者宿主机单独执行，不在 `run.sh` 里。Claude 虚拟机禁止运行，即便使用 `--headless`。
 - `pose_sheet`：两位角色的动作对照图
@@ -236,6 +259,8 @@ sh production/whitebox_room/tests/run.sh
 都在 `foe_sound.gd`，现在有早市第二批的六只，旅程和地牢同样会响。只读规则的事件和状态；抬手的声音正好到出手那一步，招被打断、冻住或倒下就收。再加一只敌人，做法写在文件开头；整套接法见 [早市三只](../enemies/morning_three/README.md)的“再加一只敌人”。录音的取舍在 `../audio/source/morning_foley.py` 和 `morning_more_foley.py`，都是 CC0。检查：`tests/foe_sound_test.gd`，后面跟 `egg`、`guokui`、`douhua`、`roujiamo`、`chunjuan` 或 `tangsanjiao`。
 
 茶叶蛋、锅盔、豆花自己的拖痕、碎块、茶雾和浪花在 `view/scraps.gd`，模型说明见 [早市三只](../enemies/morning_three/README.md)。肉夹馍的水花和倒影、春卷的皮、糖三角的糖团在 `view/more_fx.gd` 和各自的 `view/foes/`，模型说明见 [早市后三只](../enemies/morning_three_more/README.md)。
+
+道具自己的声音在 `item_sound.gd`，用的是同一套发声位和避让，另占一条声道：双生花演出时别的声道压闷，这一条不压。
 
 ## 出手以后的攻击特效
 

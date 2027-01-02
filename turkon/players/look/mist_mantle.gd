@@ -19,6 +19,8 @@ const SCATTER := 0.22
 var trail := Trail.new()
 ## 0 是散开的绿墨，1 是一片完整的叶子。
 var gathered := 0.0
+## 演出里吹着下摆的风，米。平时是零。
+var breeze := Vector3.ZERO
 
 var _skeleton: Skeleton3D
 var _paint := ShaderMaterial.new()
@@ -75,7 +77,7 @@ func present(delta: float) -> void:
 	for row in ROWS:
 		var t := row / (ROWS - 1.0)
 		var old := trail.sample(LATE * t * t)
-		lag.append(((old.center - at) * 0.42).limit_length(lerpf(0.42, 1.10, _fling)))
+		lag.append(((old.center - at) * 0.42).limit_length(lerpf(0.42, 1.10, _fling)) + breeze * t * t)
 		gust.append(old.wind)
 		# 领口始终贴肩，急转身时下摆最多落后一百多度的一部分。
 		var swing: float = trail.yaw + clampf(old.yaw - trail.yaw, -1.1, 1.1) * t

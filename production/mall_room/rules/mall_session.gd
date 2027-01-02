@@ -11,7 +11,7 @@ var carried := {}
 func step(frames: Array) -> void:
 	carried.clear()
 	super.step(frames)
-	if world == null or left or wiped_ticks >= 0:
+	if world == null or left or wiped_ticks >= 0 or battle.held:
 		return
 	world.resolve_props(battle)
 	var ground: Ground = world.ground

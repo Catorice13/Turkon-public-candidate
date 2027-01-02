@@ -131,6 +131,12 @@ func show_off() -> void:
 	shades.leave(shape(), 60.0)
 
 
+## 只留身子：武器、牵引、尾迹和脚边的雾都收起来。复活演出里倒影那一份用。
+func bare(on := true) -> void:
+	for node: Node3D in [weapon, _link, _trail, _mist, shades]:
+		node.visible = not on
+
+
 ## 照着留影用的全部模型：身体加武器。
 func shape() -> Array[MeshInstance3D]:
 	if _shape.is_empty():

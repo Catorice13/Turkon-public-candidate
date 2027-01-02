@@ -14,6 +14,7 @@ const EXIT = preload("../../dungeon_floor/view/exit.gdshader")
 const Shape = preload("shape.gd")
 const Goods = preload("goods.gd")
 const Mirror = preload("mirror.gd")
+const Pond = preload("../../whitebox_room/view/pond.gd")
 const Weather = preload("weather.gd")
 const STONE = preload("stone.gdshader")
 const SOLID = preload("solid.gdshader")
@@ -85,12 +86,28 @@ func _surround() -> void:
 	weather.add_wet(_stone)
 	for paint: ShaderMaterial in [_solid, _steam]:
 		paint.set_shader_parameter("cloud", Weather.cloud())
+	_register_water()
 	for room in world.plan.rooms:
 		for rect in Plan.rects_of(room.bounds, room.cuts):
 			_floors.append(Rect2(rect))
 	for link in world.plan.links:
 		for i in link.points.size() - 1:
 			_floors.append(Rect2(Plan.lane_rect(link, i)))
+
+
+## 两片水：石板上薄薄的积水，和低一截的云水、水道。换层时石埠离开场景，它们跟着注销。
+func _register_water() -> void:
+	var wet := Pond.Body.new(self)
+	wet.covers = weather.puddle
+	wet.tint = Color("33454a")
+	wet.deep = false
+	var sea := Pond.Body.new(self)
+	sea.covers = weather.afloat
+	sea.level = -Weather.DROP
+	sea.tint = Color("27505c")
+	for body: Pond.Body in [wet, sea]:
+		body.mirror = weather.mirror
+		Pond.add(body)
 
 
 # --- 地面、岸壁和栏杆 ---------------------------------------------------

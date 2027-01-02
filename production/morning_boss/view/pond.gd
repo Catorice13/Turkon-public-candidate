@@ -34,6 +34,8 @@ var _walked := {}
 ## 画面自己加的用负的编号，从来不在规则里，所以一放上去就是余波：自己走、自己淡掉。
 var _waves := {}
 var _extra := 0
+## 这一步有谁要哪里静下来：(x, z, 半径, 几成)。place.gd 取走以后清空。
+var stillness: Array[Vector4] = []
 var _boil := 0.0
 
 
@@ -108,6 +110,11 @@ func splash(at: Vector3, size: float, wait := 0.0) -> void:
 		_falling.append([wait, at, tall, wave])
 	else:
 		ring(at, tall, wave)
+
+
+## 让一圈水面静下来，每一步都要重说。
+func hush(at: Vector3, radius: float, amount: float) -> void:
+	stillness.append(Vector4(at.x, at.z, radius, amount))
 
 
 ## 水从 at 被顶开，往外荡一圈，漂着的叶子跟着走。不伤人。
@@ -251,6 +258,7 @@ func _bubble(battle: Battle, delta: float) -> void:
 func rest() -> void:
 	_falling.clear()
 	_waves.clear()
+	stillness.clear()
 	_walked.clear()
 	for i in MOST:
 		_until[i] = 0.0

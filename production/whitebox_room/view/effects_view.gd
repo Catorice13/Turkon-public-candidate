@@ -26,6 +26,9 @@ const Strokes = preload("strokes.gd")
 const Scraps = preload("scraps.gd")
 const MoreFx = preload("more_fx.gd")
 const ItemFx = preload("item_fx.gd")
+const Lilies = preload("lilies.gd")
+const Tide = preload("twin/tide.gd")
+const Rebirth = preload("twin/rebirth.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -64,6 +67,10 @@ var scraps := Scraps.new()
 var more := MoreFx.new(scraps)
 ## 早市六件：春卷、护罩、茶叶蛋、双生花。
 var items := ItemFx.new(scraps)
+## 水上开的花、双生轮转的两道浪、复活那一段演出。
+var lilies := Lilies.new()
+var tide := Tide.new()
+var rebirth := Rebirth.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -153,6 +160,10 @@ func _init() -> void:
 	add_child(scraps)
 	add_child(more)
 	add_child(items)
+	add_child(lilies)
+	add_child(tide)
+	rebirth.tide = tide
+	add_child(rebirth)
 
 
 func setup(target: Battle) -> void:
@@ -291,6 +302,9 @@ func show_off(at: Vector3) -> void:
 	scraps.show_off(at)
 	more.show_off(at)
 	items.show_off(at)
+	lilies.show_off(at)
+	tide.show_off(at)
+	rebirth.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -314,6 +328,9 @@ func rest() -> void:
 	scraps.rest()
 	more.rest()
 	items.rest()
+	lilies.rest()
+	rebirth.rest()
+	tide.rest()
 
 
 func _exit_tree() -> void:
@@ -414,6 +431,7 @@ func _show_shots() -> void:
 				mark.set_shader_parameter("lane", true)
 				mark.set_shader_parameter("progress", 1.0 - float(shot.warning) / shot.def.charge_ticks)
 		_shots[shot.id][0].global_transform = Transform3D(aim * Basis(Vector3.RIGHT, spin), shot.at + Vector3.UP * height)
+		_shots[shot.id][0].visible = not items.wraps(shot)
 	for id: int in _shots.keys():
 		if not seen.has(id):
 			_shots[id][0].visible = false
@@ -449,6 +467,14 @@ func _show_coats() -> void:
 # --- 事件 ---------------------------------------------------------------
 
 func present(delta: float) -> void:
+	if battle.held:
+		# 等着站起来的那一段，整场战斗定住：别的画面都停在这一步，只走复活演出。
+		_show_sparks(delta)
+		numbers.present(delta)
+		tide.bits.present(delta)
+		rebirth.present(battle, delta, _on_floor)
+		lilies.present(battle, delta)
+		return
 	_show_shots()
 	_lit.clear()
 	for e in battle.events:
@@ -561,7 +587,10 @@ func present(delta: float) -> void:
 				numbers.word(e.fighter.global_position, "+%d" % roundi(e.amount), NumbersView.Look.HEAL)
 			&"pulled":
 				_ribbon(e.from, e.to)
-			&"revive":
+			&"revived" when not rebirth.holds(e.fighter):
+				# 有专门演出的归 twin/rebirth.gd，别的只在脚下荡一圈。
+				scraps._ring(_on_floor(e.fighter.global_position), 1.5, SHIELD, Color("f7efe2"), 0.55, 0.12, 1.0)
+			&"revive" when not rebirth.holds(e.fighter):
 				_burst(e.fighter.global_position + Vector3.UP * 0.8, 1.4, Color("d9ffe9"), 0.4)
 	for beam in battle.beams:
 		if beam.run.clock % 4 == 0:
@@ -583,6 +612,9 @@ func present(delta: float) -> void:
 	items.present(battle, delta, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
+	rebirth.present(battle, delta, _on_floor)
+	tide.present(battle, delta, _on_floor)
+	lilies.present(battle, delta)
 
 
 func _show_melts(delta: float) -> void:

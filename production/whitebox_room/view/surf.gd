@@ -8,6 +8,7 @@ const Models = preload("models.gd")
 const Toss = preload("toss.gd")
 const Ground = preload("ground.gd")
 const Pond = preload("pond.gd")
+const Tide = preload("twin/tide.gd")
 const SHADER = preload("surf.gdshader")
 const RIPPLE = preload("ripple.gdshader")
 
@@ -18,11 +19,10 @@ const FALL := 0.3
 ## 余波在浪后面多远开始。
 const BEHIND := 0.45
 ## 不是清水的浪各自什么颜色：深处、薄处、浪沫，第四个是边上的墨线。没写到的照着色器里的水色。
-const TINTS := {&"twin_sweet": [Color("8f5f2c"), Color("dfb87c"), Color("fcf4e2"), Color("4b2b12")], &"twin_salty": [Color("2e1d17"), Color("7e5a44"), Color("efe4d2"), Color("170d0a")],
-	&"sauce": [Color("3a1204"), Color("a84d0c"), Color("ffab35")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("e6ff8a")]}
+const TINTS := {&"sauce": [Color("3a1204"), Color("a84d0c"), Color("ffab35")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("e6ff8a")]}
 ## 浪尖亮得像刀口的几种：[刚出来多亮, 几秒内变薄, 变到几成高]，水珠是什么颜色。没写到的不变。
-const SHARP := {&"twin_sweet": [0.6, 0.7, 0.95], &"twin_salty": [0.6, 0.7, 0.95], &"sauce": [1.5, 0.45, 0.45], &"pit_ripple": [1.0, 0.8, 0.7]}
-const DROPS := {&"twin_sweet": [Color("f3dfb6"), Color("a87236")], &"twin_salty": [Color("a88468"), Color("33201a")], &"sauce": [Color("e0a060"), Color("3a1406")], &"pit_ripple": [Color("e6f59a"), Color("6f9a1e")]}
+const SHARP := {&"sauce": [1.5, 0.45, 0.45], &"pit_ripple": [1.0, 0.8, 0.7]}
+const DROPS := {&"sauce": [Color("e0a060"), Color("3a1406")], &"pit_ripple": [Color("e6f59a"), Color("6f9a1e")]}
 
 ## 冲击波编号 → {node, ripple, at, radius, band, speed, tall, open, left, live, age}。
 var shown := {}
@@ -123,7 +123,8 @@ func rest() -> void:
 ## low 把场地上一点换成那里的地面。
 func present(battle: Battle, delta: float, low: Callable) -> void:
 	for wave in battle.waves:
-		if wave.wait > 0:
+		# 双生轮转的两道玻璃浪由 twin/tide.gd 画。
+		if wave.wait > 0 or Tide.TINTS.has(wave.def.id):
 			continue
 		if not shown.has(wave.id):
 			_launch(battle, wave, low.call(wave.at))

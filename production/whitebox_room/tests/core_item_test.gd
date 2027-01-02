@@ -1,12 +1,14 @@
 extends SceneTree
 ## 伤害公式、暴击、护盾、反弹、爆炸弹、自动复活，以及六件早市食材。
-## -- 后面写段名只跑那几段：formula items shield shots revive keys，不写就全跑。
+## -- 后面写段名只跑那几段：formula items shield shots revive keys water rise，不写就全跑。
 
 const Kit = preload("kit.gd")
 const Pen = preload("pen.gd")
 const Battle = Kit.Battle
 const ShotDef = preload("res://combat/data/shot_def.gd")
 const Damage = preload("res://combat/damage.gd")
+const Pond = preload("../view/pond.gd")
+const Lilies = preload("../view/lilies.gd")
 const ITEMS := "res://combat/content/items/"
 
 var kit: Kit
@@ -16,7 +18,7 @@ func _initialize() -> void:
 	kit = Kit.new(self)
 	await physics_frame
 	var asked := OS.get_cmdline_user_args()
-	for part: String in ["formula", "items", "shield", "shots", "revive", "keys"]:
+	for part: String in ["formula", "items", "shield", "shots", "revive", "keys", "water", "rise"]:
 		if (asked.is_empty() or part in asked) and has_method("_" + part):
 			print(part)
 			await call("_" + part)
@@ -502,14 +504,23 @@ func _revive() -> void:
 	var wiped := false
 	var hits := []
 	var stood := -1
-	for i in 260:
+	var held_steps := 0
+	var moved := 0
+	b.fan(f, pellet({"life_ticks": 400, "speed": 0.5}), 0.4, 1, 0.0, Vector3.FORWARD)
+	for i in 365:
+		var before := [b.ticks, b.shots.map(func(s: RefCounted) -> Vector3: return s.at), b.foes.map(func(foe: Node3D) -> Array: return [foe.global_position, foe.hp]), session.wiped_ticks]
 		session.step([])
+		if b.held:
+			held_steps += 1
+			if before != [b.ticks, b.shots.map(func(s: RefCounted) -> Vector3: return s.at), b.foes.map(func(foe: Node3D) -> Array: return [foe.global_position, foe.hp]), session.wiped_ticks]:
+				moved += 1
 		wiped = wiped or session.wiped_ticks >= 0
 		hits.append_array(noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.by == &"twin_bloom"))
 		if stood < 0 and f.alive():
 			stood = i
 			kit.expect(f.hp == f.def.max_hp and f.safe == 120, "站起来是满血，无敌 2 秒")
-	kit.expect(stood > 20 and not wiped and f.spent[&"twin_bloom"] == 1, "单人倒下：停 %d 步自己站起来，不算输" % stood)
+	kit.expect(stood == 150 and not wiped and f.spent[&"twin_bloom"] == 1, "单人倒下：停 %d 步自己站起来，不算输" % stood)
+	kit.expect(held_steps == 149 and moved == 0, "等他站起来的 %d 步里，时刻、弹和敌人都没动" % held_steps)
 	kit.expect(held.fired == 1 and hits.size() == 4 and near.hp == 760.0 and far.hp == 760.0 and hits.all(func(e: Dictionary) -> bool: return not e.crit), "双生轮转：两道各打每个敌人一次 120，隔墙也打得到")
 	fall(f)
 	session.step([])
@@ -520,7 +531,7 @@ func _revive() -> void:
 	kit.expect(f.alive() and f.spent.is_empty() and f.revive_rule() != null, "重开一局，次数回来")
 	# 换房、换层时清场，次数不会回来。
 	fall(f)
-	for i in 60:
+	for i in 165:
 		session.step([])
 	b.clear_foes()
 	b.triggers.drop(0, &"twin_bloom")
@@ -554,6 +565,22 @@ func _revive() -> void:
 	kit.expect(b.triggers.held(0, &"twin_bloom").fired == fired and not b.fighters[0].spent.has(&"twin_bloom"), "队友救起、换层站起不触发，也不花次数")
 	kit.close(session)
 
+	# 一个有演出、一个没有：等最久的那个，同一步站起来。
+	session = kit.open([Kit.BAGUETTE, Kit.BAGUETTE])
+	b = session.battle
+	give(b, "twin_bloom", -1.0, 0)
+	b.triggers.hold(1, spare)
+	fall(b.fighters[0])
+	fall(b.fighters[1])
+	var order := [-1, -1]
+	for i in 200:
+		session.step([])
+		for k in 2:
+			if order[k] < 0 and b.fighters[k].alive():
+				order[k] = i
+	kit.expect(order == [150, 150], "两人一起复活，等最久的那一个 %s" % [order])
+	kit.close(session)
+
 	# 同归于尽：最后一个敌人和玩家同一步倒下。
 	session = kit.open([Kit.BAGUETTE])
 	b = session.battle
@@ -564,7 +591,7 @@ func _revive() -> void:
 	last.hurt(1e6, Vector3.RIGHT, 0.0, 0.0, {})
 	fall(f)
 	wiped = false
-	for i in 60:
+	for i in 165:
 		session.step([])
 		wiped = wiped or session.wiped_ticks >= 0
 	kit.expect(f.alive() and not wiped and b.foes.is_empty(), "和最后的敌人同归于尽：先复活")
@@ -581,7 +608,7 @@ func _revive() -> void:
 	fall(f)
 	var lowest := 60.0
 	var blows := 0
-	for i in 110:
+	for i in 215:
 		b.step([])
 		blows += noted(b, &"hit").filter(func(e: Dictionary) -> bool: return e.by == &"twin_bloom" and e.dealt).size()
 		if is_instance_valid(boss) and b.foes.has(boss):
@@ -646,7 +673,7 @@ func _keys() -> void:
 	poke(b, kit.target(b, f.global_position + Vector3.RIGHT), 10.0)
 	room.play_log.step(b.events, 0.0)
 	tap(room, KEY_K)
-	steps.call(70)
+	steps.call(175)
 	kit.expect(f.alive() and f.hp == 100.0 and kinds.get(&"revived", 0) == 1 and room.session.wiped_ticks < 0, "K：当场倒下，靠双生花站起来")
 	tap(room, KEY_K)
 	steps.call(200)
@@ -657,3 +684,131 @@ func _keys() -> void:
 	var words := FileAccess.get_file_as_string(path)
 	DirAccess.remove_absolute(path)
 	kit.expect(words.contains("暴击 1 次，护盾挡下") and words.contains("自己站起来 1 次") and words.contains("1P 靠 twin_bloom 自己站起来"), "日志记下暴击、护盾和复活")
+
+
+# --- 水体登记 -----------------------------------------------------------
+
+func _water() -> void:
+	var dyes: Array[Color] = [Color.PINK, Color.SKY_BLUE]
+	kit.expect(Pond.bodies().is_empty() and Pond.at(Vector3.ZERO) == null and not Pond.here(), "没登记时哪里都不是水")
+	Pond.splash(Vector3.ZERO, 1.0)
+	Pond.hush(Vector3.ZERO, 1.0)
+	Pond.sweep(1, 0, 5.0)
+	kit.expect(Pond.sow(Vector3.ZERO, 9.0, dyes, 1) == 0 and not Pond.bloom(Vector3.ZERO, dyes), "没有水：溅水、静水、种花、开花都安静跳过")
+	var garden := Lilies.new()
+	root.add_child(garden)
+	# 右边一片深水，起涟漪和静下来都会；左边薄薄一层湿地，什么都不会。
+	var sea := Node.new()
+	var floor_of := Node.new()
+	root.add_child(sea)
+	root.add_child(floor_of)
+	var told := {"ripple": 0, "hush": 0}
+	var deep := Pond.Body.new(sea)
+	deep.covers = func(at: Vector3) -> float: return at.x
+	deep.level = -0.3
+	deep.ripple = func(_at: Vector3, _size: float, _wait: float) -> void: told.ripple += 1
+	deep.hush = func(_at: Vector3, _radius: float, _amount: float) -> void: told.hush += 1
+	Pond.add(deep)
+	var thin := Pond.Body.new(floor_of)
+	thin.covers = func(at: Vector3) -> float: return minf(-at.x, 6.0 + at.x)
+	thin.deep = false
+	Pond.add(thin)
+	kit.expect(Pond.at(Vector3.RIGHT * 2) == deep and Pond.at(Vector3.LEFT * 2) == thin and Pond.at(Vector3.LEFT * 9) == null, "两片水各管各的，外面不算水")
+	Pond.splash(Vector3.RIGHT * 2, 1.0)
+	Pond.hush(Vector3.RIGHT * 2, 1.0)
+	Pond.splash(Vector3.LEFT * 2, 1.0)
+	Pond.hush(Vector3.LEFT * 2, 1.0)
+	kit.expect(told.ripple == 1 and told.hush == 1, "只有踩着的那片水起涟漪、静下来，做不到的跳过")
+	var bed := Pond.sow(Vector3.ZERO, 9.0, dyes, 7)
+	var grown := func() -> Array: return range(Lilies.STEMS).filter(func(i: int) -> bool: return garden._body[i] != null)
+	var right_place := true
+	for i: int in grown.call():
+		var at: Vector3 = garden._at[i]
+		right_place = right_place and Pond.at(at) == garden._body[i] and is_equal_approx(at.y, garden._body[i].level) and (at.x > 0.0) == (garden._body[i] == deep)
+	kit.expect(bed > 0 and grown.call().size() > 10 and grown.call().size() <= Lilies.STEMS and right_place, "花只长在水上，高度跟着各自的水面（%d 枝）" % grown.call().size())
+	var spots: Array = grown.call().map(func(i: int) -> Vector3: return garden._at[i])
+	garden.rest()
+	garden._next = 0
+	Pond.sow(Vector3.ZERO, 9.0, dyes, 7)
+	kit.expect(spots == grown.call().map(func(i: int) -> Vector3: return garden._at[i]), "同一个种子长在同样的地方，用的是自己的随机数")
+	Pond.sweep(garden._count, 0, 4.0)
+	Pond.sweep(garden._count, 0, 20.0)
+	Pond.sweep(garden._count, 1, 20.0)
+	kit.expect(garden._until > garden._now and garden._beds.is_empty(), "两道浪扫完，粉蓝都开了")
+	sea.queue_free()
+	await process_frame
+	kit.expect(Pond.bodies() == [thin] and Pond.at(Vector3.RIGHT * 2) == null and grown.call().all(func(i: int) -> bool: return garden._body[i] == thin), "水的主人离场，那片水连同上面的花一起注销")
+	floor_of.queue_free()
+	await process_frame
+	kit.expect(Pond.bodies().is_empty() and grown.call().is_empty(), "全部离场后一片不剩")
+	garden.queue_free()
+	await process_frame
+	kit.expect(Pond.garden == null, "花圃跟着房间一起走")
+
+
+# --- 复活演出 -----------------------------------------------------------
+
+## 演出时动过的东西：声道上的效果、镜头、人的图层和武器、褪色、正在看的招呼语。
+func _marks(room: Node3D) -> Array:
+	var actor: Node3D = room.actors[0]
+	var layers := actor.find_children("*", "GeometryInstance3D", true, false).map(func(n: GeometryInstance3D) -> int: return n.layers)
+	return [range(AudioServer.bus_count).map(func(i: int) -> int: return AudioServer.get_bus_effect_count(i)), room.camera.shot_mix, hash(layers), actor.weapon.visible, room.effects.rebirth.reflection.sheet.visible,
+		room.effects.rebirth.muffle.pressed(), room.effects.rebirth.clock]
+
+
+func _rise() -> void:
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, &"试音乐")
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
+	var music := AudioServer.bus_count - 1
+	var room: Node3D = load("res://../production/whitebox_room/room.tscn").instantiate()
+	room.live = false
+	root.add_child(room)
+	room.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	var b: Battle = room.session.battle
+	var f := b.fighters[0]
+	var steps := func(count: int) -> void:
+		for i in count:
+			room.advance()
+	room.item_sound.listening = true
+	tap(room, KEY_F10)
+	steps.call(30)
+	var calm := _marks(room)
+	tap(room, KEY_K)
+	steps.call(40)
+	var staged := _marks(room)
+	kit.expect(b.held and staged[0][music] == 2 and staged[1] > 0.5 and staged[4] and staged[5], "演出中：别的声道压闷，镜头推近，世界褪色")
+	var aims: Array = b.foes.map(func(foe: Node3D) -> Vector3: return foe.global_position)
+	steps.call(60)
+	kit.expect(b.held and aims == b.foes.map(func(foe: Node3D) -> Vector3: return foe.global_position), "演出中敌人一步没动")
+	steps.call(60)
+	kit.expect(not b.held and f.alive() and room.hud.note != "1P 倒地" and not room.hud.note.contains("倒"), "站起来以后不再写着倒地")
+	steps.call(120)
+	kit.expect(_marks(room) == calm, "演完：声道、镜头、人的图层和武器都和之前一样")
+	var heard: Array = room.item_sound.said.map(func(s: Dictionary) -> String: return s.key)
+	var order := ["rise_drop", "rise_under", "rise_touch", "rise_turn", "rise_bloom", "rise_land", "wave_sweet", "wave_salty"]
+	kit.expect(heard.filter(func(key: String) -> bool: return key in order) == order, "复活整段和两道浪按顺序响 %s" % [heard])
+	# 演到一半重开。
+	for step: int in [20, 80, 125]:
+		tap(room, KEY_R)
+		steps.call(20)
+		calm = _marks(room)
+		tap(room, KEY_K)
+		steps.call(step)
+		var midway: bool = b.held and _marks(room) != calm
+		tap(room, KEY_R)
+		steps.call(2)
+		var back := _marks(room)
+		kit.expect(midway and not b.held and back[0] == calm[0] and back.slice(2) == calm.slice(2), "第 %d 步重开：声音、画面马上复原" % step)
+		steps.call(60)
+		kit.expect(_marks(room) == calm, "第 %d 步重开：镜头也平顺回来" % step)
+	# 演到一半离开房间。
+	tap(room, KEY_K)
+	steps.call(70)
+	room.queue_free()
+	await process_frame
+	await process_frame
+	kit.expect(AudioServer.get_bus_effect_count(AudioServer.get_bus_index(&"试音乐")) == 0, "演到一半离开房间：音乐的声道也复原")
+	AudioServer.remove_bus(AudioServer.get_bus_index(&"试音乐"))

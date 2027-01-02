@@ -56,7 +56,16 @@ func _build_place() -> void:
 	place.setup()
 	if duel == "qingtuan":
 		place.seat_boss(BossStage.DUELS[duel], session.battle)
-	Shared.water = place.pond
+	# 整片场地都是镜面水。离开场景时 pond.gd 自己注销。
+	var mere := Shared.Body.new(place.pond)
+	mere.covers = func(at: Vector3) -> float: return -BossStage.shore(Vector2(at.x, at.z))
+	mere.tint = Color("27505c")
+	mere.whole = true
+	mere.ripple = place.pond.splash
+	mere.hush = place.pond.hush
+	mere.dress = place.pond.dress
+	mere.mirror = place.weather.mirror
+	Shared.add(mere)
 	for slot in devices.MAX_SLOTS:
 		_mists.append(place.puff(slot))
 
@@ -66,12 +75,6 @@ func _make_pilots(count: int) -> Array[Pilot]:
 	for i in count:
 		out.append(BossPilot.new())
 	return out
-
-
-func _exit_tree() -> void:
-	if place != null and Shared.water == place.pond:
-		Shared.water = null
-	super._exit_tree()
 
 
 func _begin(options: PackedStringArray) -> void:

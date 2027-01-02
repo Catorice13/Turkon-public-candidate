@@ -174,6 +174,18 @@ func _perform(arena: Arena, foes: Array) -> void:
 		_heave(foes[0].global_position if not foes.is_empty() else Stage.SEAT, 1.0, 1.35)
 
 
+## 泡泡要静下来的几处，加上别人这一步向水面要的，凑在一起交给水面。位子不够时后来的让着先到的。
+func _stilled() -> Array[Vector4]:
+	var out: Array[Vector4] = truth.calm.duplicate()
+	for want in pond.stillness:
+		var free := out.find(Vector4.ZERO)
+		if free < 0:
+			break
+		out[free] = want
+	pond.stillness.clear()
+	return out
+
+
 ## 一团晨雾，朝着镜头的一张软片。只给主镜头看。
 func puff(slot: int) -> MeshInstance3D:
 	var paint := ShaderMaterial.new()
@@ -615,7 +627,8 @@ func present(session: Session, views: Dictionary, camera: Camera3D, mix: float, 
 	truth.present(session.battle, views, delta)
 	# 护盾也算规则里的一个身体，演出不看它。
 	var foes := session.battle.foes.filter(func(foe: Node3D) -> bool: return not foe.def.practice)
-	_perform(session.rooms[0], foes)
+	if not session.battle.held:
+		_perform(session.rooms[0], foes)
 	crown.present(delta)
 	for e: Dictionary in session.battle.events:
 		if e.kind == &"restarted":
@@ -623,7 +636,7 @@ func present(session: Session, views: Dictionary, camera: Camera3D, mix: float, 
 			for shell: WardView in wards.values():
 				shell.rest()
 			_flip = INF
-	basin.set_shader_parameter("calm", truth.calm)
+	basin.set_shader_parameter("calm", _stilled())
 	if _sleeper != null:
 		var seat := Stage.SEAT
 		var near := Stage.GATE

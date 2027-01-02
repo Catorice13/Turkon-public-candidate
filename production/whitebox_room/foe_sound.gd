@@ -117,7 +117,7 @@ func _ready() -> void:
 	_rng.seed = 61203
 	var home := (get_script() as Script).resource_path.get_base_dir()
 	var files: Array[String] = []
-	for folder: String in DIRS:
+	for folder: String in _folders():
 		var dir := ProjectSettings.globalize_path(home.path_join(folder))
 		for name_of in DirAccess.get_files_at(dir):
 			files.append(dir.path_join(name_of))
@@ -130,7 +130,7 @@ func _ready() -> void:
 		var word := file.get_file().get_basename()
 		var cut := word.rsplit("_", true, 1)
 		var key: String = cut[0] if cut[1].is_valid_int() else word
-		if key in LOOPS:
+		if key in _held_notes():
 			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
 		if not bank.has(key):
@@ -143,7 +143,7 @@ func _ready() -> void:
 		var voice := Voice.new()
 		voice.player = _speaker() if real else null
 		voices.append(voice)
-	for key: String in LOOPS:
+	for key: String in _held_notes():
 		var loop := Loop.new()
 		loop.player = _speaker() if real else null
 		if real and bank.has(key):
@@ -206,10 +206,27 @@ static func rank_of(key: String) -> int:
 	return 3 if key in BIG else (0 if key in SMALL else 1)
 
 
+## item_sound.gd 也用这一套，只换自己的清单。
+func _folders() -> Array:
+	return DIRS
+
+
+func _held_notes() -> Array:
+	return LOOPS
+
+
+func _rank(key: String) -> int:
+	return rank_of(key)
+
+
+func _gap(key: String) -> int:
+	return GAP_OF.get(key, GAP)
+
+
 func play(key: String, at: Vector3, db := 0.0, foe: Node3D = null, still := Callable()) -> bool:
-	if not bank.has(key) or _tick - _last.get(key, -1000) < GAP_OF.get(key, GAP):
+	if not bank.has(key) or _tick - _last.get(key, -1000) < _gap(key):
 		return false
-	var rank := rank_of(key)
+	var rank := _rank(key)
 	var free: Voice
 	var weakest: Voice
 	var same := 0
@@ -312,7 +329,12 @@ func frame(battle: Battle, camera: Camera) -> void:
 		loop.near = 1000.0
 	for e: Dictionary in battle.events:
 		_happen(e)
-	_watch(battle)
+	# 双生花演出时整场停住：敌人的声音不再点名，排着队的也跟着等。
+	if battle.held:
+		for row: Array in _later:
+			row[0] += 1
+	else:
+		_watch(battle)
 	for row: Array in _later.duplicate():
 		if _tick >= row[0]:
 			_later.erase(row)
@@ -367,23 +389,6 @@ func _happen(e: Dictionary) -> void:
 			# 影子张嘴到冲出来是一段新的提示，长度正好。
 			var fish: Node3D = e.foe
 			play("rou_lurk_wind", e.at, 0.0, fish, func() -> bool: return fish.alive() and fish.lurking)
-		# 早市六件先借敌人现成的声音，以后换成自己的。
-		&"wheel":
-			play("juan_whirl", e.at, -3.0)
-		&"guard_hit":
-			play("guokui_shatter" if e.broken else "guokui_block", e.fighter.global_position)
-		&"guard_full":
-			play("guokui_up", e.fighter.global_position, -6.0)
-		&"primed":
-			play("egg_bounce", e.fighter.global_position, -12.0)
-		&"wall_bounce":
-			play("egg_bounce", e.at, -9.0)
-		&"wave":
-			if e.wave.def.id == &"twin_sweet":
-				play("douhua_clash", e.wave.at)
-				later(roundi(0.1 * 60), "sweet_splash", e.wave.at)
-			elif e.wave.def.id == &"twin_salty":
-				later(e.wave.wait, "salty_splash", e.wave.at, 2.0)
 		&"breach":
 			play("rou_breach", e.at)
 		&"snap":

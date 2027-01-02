@@ -39,3 +39,4 @@ wave_gap_ticks = 20
 revives = 1
 revive_hp = 1.0
 revive_safe_ticks = 120
+revive_ticks = 150

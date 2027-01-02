@@ -1,0 +1,219 @@
+﻿声音,earshot 音源,音源种子,第几份录音,脚本种子,授权,录音作者与出处
+roll_whip_1,cloth/flag,0,2,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+roll_whip_1,cloth/flag,1,1,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+roll_whip_1,cloth/rustle,0,3,52980,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+roll_whip_1,cloth/rustle,1,1,52980,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+roll_whip_1,crisp_packet/rustle,0,1,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+roll_whip_1,step/leaves,1,3,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+roll_whip_1,step/leaves,3,2,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+roll_whip_1,step/twigs,1,2,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+roll_whip_1,whoosh/rope,0,1,52980,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-4-s1796.html
+roll_whip_2,cloth/flag,1,1,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+roll_whip_2,cloth/flag,2,3,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-2-s1788.html
+roll_whip_2,cloth/rustle,1,1,28270,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+roll_whip_2,cloth/rustle,2,2,28270,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+roll_whip_2,crisp_packet/rustle,0,1,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+roll_whip_2,step/leaves,1,3,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+roll_whip_2,step/leaves,3,2,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+roll_whip_2,step/twigs,1,2,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+roll_whip_2,whoosh/rope,1,2,28270,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-3-s1795.html
+guard_hit_1,dumbbell/place,0,1,10173,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/dumbbell-placed-3-s3295.html
+guard_hit_1,knock/table,0,3,10173,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_hit_1,step/pebbles,1,7,10173,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_1,step/pebbles,2,8,10173,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_1,step/pebbles,3,9,10173,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_1,step/twigs,1,2,10173,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_hit_2,dumbbell/place,0,1,62567,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/dumbbell-placed-3-s3295.html
+guard_hit_2,knock/table,1,4,62567,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_hit_2,step/leaves,1,3,62567,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+guard_hit_2,step/pebbles,1,7,62567,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_2,step/pebbles,2,8,62567,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_2,step/pebbles,3,9,62567,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_3,dumbbell/place,0,1,30129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/dumbbell-placed-3-s3295.html
+guard_hit_3,knock/table,0,3,30129,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_hit_3,step/pebbles,1,7,30129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_3,step/pebbles,2,8,30129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_3,step/pebbles,3,9,30129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_hit_3,step/twigs,2,1,30129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_break,crisp_packet/rustle,0,1,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+guard_break,dumbbell/place,0,1,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/dumbbell-placed-3-s3295.html
+guard_break,knock/table,0,3,61266,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_break,knock/table,1,4,61266,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_break,step/leaves,1,3,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+guard_break,step/leaves,3,2,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+guard_break,step/pebbles,1,7,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_break,step/pebbles,2,8,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_break,step/pebbles,3,9,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_break,step/twigs,1,2,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_break,step/twigs,2,1,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_break,tree/fall,0,1,61266,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/chainsaw-and-falling-tree-s2750.html
+guard_full,book/shut,0,4,33512,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+guard_full,dumbbell/place,0,1,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/dumbbell-placed-3-s3295.html
+guard_full,glass/tap,0,1,33512,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+guard_full,knock/table,0,3,33512,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_full,knock/table,1,4,33512,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+guard_full,step/leaves,1,3,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+guard_full,step/leaves,3,2,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+guard_full,step/pebbles,1,7,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_full,step/pebbles,2,8,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_full,step/pebbles,3,9,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+guard_full,step/twigs,1,2,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_full,step/twigs,2,1,33512,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+guard_full,whoosh/airy,0,2,33512,CC0 1.0,Alex_hears_things https://freesound.org/people/Alex_hears_things/sounds/521042
+egg_primed,apple/drop,0,1,72644,CC0 1.0,kvgarlic https://freesound.org/people/kvgarlic/sounds/149418
+egg_primed,blow/puff,0,1,72644,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+egg_primed,egg/crack,0,1,72644,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+egg_primed,knock/table,3,3,72644,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+egg_knock_1,apple/drop,0,1,36316,CC0 1.0,kvgarlic https://freesound.org/people/kvgarlic/sounds/149418
+egg_knock_1,egg/crack,0,1,36316,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+egg_knock_1,knock/table,2,5,36316,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+egg_knock_1,step/pebbles,0,6,36316,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+egg_knock_2,apple/drop,0,1,68518,CC0 1.0,kvgarlic https://freesound.org/people/kvgarlic/sounds/149418
+egg_knock_2,egg/crack,0,1,68518,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+egg_knock_2,knock/table,3,3,68518,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+egg_knock_2,step/pebbles,1,7,68518,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+egg_knock_3,apple/drop,0,1,50256,CC0 1.0,kvgarlic https://freesound.org/people/kvgarlic/sounds/149418
+egg_knock_3,egg/crack,0,1,50256,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+egg_knock_3,knock/table,4,4,50256,CC0 1.0,thatkellytrna https://freesound.org/people/thatkellytrna/sounds/425780/
+egg_knock_3,step/pebbles,2,8,50256,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_1,apple/bite,0,1,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+crit_bite_1,book/shut,0,4,76055,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+crit_bite_1,step/pebbles,1,7,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_1,step/pebbles,2,8,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_1,step/pebbles,3,9,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_1,step/puddle,1,3,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+crit_bite_1,step/twigs,1,2,76055,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+crit_bite_1,swish/fast,1,3,76055,CC0 1.0,qubodup https://freesound.org/people/qubodup/sounds/60007
+crit_bite_2,apple/bite,1,2,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+crit_bite_2,book/shut,1,5,83437,CC0 1.0,zmobie https://freesound.org/people/zmobie/sounds/319809/
+crit_bite_2,step/leaves,1,3,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+crit_bite_2,step/mud,1,3,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+crit_bite_2,step/pebbles,1,7,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_2,step/pebbles,2,8,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_2,step/pebbles,3,9,83437,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_2,swish/fast,2,1,83437,CC0 1.0,zapsplat.com https://freesound.org/people/zapsplat.com/sounds/719637
+crit_bite_3,apple/bite,2,1,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+crit_bite_3,book/shut,0,4,69563,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+crit_bite_3,step/pebbles,1,7,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_3,step/pebbles,2,8,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_3,step/pebbles,3,9,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+crit_bite_3,step/puddle,3,2,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+crit_bite_3,step/twigs,2,1,69563,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+crit_bite_3,swish/fast,1,3,69563,CC0 1.0,qubodup https://freesound.org/people/qubodup/sounds/60007
+crown_form,glass/tap,0,1,12743,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+crown_form,ice/crack,0,2,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cracking-ice-3-s2207.html
+crown_form,ice/crack,1,1,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cracking-ice-2-s2206.html
+crown_form,pan/sizzle,0,1,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/frying-pan-3-s0145.html
+crown_form,step/mud,0,2,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+crown_form,step/mud,1,3,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+crown_form,step/mud,2,4,12743,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rise_drop,bag/drop,2,3,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rise_drop,straw/bubbles,0,3,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_drop,straw/bubbles,1,2,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rise_drop,straw/bubbles,2,1,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_drop,straw/bubbles,3,3,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_drop,water/plop,0,3,90934,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+rise_drop,whoosh/low,1,4,90934,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+rise_under,drain/gurgle,0,2,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/gurgling-sink-1-s1026.html
+rise_under,glass/cheers,0,1,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+rise_under,glass/cheers,1,3,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+rise_under,heart/beat,0,1,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/heart-beat-s0218.html
+rise_under,straw/bubbles,0,3,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_under,straw/bubbles,1,2,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rise_under,straw/bubbles,2,1,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_under,straw/bubbles,3,3,24318,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_under,whoosh/low,0,2,24318,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/351256
+rise_touch,glass/cheers,0,1,43312,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+rise_touch,glass/cheers,1,3,43312,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+rise_touch,glass/tap,0,1,43312,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+rise_touch,ice/cubes,1,1,43312,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+rise_touch,step/puddle,1,3,43312,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_touch,water/plop,2,2,43312,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+rise_turn,drain/gurgle,1,1,38483,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/draining-a-bathtub-s0439.html
+rise_turn,hose/spray,0,1,38483,CC0 1.0,deleted_user_7146007 https://freesound.org/people/deleted_user_7146007/sounds/383714/
+rise_turn,straw/bubbles,0,3,38483,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_turn,straw/bubbles,1,2,38483,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rise_turn,straw/bubbles,2,1,38483,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_turn,straw/bubbles,3,3,38483,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rise_turn,whoosh/low,1,4,38483,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+rise_bloom,blow/puff,1,1,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+rise_bloom,glass/cheers,0,1,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+rise_bloom,glass/cheers,1,3,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+rise_bloom,glass/tap,0,1,27129,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+rise_bloom,hose/spray,0,1,27129,CC0 1.0,deleted_user_7146007 https://freesound.org/people/deleted_user_7146007/sounds/383714/
+rise_bloom,ice/cubes,0,2,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+rise_bloom,ice/cubes,1,1,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+rise_bloom,splash/plunge,1,2,27129,CC0 1.0,rombart https://freesound.org/people/rombart/sounds/186748
+rise_bloom,step/puddle,0,2,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_bloom,step/puddle,1,3,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_bloom,step/puddle,2,4,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_bloom,step/puddle,3,2,27129,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_bloom,whoosh/heavy,0,1,27129,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/558826
+rise_land,cloth/flag,1,1,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+rise_land,glass/cheers,0,1,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+rise_land,glass/cheers,1,3,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+rise_land,glass/tap,0,1,23692,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+rise_land,ice/cubes,0,2,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+rise_land,ice/cubes,1,1,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+rise_land,land/concrete,0,1,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rise_land,splash/plunge,2,1,23692,CC0 1.0,dslrguide https://freesound.org/people/dslrguide/sounds/321490
+rise_land,step/pebbles,0,6,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rise_land,step/puddle,0,2,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_land,step/puddle,1,3,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_land,step/puddle,2,4,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rise_land,step/puddle,3,2,23692,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_sweet,glass/cheers,0,1,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+wave_sweet,glass/cheers,1,3,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+wave_sweet,glass/tap,0,1,95569,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+wave_sweet,hose/spray,0,1,95569,CC0 1.0,deleted_user_7146007 https://freesound.org/people/deleted_user_7146007/sounds/383714/
+wave_sweet,ice/cubes,0,2,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+wave_sweet,ice/cubes,1,1,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+wave_sweet,splash/plunge,0,1,95569,CC0 1.0,dslrguide https://freesound.org/people/dslrguide/sounds/321490
+wave_sweet,step/puddle,0,2,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_sweet,step/puddle,1,3,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_sweet,step/puddle,2,4,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_sweet,step/puddle,3,2,95569,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_sweet,whoosh/airy,0,2,95569,CC0 1.0,Alex_hears_things https://freesound.org/people/Alex_hears_things/sounds/521042
+wave_salty,glass/cheers,0,1,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+wave_salty,glass/cheers,1,3,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+wave_salty,glass/tap,0,1,99920,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+wave_salty,hose/spray,0,1,99920,CC0 1.0,deleted_user_7146007 https://freesound.org/people/deleted_user_7146007/sounds/383714/
+wave_salty,ice/cubes,0,2,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+wave_salty,ice/cubes,1,1,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+wave_salty,splash/plunge,1,2,99920,CC0 1.0,rombart https://freesound.org/people/rombart/sounds/186748
+wave_salty,step/puddle,0,2,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_salty,step/puddle,1,3,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_salty,step/puddle,2,4,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_salty,step/puddle,3,2,99920,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+wave_salty,whoosh/heavy,0,1,99920,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/558826
+wave_salty,whoosh/low,1,4,99920,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+petal_hit_1,glass/cheers,0,1,51244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+petal_hit_1,glass/cheers,1,3,51244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+petal_hit_1,glass/tap,0,1,51244,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+petal_hit_1,ice/cubes,0,2,51244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+petal_hit_1,ice/cubes,1,1,51244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+petal_hit_1,punch/body,1,7,51244,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+petal_hit_1,step/puddle,1,3,51244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+petal_hit_2,glass/cheers,0,1,4598,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+petal_hit_2,glass/cheers,1,3,4598,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+petal_hit_2,glass/tap,0,1,4598,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+petal_hit_2,ice/cubes,0,2,4598,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+petal_hit_2,ice/cubes,1,1,4598,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+petal_hit_2,punch/body,2,8,4598,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+petal_hit_2,step/puddle,2,4,4598,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+petal_hit_3,glass/cheers,0,1,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+petal_hit_3,glass/cheers,1,3,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+petal_hit_3,glass/tap,0,1,74016,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+petal_hit_3,ice/cubes,0,2,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+petal_hit_3,ice/cubes,1,1,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+petal_hit_3,punch/body,3,4,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/punch-6-s2461.html
+petal_hit_3,step/puddle,3,2,74016,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+lily_open_1,glass/cheers,0,1,26310,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-champagne-flute-1-s1335.html
+lily_open_1,glass/cheers,1,3,26310,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+lily_open_1,water/plop,0,3,26310,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+lily_open_2,glass/tap,0,1,83804,CC0 1.0,CJspellsfish https://freesound.org/people/CJspellsfish/sounds/668383
+lily_open_2,ice/cubes,0,2,83804,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-4-s2126.html
+lily_open_2,water/plop,1,1,83804,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+lily_open_3,glass/cheers,1,3,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/cheers-red-wine-glass-3-s1330.html
+lily_open_3,ice/cubes,1,1,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ice-cubes-in-a-glass-2-s2124.html
+lily_open_3,water/plop,2,2,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html

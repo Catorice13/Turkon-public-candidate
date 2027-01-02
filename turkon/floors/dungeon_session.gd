@@ -78,7 +78,7 @@ func step(frames: Array) -> void:
 		battle.events.clear()
 		return
 	super.step(frames)
-	if wiped_ticks >= 0:
+	if wiped_ticks >= 0 or battle.held:
 		return
 	_track()
 	_one_way()

@@ -43,6 +43,8 @@ var lofted := 0.0
 var tumbled := 0.0
 ## 这一帧是不是用普通版顶的，测试用。
 var plainly := false
+## 演出接管身体：每步把算好的姿势交给它改完，再给身体。空着就照常。
+var guide := Callable()
 
 var _arm_part := Vector2i(0, -1)
 var _arm_from := PackedVector3Array()
@@ -83,10 +85,31 @@ func snap() -> void:
 		skin.snap()
 
 
+## 演出里已经站稳了，从这一刻接着自己走，不再从趴着的样子慢慢直起来。
+func stand(facing: Vector3) -> void:
+	_velocity = Vector3.ZERO
+	_lean = Vector3.ZERO
+	_crouch = 0.0
+	_twist = 0.0
+	_hip_yaw = 0.0
+	_brace = 0.0
+	_flinch = 0.0
+	air = 0.0
+	forward = facing
+	right = forward.cross(Vector3.UP)
+	for i in 2:
+		_feet[i].at = _home(i, fighter.global_position)
+		_feet[i].t = 1.0
+		_feet[i].lift = 0.0
+		_feet[i].pitch = 0.0
+
+
 func present(delta: float) -> void:
 	_compose(delta)
 	if lofted != 0.0 or tumbled != 0.0:
 		_lift_pose()
+	if guide.is_valid():
+		guide.call(pose)
 	skin.apply(pose)
 	if skin.has_method(&"flow"):
 		skin.flow(delta)

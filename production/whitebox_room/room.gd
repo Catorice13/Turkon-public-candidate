@@ -36,6 +36,7 @@ const Foe = preload("res://combat/foe.gd")
 const FoeView = preload("view/foe_view.gd")
 const EffectsView = preload("view/effects_view.gd")
 const FoeSound = preload("foe_sound.gd")
+const ItemSound = preload("item_sound.gd")
 const SauceView = preload("view/sauce_view.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
@@ -69,6 +70,7 @@ var room_view: RoomView
 var effects := EffectsView.new()
 ## 普通敌人自己的声音。角色的声音归各个房间的 room_props/foley.gd。
 var foe_sound := FoeSound.new()
+var item_sound := ItemSound.new()
 var hud: Hud
 var actors: Array[ActorView] = []
 var coats: Array[SauceView] = []
@@ -114,7 +116,13 @@ func _ready() -> void:
 	_build_place()
 	add_child(effects)
 	effects.setup(session.battle)
+	effects.rebirth.actors = actors
+	effects.items.actors = actors
 	add_child(foe_sound)
+	add_child(item_sound)
+	effects.rebirth.heard = item_sound.call_out
+	effects.rebirth.muffle.spare = item_sound._bus
+	effects.lilies.heard = item_sound.call_out
 	if not WarmUp.find(session.rooms.map(func(r: Node3D) -> Array: return r.waves), SushiPartyDef).is_empty():
 		sushi = SushiView.new()
 		add_child(sushi)
@@ -262,7 +270,10 @@ func advance() -> void:
 			frames.append(pilots[fighter.slot].drive(session, fighter, ticks))
 		else:
 			frames.append(devices.read(fighter.slot, fighter.global_position))
-	_keep_dummy()
+	# 等人站起来的那一段，整场战斗定住，只有复活演出在走。
+	var held := session.battle.held
+	if not held:
+		_keep_dummy()
 	var from := Time.get_ticks_usec()
 	session.step(_let_through(frames))
 	_land_strikes()
@@ -275,7 +286,7 @@ func advance() -> void:
 		actors[slot].present(DT, camera.global_basis.z)
 		coats[slot].present(DT, session.battle)
 	for foe in session.battle.foes:
-		if foe is SushiView.Morsel:
+		if held or foe is SushiView.Morsel:
 			continue
 		if not foe_views.has(foe):
 			var view := FoeView.new()
@@ -284,10 +295,12 @@ func advance() -> void:
 			foe_views[foe] = view
 		foe_views[foe].present(DT)
 	_frame()
+	effects.rebirth.direct(camera)
 	camera.advance(DT)
 	effects.present(DT)
 	foe_sound.frame(session.battle, camera)
-	if sushi != null:
+	item_sound.frame(session.battle, camera)
+	if sushi != null and not held:
 		sushi.present(DT)
 	_present_place()
 	hud.present(DT)
@@ -552,10 +565,14 @@ func _react() -> void:
 				hud.say("%dP 倒地" % (e.fighter.slot + 1))
 			&"pulled":
 				actors[e.fighter.slot].snap()
+			&"second_wind", &"revive":
+				# 他要站起来了，“倒地”两个字马上收掉。
+				hud.say("")
 			&"wiped":
 				hud.say("全员倒下")
 			&"restarted":
 				foe_sound.hush()
+				item_sound.hush()
 				for foe: Variant in foe_views.keys():
 					_drop(foe)
 				for actor in actors:
