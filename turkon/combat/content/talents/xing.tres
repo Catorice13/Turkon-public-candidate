@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"xing"
+label = "醒"
+taste = 1
+hint = "技能冷却缩短四成，或者缩短 1 秒，按缩得多的算。"
+cool_cut = 0.4
+cool_cut_ticks = 60
+cool_least = 30

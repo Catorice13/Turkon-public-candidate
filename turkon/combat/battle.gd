@@ -28,6 +28,7 @@ const Statuses = preload("statuses.gd")
 const Terrain = preload("terrain.gd")
 const Damage = preload("damage.gd")
 const Edge = preload("edge.gd")
+const Talents = preload("talents.gd")
 const DT := 1.0 / 60.0
 const WALL := 1
 const CHEST := Vector3(0.0, 0.6, 0.0)
@@ -54,6 +55,11 @@ var shared_view := true
 var triggers := TriggerHub.new()
 ## 换调味料和换武器都经过这里。
 var pantry := Pantry.new(self)
+## 全队共用的天赋。拿到和收回都经过这里。
+var talents := Talents.new(self)
+## 整局的钱包：有 credit、grant、pay、balance 四样就行，见 production/rewards/mint/piles.gd 的 Wallet。
+## 空着就直接记在各人的 gold 上。
+var purse: RefCounted
 ## 房间正锁着门打架，两波之间也算。由 floor_session.gd 每步写进来。
 var engaged := false
 ## 脱离战斗了：门开着或人在走廊，也没有敌人要打。护盾这时才恢复。
@@ -96,6 +102,8 @@ var _luck: RandomNumberGenerator
 var _dice := {}
 ## 每名玩家最近几处完整放出来的爆炸：[在哪, 第几步]。只给画面和声音用。
 var _loud: Array[Array] = [[], [], [], []]
+## 两步之间发生的事，留到下一步开头再交给画面。
+var _told: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -113,6 +121,7 @@ func add_fighter(fighter: Fighter, at: Vector3) -> void:
 	fighters.append(fighter)
 	add_child(fighter)
 	fighter.global_position = at
+	talents.join(fighter)
 
 
 ## lead 是和它共用一条血的领头身体，平时空着。定义里写了 bodies 的，其余身体跟着一起上场。
@@ -161,6 +170,8 @@ func step(frames: Array) -> void:
 			pool.age += 1
 		pools = pools.filter(func(pool: Pool) -> bool: return not pool.over())
 	triggers.begin(ticks)
+	events.append_array(_told)
+	_told.clear()
 	calm = not engaged and enemies_left() == 0
 	_step_statuses()
 	for fighter in fighters:
@@ -253,6 +264,14 @@ func note(kind: StringName, data := {}) -> void:
 	_reporter.hear(kind, data)
 
 
+## 暂停的时候做一件事，比如在面板上拿天赋。它报的事件留到下一步开头才交给画面，不然还没看到就被清掉了。
+func between_steps(act: Callable) -> void:
+	var from := events.size()
+	act.call()
+	while events.size() > from:
+		_told.append(events.pop_at(from))
+
+
 func clear_foes() -> void:
 	for foe in foes:
 		foe.queue_free()
@@ -275,6 +294,8 @@ func reset() -> void:
 		fighter.statuses.clear()
 	triggers.restart()
 	_reporter.restart()
+	talents.clear()
+	_told.clear()
 	_luck = null
 	_dice.clear()
 	rising = -1
@@ -566,8 +587,8 @@ func strike(run: AttackRun, index: int) -> int:
 	if s.shot != null:
 		_fling(run, s, t0, t1)
 	if owner.team == &"crew":
-		# 近战武器碰到子弹需要格挡能力，没有时子弹照常飞过去。远程武器靠酱抡出来的横扫也挡不了。
-		if run.source == &"melee" and triggers.granted(owner.slot, "block"):
+		# 近战武器碰到子弹需要格挡能力或天赋“返”，都没有时子弹照常飞过去。远程武器靠酱抡出来的横扫也挡不了。
+		if run.source == &"melee" and (talents.now.returns or triggers.granted(owner.slot, "block")):
 			hold = maxi(hold, _counter(run, s, origin, facing, t0, t1))
 	elif _dodge_open():
 		_graze(func(at: Vector3, radius: float) -> bool:
@@ -589,7 +610,7 @@ func _connect(run: AttackRun, index: int, target: Node3D, from: Vector3, facing:
 		var way := target.global_position - from
 		way.y = 0.0
 		way = way.normalized() if way.length() > 0.05 else facing
-		for shot in spray(run.owner.team, target, target.global_position, way, s.back_shot, s.back_count, s.back_spread_deg, run.owner):
+		for shot in spray(run.owner.team, target, target.global_position, way, s.back_shot, s.back_count, spread(run.owner, s.back_spread_deg), run.owner):
 			_sign(shot, run)
 	return s.hold_ticks
 
@@ -630,6 +651,12 @@ func _strike_away(run: AttackRun, index: int) -> int:
 			hold = maxi(hold, _connect(run, index, target, target.global_position - push, push))
 	if run.owner.team == &"foes" and _dodge_open():
 		_graze(func(at: Vector3, radius: float) -> bool: return covers.call(at, radius) != Vector3.ZERO)
+	if run.owner.team == &"crew" and run.source == &"melee" and talents.now.returns:
+		for shot in shots:
+			if _returnable(shot):
+				var way: Vector3 = covers.call(shot.at, shot.def.radius)
+				if way != Vector3.ZERO:
+					hold = maxi(hold, _send_back(run, shot, way))
 	return hold
 
 
@@ -800,6 +827,12 @@ func _infect(target: Node3D, info: Dictionary) -> void:
 				afflict(target, id, from, info.get("edge"))
 
 
+## 现在就收掉身上的一种状态。冻着的立刻能动。
+func cure(body: Node3D, id: StringName) -> void:
+	if body.statuses.drop(id):
+		note(&"status_off", {"target": body, "status": id, "at": body.global_position})
+
+
 ## 每人、每条血每步一次。时间在哪里都照走；打不动、有屏障护着的时候，只是这一跳不扣血。
 func _step_statuses() -> void:
 	for fighter in fighters:
@@ -856,6 +889,11 @@ func _stray(shooter: Node3D) -> float:
 	return deg_to_rad(_roll(&"stray").randf_range(-most, most)) if most > 0.0 else 0.0
 
 
+## 他是不是正踩着会烧人的地。以后做火焰地块，要不要伤他一律问这个：天赋“夏”踩上去也不算。
+func scorched(fighter: Fighter) -> bool:
+	return in_fire(fighter.global_position) and not fighter.resists(Statuses.BURN)
+
+
 ## 这里是不是能走的浅水；是不是着着火的地。由各个场地登记，见 terrain.gd。
 func in_shallows(at: Vector3) -> bool:
 	return Terrain.inside(Terrain.SHALLOWS, at)
@@ -864,6 +902,60 @@ func in_shallows(at: Vector3) -> bool:
 func in_fire(at: Vector3) -> bool:
 	return Terrain.inside(Terrain.FIRE, at)
 
+
+# --- 金币 ---------------------------------------------------------------
+
+## 玩家得到金币只走这里：道具给的、赐福给的都算，还要给天赋“财”掷一遍。
+## 地上捡的由钱包那边入账（production/journey/loot.gd），它自己来问 lucky。
+func earn(fighter: Fighter, amount: int, at: Vector3) -> void:
+	note(&"gold", {"fighter": fighter, "amount": _put_in(fighter, amount + lucky(fighter, amount), true), "at": at})
+
+
+## 天赋“开”这样白给的一笔：不吃钱包的获得加成，也不给“财”掷。
+func endow(fighter: Fighter, amount: int) -> void:
+	note(&"gold", {"fighter": fighter, "amount": _put_in(fighter, amount, false), "at": fighter.global_position, "endowed": true})
+
+
+## 天赋“财”：刚得到这么多枚，每枚掷一次，返回该多给几枚，由调用的人一起入账。多出来的不再掷。
+func lucky(fighter: Fighter, coins: int) -> int:
+	var chance := talents.now.coin_chance
+	var more := 0
+	if chance > 0.0:
+		for i in coins:
+			more += 1 if _roll(&"coin").randf() < chance else 0
+	if more > 0:
+		note(&"lucky_coin", {"fighter": fighter, "amount": more, "at": fighter.global_position})
+	return more
+
+
+## 从身上拿走，最多拿到 0。返回拿走了几枚。
+func take_gold(fighter: Fighter, amount: int) -> int:
+	if purse == null:
+		var paid := clampi(amount, 0, fighter.gold)
+		fighter.gold -= paid
+		return paid
+	var most: int = clampi(amount, 0, purse.balance(fighter.slot))
+	if most > 0:
+		purse.pay(fighter.slot, most)
+	fighter.gold = purse.balance(fighter.slot)
+	return most
+
+
+## 入账，返回真的多了几枚。有钱包时以钱包的余额为准。
+func _put_in(fighter: Fighter, amount: int, boosted: bool) -> int:
+	if purse == null:
+		fighter.gold += amount
+		return amount
+	var before: int = purse.balance(fighter.slot)
+	if boosted:
+		purse.credit(fighter.slot, amount)
+	else:
+		purse.grant(fighter.slot, amount)
+	fighter.gold = purse.balance(fighter.slot)
+	return fighter.gold - before
+
+
+# --- 爆炸 ---------------------------------------------------------------
 
 ## 一处爆炸。隔墙炸不到，skip 是已经被直接打中的那个。
 func blast(team: StringName, at: Vector3, radius: float, amount: float, knockback: float, poise: float, info: Dictionary, skip: Node3D = null) -> void:
@@ -887,37 +979,49 @@ func _within(team: StringName, at: Vector3, radius: float) -> Array:
 	return found
 
 
-## 近战反制弹幕：扫到的小弹切碎；时机对的重击把大弹拍回。
+## 敌人的哪些弹碰得到：还在原地预警的冲锋、高抛着的都不行。
+static func _returnable(shot: Shot) -> bool:
+	return shot.team != &"crew" and not shot.over and shot.def.charge_ticks <= 0 and shot.def.arc_height <= 0.0
+
+
+## 近战反制弹幕。有格挡能力：扫到的小弹切碎；时机对的重击把大弹拍回。
+## 有天赋“返”：扫到的不分大小都打回去，重击拍大弹的那个更宽的时机也照算。
 func _counter(run: AttackRun, s: StrikeDef, origin: Vector3, facing: Vector3, t0: float, t1: float) -> int:
 	var hold := 0
 	for shot in shots:
-		if shot.team == &"crew" or shot.over or shot.def.charge_ticks > 0 or shot.def.arc_height > 0.0:
+		if not _returnable(shot):
 			continue
-		if shot.def.big:
-			if run.clock < s.reflect_window.x or run.clock > s.reflect_window.y or s.reflect_window.x < 0:
-				continue
-			var away := shot.at - origin
-			away.y = 0.0
-			if away.length() > s.reach + shot.def.radius + 0.25 or away.dot(facing) < 0.0:
-				continue
-			shot.team = &"crew"
-			shot.owner = run.owner
-			shot.action_id = run.id
-			shot.weapon_id = run.weapon_id
-			shot.source = run.source
-			shot.deed = run.deed
-			shot.edge = run.edge
-			shot.flight = facing * shot.def.speed * RETURN_SPEED
-			shot.power *= RETURN_POWER
-			shot.life = shot.def.life_ticks
-			shot.returned = true
-			_shot_span = maxf(_shot_span, shot.def.radius + shot.flight.length() * DT)
-			hold = maxi(hold, 5)
-			note(&"reflect", {"shot": shot, "owner": run.owner, "at": shot.at, "deed": run.deed})
-		elif s.cuts_shots and WeaponPath.touches(origin, facing, s, t0, t1, shot.at, shot.def.radius):
+		var away := shot.at - origin
+		away.y = 0.0
+		var timed := shot.def.big and s.reflect_window.x >= 0 and run.clock >= s.reflect_window.x and run.clock <= s.reflect_window.y \
+			and away.length() <= s.reach + shot.def.radius + 0.25 and away.dot(facing) >= 0.0
+		if not timed and (shot.def.big and not talents.now.returns or not WeaponPath.touches(origin, facing, s, t0, t1, shot.at, shot.def.radius)):
+			continue
+		if timed or talents.now.returns:
+			# 转着圈打到身后的，朝它来的那边送，不从自己身上穿过去。
+			hold = maxi(hold, _send_back(run, shot, facing if away.dot(facing) >= 0.0 else away.normalized()))
+		elif s.cuts_shots:
 			shot.over = true
 			note(&"cut", {"shot": shot, "owner": run.owner, "at": shot.at, "deed": run.deed})
 	return hold
+
+
+## 把一颗敌弹打回去，从此算这次出手打出的。大的要多顿一下。
+func _send_back(run: AttackRun, shot: Shot, way: Vector3) -> int:
+	shot.team = &"crew"
+	shot.owner = run.owner
+	shot.action_id = run.id
+	shot.weapon_id = run.weapon_id
+	shot.source = run.source
+	shot.deed = run.deed
+	shot.edge = run.edge
+	shot.flight = way * shot.def.speed * RETURN_SPEED
+	shot.power *= RETURN_POWER
+	shot.life = shot.def.life_ticks
+	shot.returned = true
+	_shot_span = maxf(_shot_span, shot.def.radius + shot.flight.length() * DT)
+	note(&"reflect", {"shot": shot, "owner": run.owner, "at": shot.at, "deed": run.deed})
+	return 5 if shot.def.big else 2
 
 
 # --- 完美闪避 -----------------------------------------------------------
@@ -951,7 +1055,7 @@ func _perfect(fighter: Fighter) -> void:
 
 func _fire(run: AttackRun, s: StrikeDef) -> void:
 	var facing: Vector3 = run.owner.facing
-	var fired := fan(run.owner, s.shot, s.reach, s.shot_count, s.spread_deg, facing)
+	var fired := fan(run.owner, s.shot, s.reach, s.shot_count, spread(run.owner, s.spread_deg), facing)
 	for shot in fired:
 		_sign(shot, run)
 		_empower(shot, run)
@@ -960,6 +1064,11 @@ func _fire(run: AttackRun, s: StrikeDef) -> void:
 			shot.landing = shot.at + (run.owner.landing - shot.at).rotated(Vector3.UP, shot.veer) if shot.veer != 0.0 else run.owner.landing
 	_wrap(run, fired[fired.size() / 2])
 	note(&"fire", {"owner": run.owner, "at": fired[0].at, "facing": facing, "shot": s.shot})
+
+
+## 天赋“麻”：玩家武器打出的扇形收窄，一圈的不收。道具甩出来的不经过这里。
+func spread(shooter: Node3D, spread_deg: float) -> float:
+	return spread_deg * (1.0 - talents.now.focus) if shooter is Fighter and spread_deg < 360.0 else spread_deg
 
 
 ## 记下这枚飞行物是哪次出手打出来的。
@@ -1000,7 +1109,7 @@ func _fling(run: AttackRun, s: StrikeDef, t0: float, t1: float) -> void:
 		var angle := WeaponPath.angle(s, t)
 		var out: Vector3 = run.owner.facing.rotated(Vector3.UP, angle)
 		# 甩出的方向可以比武器扫过的范围收得更拢。
-		var way := out if s.spread_deg <= 0.0 else Vector3(run.owner.facing).rotated(Vector3.UP, deg_to_rad(s.spread_deg) * (t - 0.5) * s.side)
+		var way := out if s.spread_deg <= 0.0 else Vector3(run.owner.facing).rotated(Vector3.UP, deg_to_rad(spread(run.owner, s.spread_deg)) * (t - 0.5) * s.side)
 		var shot := _launch(s.shot, run.owner.team, _muzzle(run.owner.global_position, out, s.reach * 0.75), way, run.owner)
 		_sign(shot, run)
 		_empower(shot, run)
@@ -1281,7 +1390,7 @@ func _land(shot: Shot, victim: Node3D, from: Vector3) -> void:
 	info["contact"] = from if shot.def.arc_height > 0.0 or shot.def.span > 0.0 else touch_point(from, shot.at, victim.global_position, shot.def.radius + victim.radius())
 	deal(victim, from, shot.def.damage * shot.power, shot.def.knockback, shot.def.poise * (3.0 if shot.returned else 1.0), info)
 	if shot.def.back_shot != null:
-		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, shot.def.back_spread_deg, shot.owner):
+		for child in spray(shot.team, victim, victim.global_position, shot.flight.normalized(), shot.def.back_shot, shot.def.back_count, spread(shot.owner, shot.def.back_spread_deg) if shot.cause == null else shot.def.back_spread_deg, shot.owner):
 			_inherit(child, shot)
 	if shot.def.bursts() == ShotDef.Blast.ON_HIT:
 		note(&"blast", {"at": info.contact, "radius": shot.def.blast_radius, "by": &"", "shot": shot, "faint": crowded(shot.owner, info.contact)})

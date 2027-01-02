@@ -8,6 +8,7 @@ const PoiseBar = preload("poise_bar.gd")
 const FoeDef = preload("res://combat/data/foe_def.gd")
 ## 泗寿司各自的颜色和头上的料一致。
 const Sushi = preload("foes/sushi.gd")
+const Seals = preload("talent_seals.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
 const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nY 早市六件全拿或收回，单件：F5 尖牙夹 · F6 三角冠 · F7 春卷 · F8 茶叶蛋 · F9 护罩 · F10 双生花\nJ 1P 血量 60% → 30% → 满 · L 1P 挨一下 12 · K 1P 当场倒下（Shift+K 全员）\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
@@ -34,6 +35,8 @@ const SHORT := {&"layers": "受伤前 10% 转移伤害", &"snow": "闪避 10% �
 const CRUST := Color("d9a14c")
 ## [玩家, 规则] → 最近一次触发后还亮多久。
 var _lit := {}
+## 天赋的那一排小印章。
+var seals := Seals.new()
 
 
 func _init() -> void:
@@ -56,6 +59,7 @@ func present(delta: float) -> void:
 	for e in session.battle.events:
 		if e.kind == &"trigger":
 			_lit[[e.slot, e.by]] = 0.3
+	seals.present(session.battle, delta)
 	modulate.a = smoothstep(0.0, 1.0, clear)
 	queue_redraw()
 
@@ -71,17 +75,19 @@ func _draw() -> void:
 	if session == null or camera == null:
 		return
 	var ink := Color("22343a")
+	# 天赋全队共用，只在最下面排一行，血条那几栏往上让。
+	var lift := seals.draw_row(self, session.battle, Vector2(14.0, size.y))
 	for fighter in session.battle.fighters:
 		var tint: Color = COLORS[fighter.slot]
 		var x := 24.0 + 236.0 * fighter.slot
-		var y := size.y - 62.0
+		var y := size.y - 62.0 - lift
 		draw_rect(Rect2(x - 10, y - 26, 222, 74), Color(1, 1, 1, 0.55))
 		_text(Vector2(x, y - 6), "%dP  %s" % [fighter.slot + 1, fighter.weapon.def.label], 16, ink)
 		draw_rect(Rect2(x, y + 4, 200, 12), Color(0, 0, 0, 0.18))
-		draw_rect(Rect2(x, y + 4, 200 * fighter.hp / fighter.def.max_hp, 12), tint)
+		draw_rect(Rect2(x, y + 4, 200 * fighter.hp / fighter.max_hp, 12), tint)
 		_shield(fighter, x, y)
 		var recipe := fighter.weapon.recipe()
-		var ready := 1.0 - float(fighter.weapon.skill_wait) / recipe.skill_cooldown_ticks
+		var ready := fighter.weapon.skill_ready()
 		draw_rect(Rect2(x, y + 22, 200, 5), Color(0, 0, 0, 0.18))
 		draw_rect(Rect2(x, y + 22, 200 * ready, 5), Color("e0a13c") if ready >= 1.0 else Color("b9a680"))
 		for i in recipe.combo.size():
@@ -96,6 +102,7 @@ func _draw() -> void:
 			row = 24.0
 			draw_rect(Rect2(x - 10, y - 50, 222, 22), Color(1, 1, 1, 0.55))
 			_text(Vector2(x, y - 34), ail, 14, Color("7a4a86"))
+		row += seals.draw_own(self, session.battle, fighter, Vector2(x - 10.0, y - 28.0 - row))
 		_items(fighter, Vector2(x, y - 40 - row - _sauces(fighter, Vector2(x, y - 34 - row))))
 		_over_head(fighter, tint)
 	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS and foe.vitals.leads(foe))
@@ -136,7 +143,7 @@ func _shield(fighter: Fighter, x: float, y: float) -> void:
 	if most <= 0.0:
 		return
 	var now := fighter.shield
-	var wide := minf(200.0 * most / fighter.def.max_hp, 200.0)
+	var wide := minf(200.0 * most / fighter.max_hp, 200.0)
 	draw_rect(Rect2(x - 1, y, wide + 2, 7), Color("4a2e12", 0.55))
 	draw_rect(Rect2(x, y + 1, wide, 5), Color(1, 1, 1, 0.35))
 	draw_rect(Rect2(x, y + 1, wide * now / most, 5), CRUST)
@@ -307,7 +314,7 @@ static func _brief(fighter: Fighter, rule: Resource) -> String:
 	if rule.grows != &"":
 		return "暴击 +%d%% · 暴伤已攒 +%s%%" % [roundi(rule.gives.get(&"crit_chance", 0.0) * 100.0), String.num(fighter.boons.grown(rule.id, rule.grows) * 100.0, 1)]
 	if not rule.hp_below.is_empty():
-		var times: float = rule.times_at(fighter.hp, fighter.def.max_hp)
+		var times: float = rule.times_at(fighter.hp, fighter.max_hp)
 		return "伤害 +%d%% · 基础 +%d" % [roundi(rule.gives.get(&"all", 0.0) * times * 100.0), roundi(rule.gives.get(&"add", 0.0) * times)] if times > 0.0 else "血量低于 70% 才生效"
 	if rule.revives > 0:
 		return "倒下自己站起来 · 双生轮转"

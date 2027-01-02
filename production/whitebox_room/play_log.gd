@@ -379,7 +379,7 @@ func step(events: Array, logic_ms: float) -> void:
 				line("%dP 起身" % (e.fighter.slot + 1))
 			&"revived":
 				_add(e.fighter, "risen")
-				line("%dP 靠 %s 自己站起来，满血上限的 %d%%" % [e.fighter.slot + 1, e.by, roundi(100.0 * e.fighter.hp / e.fighter.def.max_hp)])
+				line("%dP 靠 %s 自己站起来，满血上限的 %d%%" % [e.fighter.slot + 1, e.by, roundi(100.0 * e.fighter.hp / e.fighter.max_hp)])
 			&"guard_hit":
 				_first("护盾挡下")
 				_add(e.fighter, "soaked", e.amount)

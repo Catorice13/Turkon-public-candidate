@@ -97,7 +97,7 @@ func restart() -> void:
 	_grown.clear()
 
 
-## 他现在出手的话，各项加成一共是多少。
+## 他现在出手的话，各项加成一共是多少。金币和血量都看此刻的。
 func edge(fighter: Node3D) -> Edge:
 	var sum := Edge.new()
 	sum.base = fighter.weapon.might()
@@ -108,7 +108,10 @@ func edge(fighter: Node3D) -> Edge:
 		_add(sum, gives, 1.0)
 	for holder: RefCounted in fighter.battle.triggers.holdings(fighter.slot):
 		if not holder.rule.gives.is_empty() and holder.weapon in [0, fighter.weapon.id]:
-			_add(sum, holder.rule.gives, holder.rule.times_at(fighter.hp, fighter.def.max_hp))
+			_add(sum, holder.rule.gives, holder.rule.times_at(fighter.hp, fighter.max_hp))
+	sum.all += fighter.hoard() * fighter.battle.talents.now.hoard_gain
+	if fighter.desperate():
+		sum.final *= 1.0 + fighter.battle.talents.now.low_final
 	return sum
 
 

@@ -26,6 +26,7 @@ const Strokes = preload("strokes.gd")
 const Scraps = preload("scraps.gd")
 const MoreFx = preload("more_fx.gd")
 const ItemFx = preload("item_fx.gd")
+const TalentFx = preload("talent_fx.gd")
 const Lilies = preload("lilies.gd")
 const Tide = preload("twin/tide.gd")
 const Rebirth = preload("twin/rebirth.gd")
@@ -68,6 +69,7 @@ var scraps := Scraps.new()
 var more := MoreFx.new(scraps)
 ## 早市六件：春卷、护罩、茶叶蛋、双生花。
 var items := ItemFx.new(scraps)
+var talents := TalentFx.new(scraps)
 ## 水上开的花、双生轮转的两道浪、复活那一段演出。
 var lilies := Lilies.new()
 var tide := Tide.new()
@@ -163,6 +165,7 @@ func _init() -> void:
 	add_child(scraps)
 	add_child(more)
 	add_child(items)
+	add_child(talents)
 	add_child(lilies)
 	add_child(tide)
 	rebirth.tide = tide
@@ -257,7 +260,19 @@ func _take(def: Resource) -> Node3D:
 		var again: Node3D = idle.pop_back()
 		again.visible = true
 		return again
+	# 复制出来的节点共用样板的模型和材质。
+	var node: Node3D = _template(def).duplicate()
+	add_child(node)
+	return node
+
+
+func _template(def: Resource) -> Node3D:
 	if not _templates.has(def):
+		if def.plain != null:
+			# 天赋“长”放大的弹：拿原来那一颗的样板，整个放大。
+			_templates[def] = _template(def.plain).duplicate()
+			_templates[def].get_child(0).scale *= def.size
+			return _templates[def]
 		# 加一层空节点，朝向和样板自带的缩放互不影响。
 		var holder := Node3D.new()
 		var special := SauceShots.make(def)
@@ -270,10 +285,7 @@ func _take(def: Resource) -> Node3D:
 			special = SauceShots.drop(def.radius, _sauce_of[def], 0.0)
 		holder.add_child(special if special != null else _make(def.look, def.radius))
 		_templates[def] = holder
-	# 复制出来的节点共用样板的模型和材质。
-	var node: Node3D = _templates[def].duplicate()
-	add_child(node)
-	return node
+	return _templates[def]
 
 
 ## 预先备好几枚，返回给调用方摆放；用完交给 put_back。
@@ -307,6 +319,7 @@ func show_off(at: Vector3) -> void:
 	scraps.show_off(at)
 	more.show_off(at)
 	items.show_off(at)
+	talents.show_off(at)
 	lilies.show_off(at)
 	tide.show_off(at)
 	rebirth.show_off(at)
@@ -334,6 +347,7 @@ func rest() -> void:
 	scraps.rest()
 	more.rest()
 	items.rest()
+	talents.rest()
 	lilies.rest()
 	rebirth.rest()
 	tide.rest()
@@ -530,7 +544,7 @@ func present(delta: float) -> void:
 					if not e.faint:
 						_burst(e.at + Vector3.UP * 0.28, e.shot.def.blast_radius * 0.68, Color("ffe5db"), 0.16)
 					continue
-				var from: Resource = _sauce_of.get(e.shot.def)
+				var from: Resource = _sauce_of.get(e.shot.def.origin())
 				# 没炸成的只是落地，不画那一大朵。
 				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22) if e.bang else 0.22, from.color if from != null else Color("fff3d6"), 0.24 if e.bang else 0.12)
 				if from != null:
@@ -540,12 +554,12 @@ func present(delta: float) -> void:
 					_faint(e.at + Vector3.UP * 0.45, e.radius)
 					continue
 				# by 空着的是弹自己命中时炸的，用弹的颜色。
-				var from: Resource = _sauce_of.get(e.by if e.by != &"" else e.shot.def)
+				var from: Resource = _sauce_of.get(e.by if e.by != &"" else e.shot.def.origin())
 				_burst(e.at + Vector3.UP * 0.45, e.radius, from.color if from != null else (TRIGGER if e.by != &"" else WEAPON), 0.26)
 				if from != null:
 					_splat(e.at, e.radius * 1.9, from.color)
 			&"spray":
-				var from: Resource = _sauce_of.get(e.shot)
+				var from: Resource = _sauce_of.get(e.shot.origin())
 				if from != null:
 					_burst(e.at + Vector3.UP * 0.75, 0.55, from.color, 0.16)
 			&"commit":
@@ -619,6 +633,7 @@ func present(delta: float) -> void:
 	scraps.present(battle, delta, _on_floor)
 	more.present(battle, delta, _on_floor)
 	items.present(battle, delta, _on_floor)
+	talents.present(battle, delta, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
 	rebirth.present(battle, delta, _on_floor)

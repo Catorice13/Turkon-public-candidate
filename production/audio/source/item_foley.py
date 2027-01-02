@@ -1,4 +1,4 @@
-"""早市六件道具的音效。离线运行，不是 Godot，环境和 morning_foley.py 一样。
+"""早市六件道具和首批天赋的音效。离线运行，不是 Godot，环境和 morning_foley.py 一样。
 
   python item_foley.py            全部重做
   python item_foley.py 名字 …     只做这几条（名字写开头几个字就行）
@@ -13,6 +13,12 @@
   尖牙夹  两排馍牙咬合，带一点油
   三角冠  稠糖浆冷下来，结成脆壳
   双生花  水、薄镜子碎开、低沉的浪
+
+天赋只有五样有声音：
+  春      一口风，满把薄花瓣掀开；没有碎裂声，和破盾分得开
+  杜      薄青瓷片：轻磕、碎开、一片片扣拢
+  休      一口长长的热气，很轻
+  财、开  真铜钱的声音，音高不编排
 
 双生花复活那几条跟画面对步数（view/twin/rebirth.gd）：第 2 步倒下，26 步看见水下，62 步手碰水面，67 步开始翻，
 102 步花开，139 步落地。改了时间线要来改这里的长度。
@@ -92,6 +98,65 @@ def crown_form():
     set_hard = [(cut("ice/crack", j % 2, 0.1 + 0.07 * j, 0.09, vary(0.95, 1.2), lo=420, hi=5200, onset=True, die=0.03), at, -7 - 2 * j) for j, at in enumerate((0.34, 0.40, 0.44, 0.50, 0.58))]
     return mix(0.80, (smear(1, 0.36, 0.55), 0, -1), (strand(0), 0.06, -3), (strand(2), 0.20, -3), (cut("pan/sizzle", 0, 0.8, 0.4, 0.8, lo=500, hi=4200, a=0.1, b=0.25), 0.04, -13),
                (cut("glass/tap", 0, 0, 0.2, 0.55, lo=220, hi=2600, onset=True, die=0.05), 0.42, -6), *set_hard)
+
+
+# --- 天赋 ------------------------------------------------------------------
+
+def petal(k, speed=1.0, die=0.045):
+    """一片薄花瓣被风掀一下：纸页那样软的一声，没有硬头。"""
+    return cut(*(("paper/page", k % 2), ("cloth/rustle", k % 3), ("cards/shuffle", k % 2))[k % 3], 0.05 + 0.06 * (k % 4), 0.16, speed * vary(1.0, 1.35), lo=420, hi=5200, a=0.018, die=die)
+
+
+def spring_bloom():
+    """那一击落进一团花瓣里：先一声软的闷响，接着一口风把满把花瓣掀开，越飘越散。"""
+    flakes = [(petal(j), at, -3 - 13 * at + kit.rng.normal(0, 1.8)) for j, at in enumerate(beats(0.05, 1.15, 0.030, 0.13, 0.4))]
+    return mix(1.35, (cut("cloth/flag", 0, 0.1, 0.34, 0.8, lo=90, hi=1900, a=0.006, b=0.2), 0, -1), (weight(0.22, 0.05, 60, 170), 0, -6),
+               (cut("whoosh/airy", 0, 0.02, 0.55, 0.72, lo=240, hi=4600, a=0.05, b=0.36), 0.02, 0), (cut("blow/puff", 0, 0.04, 0.5, 0.7, lo=260, hi=3200, a=0.05, b=0.35), 0.10, -5), *flakes)
+
+
+def glaze(k, speed=1.0, die=0.045, hi=6000):
+    """薄瓷片轻磕一下，闷一点，不让它“叮”。"""
+    sound, seed = (("plate/ceramic", 0), ("cup/set", 0), ("plate/set", 0))[k % 3]
+    return cut(sound, seed, 0, 0.24, speed * vary(0.94, 1.08), lo=260, hi=hi, onset=True, die=die)
+
+
+def glaze_hit(k):
+    """打在青瓷罩上：手掌拍瓷盆那样一声，跟着细细一道开片。"""
+    return mix(0.36, (glaze(k, 0.82), 0, 0), (weight(0.18, 0.04, 80, 210), 0, -5), (shell(k, 1.25), 0.012, -10), (glaze(k + 1, 1.25, 0.02), 0.035, -12))
+
+
+def glaze_break():
+    """开片爬满，整个罩子散成瓷片落下来。"""
+    creeping = [(shell(j, vary(1.2, 1.5)), at, -9 + 40 * at) for j, at in enumerate(beats(0.0, 0.10, 0.030, 0.02, 0.3))]
+    falling = [(glaze(j, vary(0.95, 1.4), 0.03), at, -7 - 12 * (at - 0.2) + kit.rng.normal(0, 2)) for j, at in enumerate(beats(0.20, 0.95, 0.045, 0.14, 0.4))]
+    return mix(1.15, *creeping, (cut("plate/break", 0, 0, 0.95, 0.94, lo=170, hi=6200, onset=True, die=0.22), 0.09, 0), (weight(0.3, 0.06, 55, 160), 0.09, -4), *falling)
+
+
+def glaze_full():
+    """青瓷片从脚到头一圈圈扣拢，最后一片合上，一口气扫过去。时刻和锅盔护罩那条一样。"""
+    layers = [(glaze(j, speed, 0.035, 5200), at, gain) for j, (at, speed, gain) in enumerate(((0.07, 0.80, -7), (0.13, 0.86, -8), (0.24, 0.94, -6), (0.31, 1.0, -7), (0.41, 1.1, -5), (0.47, 1.16, -6)))]
+    return mix(1.05, *layers, (glaze(1, 0.86, 0.08), 0.60, 0), (cut("book/shut", 0, 0, 0.2, 1.05, lo=130, hi=2600, onset=True, die=0.05), 0.60, -5),
+               (cut("whoosh/airy", 0, 0.02, 0.38, 0.8, lo=220, hi=4200, a=0.16, b=0.2), 0.52, -6))
+
+
+def rest_warm():
+    """坐下来，长长地呼出一口热气。"""
+    return mix(1.30, (cut("blow/puff", 0, 0.03, 0.62, 0.52, lo=170, hi=2100, a=0.22, b=0.36), 0, 0), (cut("whoosh/soft", 0, 0, 0.8, 0.45, lo=150, hi=1700, a=0.25, b=0.4), 0.22, -5),
+               (cut("cloth/rustle", 0, 0.05, 0.35, 0.8, lo=200, hi=2400, a=0.05, b=0.2), 0.04, -12))
+
+
+def coin_extra(k):
+    """多出来的一枚：拇指一弹，落下来在石头上磕两下。"""
+    return mix(0.85, (cut("coin/flip", k % 2, 0, 0.42, vary(0.94, 1.04), lo=500, hi=5800, onset=True, die=0.14), 0, -3),
+               (cut("coin/drop", k % 2, 0, 0.46, vary(0.96, 1.08), lo=380, hi=5600, onset=True, die=0.13), 0.30, 0))
+
+
+def coin_rain():
+    """一小把铜钱从头顶洒下来，由密到疏。画面一共 34 步。"""
+    layers = [(cut("coins/handful", 0, 0, 0.95, 0.96, lo=300, hi=5800, a=0.02, b=0.3), 0.10, 0), (cut("coins/floor", 0, 0, 0.75, 0.94, lo=280, hi=5600, a=0.004, b=0.25), 0.34, -1)]
+    for j, at in enumerate(beats(0.28, 1.35, 0.06, 0.17, 0.4)):
+        layers.append((cut("coin/drop", j % 2, 0, 0.22, vary(0.92, 1.18), lo=400, hi=5800, onset=True, die=0.05), at, -6 - 7 * at + kit.rng.normal(0, 1.8)))
+    return mix(1.70, *layers)
 
 
 # --- 双生花：镜面和水 --------------------------------------------------------
@@ -247,6 +312,13 @@ PLAN = [
     ("wave_salty", -12.5, lambda: wave(False), "双生花 蓝浪，低沉"),
     *[(f"petal_hit_{k + 1}", -16, lambda k=k: petal_hit(k), "双生花 浪扫到敌人，花瓣崩开") for k in range(3)],
     *[(f"lily_open_{k + 1}", -24, lambda k=k: lily_open(k), "双生花 水面上开一朵花") for k in range(3)],
+    ("spring_bloom", -15, spring_bloom, "天赋春 护盾化成花瓣，接住那一击"),
+    *[(f"glaze_hit_{k + 1}", -18, lambda k=k: glaze_hit(k), "天赋杜 青瓷护罩挨一下") for k in range(3)],
+    ("glaze_break", -15, glaze_break, "天赋杜 青瓷护罩碎掉"),
+    ("glaze_full", -18, glaze_full, "天赋杜 攒满，瓷片扣拢"),
+    ("rest_warm", -25, rest_warm, "天赋休 开始回血，呼出一口热气"),
+    *[(f"coin_extra_{k + 1}", -19, lambda k=k: coin_extra(k), "天赋财 多跳出来一枚") for k in range(2)],
+    ("coin_rain", -18, coin_rain, "天赋开 洒下来一把"),
 ]
 
 

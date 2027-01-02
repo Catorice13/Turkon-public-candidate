@@ -103,9 +103,9 @@ func _use(f: Fighter) -> void:
 	if f.state != Fighter.State.FREE or f.rescue_target != null:
 		return
 	if not near(f):
-		if drinks[f.slot] > 0 and f.hp < f.def.max_hp:
+		if drinks[f.slot] > 0 and f.hp < f.max_hp:
 			drinks[f.slot] -= 1
-			f.heal(f.def.max_hp*0.30)
+			f.heal(f.max_hp*0.30)
 			note(&"sip",{"at":f.global_position})
 		return
 	if phase == TRAY and f == payer and age >= TRAY_TICKS:
@@ -191,7 +191,7 @@ func _advance() -> void:
 			if age == FUSE_TICKS:
 				note(&"detonate",{"at":mark})
 				if payer.alive() and payer.global_position.distance_to(mark) <= DANGER:
-					battle.deal(payer,mark,payer.def.max_hp*0.30,0.28,0.0,{
+					battle.deal(payer,mark,payer.max_hp*0.30,0.28,0.0,{
 						"owner":null,"source":&"hazard","weapon":0,"action":0,"strike":-1})
 				_enter(SETTLE)
 		CHUTE:

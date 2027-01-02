@@ -36,6 +36,8 @@ var upright := false
 ## 竖着抡时绕着转的中心（世界坐标）。
 var pivot := Vector3.ZERO
 
+## 现在放大到几倍。出手时用这一招的倍数，和判定一样大；平时慢慢长到该有的大小。
+var _size := 1.0
 var _now := Hold.new()
 var _start := Hold.new()
 var _run_id := 0
@@ -71,6 +73,7 @@ func present(delta: float) -> void:
 	striking = false
 	upright = false
 	var before := _frame
+	_size = fighter.run.def.size if fighter.run != null else move_toward(_size, fighter.size(), delta * 1.5)
 	_frame = Transform3D(Basis(fighter.facing.cross(Vector3.UP), Vector3.UP, -fighter.facing), fighter.global_position)
 	var want := _rest()
 	var rate := 12.0
@@ -92,14 +95,19 @@ func present(delta: float) -> void:
 	_placed = true
 	hub = _frame * _now.hub
 	var direction := (_frame.basis * _now.aim).normalized()
-	tip = hub + direction * fighter.weapon.def.length
+	tip = hub + direction * _length()
 	var side := direction.cross(Vector3.UP)
 	side = side.normalized() if side.length() > 0.05 else _frame.basis.x
 	if upright:
 		# 尖端越过头顶时，武器不能自己翻个面。
 		side = _frame.basis.x.slide(direction).normalized()
 	_roll += delta * (9.0 if striking and run != null and run.gesture() == "spin" else 0.0)
-	model.global_transform = Transform3D(Basis(side, direction.cross(side), direction).rotated(direction, _roll), hub)
+	model.global_transform = Transform3D(Basis(side, direction.cross(side), direction).rotated(direction, _roll) * _size, hub)
+
+
+## 从根部到尖端多长。
+func _length() -> float:
+	return fighter.weapon.def.length * _size
 
 
 # --- 供角色读取 ---------------------------------------------------------
@@ -192,7 +200,7 @@ func _segmented(run: AttackRun, before: Transform3D) -> Hold:
 	var reach: float = strikes[0].reach if not strikes.is_empty() else 2.0
 	var u := clampf(beat / span, 0.0, 1.0)
 	var hit := clampf(beat / maxf(open, 1.0), 0.0, 1.5)
-	var pose := Ways.hold(_way, u, hit, fighter.weapon.def.length, reach, 1.0 if run.segment_index() % 2 == 0 else -1.0)
+	var pose := Ways.hold(_way, u, hit, _length(), reach, 1.0 if run.segment_index() % 2 == 0 else -1.0)
 	upright = _way in ["plant", "wheel", "chop"]
 	pivot = fighter.global_position + Vector3.UP * (Flight.AXIS + (Flight.height(run) if Flight.aloft(run) else 0.0))
 	if Flight.aloft(run) and _way != "plant":
@@ -271,7 +279,7 @@ func _along(run: AttackRun, strikes: Array[StrikeDef], from: Hold, previous: flo
 
 
 func _path(run: AttackRun, strike: StrikeDef, t: float) -> Hold:
-	var length := fighter.weapon.def.length
+	var length := _length()
 	if strike.shape == StrikeDef.Shape.SHOT:
 		var kick := _kick * _kick * (0.24 if run.gesture() == "lob" else 0.13)
 		return Hold.new(Vector3(0.14, 1.0, -(strike.reach - length) - 0.12 + kick), Vector3(0.0, 0.10 + kick, -1.0))

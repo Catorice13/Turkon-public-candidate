@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"qiu"
+label = "秋"
+taste = 16
+hint = "你不会中毒或反胃。你的中毒和反胃更久，中毒更疼，出手偶尔让敌人反胃。"
+longer = Dictionary[StringName, int]({&"poison": 180, &"nausea": 180})
+times = Dictionary[StringName, float]({&"poison": 1.5})
+chance = Dictionary[StringName, float]({&"nausea": 0.05})
+immune = Array[StringName]([&"poison", &"nausea"])

@@ -224,8 +224,7 @@ func _oil(_rule: Rule, fact: Fact, _slot: int) -> void:
 
 
 func _gold(rule: Rule, fact: Fact, slot: int) -> void:
-	battle.fighters[slot].gold += int(rule.value)
-	battle.note(&"gold", {"fighter": battle.fighters[slot], "amount": int(rule.value), "at": fact.at})
+	battle.earn(battle.fighters[slot], int(rule.value), fact.at)
 
 
 func _heal(rule: Rule, _fact: Fact, slot: int) -> void:

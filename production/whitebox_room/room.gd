@@ -46,6 +46,7 @@ const Moves = preload("res://combat/content/moves/all.gd")
 const RoomView = preload("view/room_view.gd")
 const SushiPlace = preload("../sushi_shop/view/place.gd")
 const Hud = preload("view/hud.gd")
+const TalentBoard = preload("view/talent_board.gd")
 const PlayLog = preload("play_log.gd")
 const WarmUp = preload("warm_up.gd")
 const Cover = preload("view/cover.gd")
@@ -66,6 +67,7 @@ const ROW := [Vector3(1.6, 0, 0), Vector3(2.7, 0, 0), Vector3(3.8, 0, 0), Vector
 ## 试状态：武器打中时附带哪一种，按 B 照这个顺序转一圈。空的就是不带。
 const AILS: Array[StringName] = [&"", Statuses.FROSTBITE, Statuses.FREEZE, Statuses.BURN, Statuses.POISON, Statuses.NAUSEA]
 const AILS_HELP := "\n试状态：B 武器命中附带 无 → 冻伤 → 冻结 → 燃烧 → 中毒 → 反胃（全员）· Shift+B 给 1P 自己挂上这一种"
+const TALENTS_HELP := "\n试天赋：P 打开天赋面板，游戏会暂停，用鼠标点选；再按 P 关掉"
 const MOVES_HELP := "\n试招（1P 要装法棍）：6 撑法棍跃起劈下 · 7 次元斩，瞄准处一片斩痕 · 8 影分身冲刺，连穿四次"
 
 var session: Session
@@ -78,6 +80,8 @@ var foe_sound := FoeSound.new()
 var item_sound := ItemSound.new()
 var status_sound := StatusSound.new()
 var hud: Hud
+## 试天赋的面板。开着的时候整间房停住。
+var board := TalentBoard.new()
 var actors: Array[ActorView] = []
 var coats: Array[SauceView] = []
 var foe_views := {}
@@ -150,7 +154,11 @@ func _ready() -> void:
 	hud.session = session
 	hud.camera = camera
 	hud.help = hud.help.replace("C 换角色", "C 换角色 · V 换新旧木叶")
-	hud.help += AILS_HELP
+	hud.help += AILS_HELP + TALENTS_HELP
+	layer.add_child(board)
+	board.setup(session.battle)
+	board.told.connect(func(line: String) -> void: play_log.line(line))
+	board.closed.connect(devices.release_actions)
 	if _tries_moves():
 		hud.help += MOVES_HELP
 	add_child(devices)
@@ -269,7 +277,8 @@ func _dress(slot: int, look: ActorView.Look) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	advance()
+	if not board.visible:
+		advance()
 
 
 ## 推进一步：输入 → 规则 → 镜头 → 画面。录制脚本也从这里快进。
@@ -476,9 +485,9 @@ func _next_hp() -> void:
 	var fighter := session.battle.fighters[0]
 	if not fighter.alive():
 		return
-	var part := fighter.hp / fighter.def.max_hp
+	var part := fighter.hp / fighter.max_hp
 	var to := 0.6 if part > 0.61 else (0.3 if part > 0.31 else 1.0)
-	fighter.hp = fighter.def.max_hp * to
+	fighter.hp = fighter.max_hp * to
 	_say("1P 血量 %d%%" % roundi(to * 100.0))
 
 
@@ -696,6 +705,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_ail_self()
 			else:
 				_next_ail()
+		KEY_P:
+			board.toggle()
 		KEY_J:
 			_next_hp()
 		KEY_L:

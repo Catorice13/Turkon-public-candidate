@@ -249,3 +249,41 @@ lily_open_3,bulb/burst,0,1,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https:/
 lily_open_3,glass/break,2,2,82314,CC0 1.0,northern87 https://freesound.org/people/northern87/sounds/369987/
 lily_open_3,glass/break,3,1,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/broken-glass-s0771.html
 lily_open_3,water/plop,2,2,82314,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+spring_bloom,blow/puff,0,1,3620,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+spring_bloom,cards/shuffle,0,,3620,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+spring_bloom,cards/shuffle,1,,3620,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+spring_bloom,cloth/flag,0,2,3620,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+spring_bloom,cloth/rustle,1,1,3620,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+spring_bloom,paper/page,0,,3620,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+spring_bloom,paper/page,1,,3620,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+spring_bloom,whoosh/airy,0,2,3620,CC0 1.0,Alex_hears_things https://freesound.org/people/Alex_hears_things/sounds/521042
+glaze_hit_1,cup/set,0,,93502,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+glaze_hit_1,egg/crack,0,1,93502,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+glaze_hit_1,plate/ceramic,0,1,93502,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/teaspoon-placed-on-a-plate-s1194.html
+glaze_hit_2,cup/set,0,,49252,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+glaze_hit_2,egg/crack,0,1,49252,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+glaze_hit_2,plate/set,0,2,49252,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/small-plate-set-on-table-s1190.html
+glaze_hit_3,egg/crack,0,1,61010,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+glaze_hit_3,plate/ceramic,0,1,61010,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/teaspoon-placed-on-a-plate-s1194.html
+glaze_hit_3,plate/set,0,2,61010,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/small-plate-set-on-table-s1190.html
+glaze_break,cup/set,0,,6609,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+glaze_break,egg/crack,0,1,6609,CC0 1.0,Reitanna https://freesound.org/people/Reitanna/sounds/244723/
+glaze_break,plate/break,0,2,6609,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/broken-plate-1-s1643.html
+glaze_break,plate/ceramic,0,1,6609,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/teaspoon-placed-on-a-plate-s1194.html
+glaze_break,plate/set,0,2,6609,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/small-plate-set-on-table-s1190.html
+glaze_full,book/shut,0,4,44736,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+glaze_full,cup/set,0,,44736,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+glaze_full,plate/ceramic,0,1,44736,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/teaspoon-placed-on-a-plate-s1194.html
+glaze_full,plate/set,0,2,44736,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/small-plate-set-on-table-s1190.html
+glaze_full,whoosh/airy,0,2,44736,CC0 1.0,Alex_hears_things https://freesound.org/people/Alex_hears_things/sounds/521042
+rest_warm,blow/puff,0,1,66330,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+rest_warm,cloth/rustle,0,3,66330,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rest_warm,whoosh/soft,0,1,66330,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_extra_1,coin/drop,0,,98287,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_extra_1,coin/flip,0,,98287,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_extra_2,coin/drop,1,,91733,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_extra_2,coin/flip,1,,91733,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_rain,coin/drop,0,,60431,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_rain,coin/drop,1,,60431,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"
+coin_rain,coins/floor,0,1,60431,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/coins-1-s0193.html
+coin_rain,coins/handful,0,,60431,CC0 1.0,"earshot 1.0.0 built-in (MIT code, CC0 recordings)"

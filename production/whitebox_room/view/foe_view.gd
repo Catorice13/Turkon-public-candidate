@@ -36,7 +36,7 @@ const MODEL_RADIUS := {&"bun": 0.5, &"jiao": 0.48}
 var foe: Foe
 var body: Node3D
 var edge := Edge.new()
-## 身上的霜、焦边、霉斑，和火苗这些长在哪里。
+## 身上的霜、焦边、青绿晕，和火、雾这些长在哪里。
 var marks := Marks.new()
 ## 冻伤放慢时把停下的那几步匀开。
 var _even := Even.new()

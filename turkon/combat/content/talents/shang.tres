@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shang"
+label = "伤"
+taste = 8
+hint = "血量低于一半时，打出的伤害提高 35%。"
+low_blood = 0.5
+low_final = 0.35

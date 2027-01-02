@@ -4,11 +4,15 @@ extends RefCounted
 static var _plates: ArrayMesh
 static var _teeth: ArrayMesh
 static var _crown: ArrayMesh
+static var _petals: ArrayMesh
 
 ## 护罩一圈圈的饼片：离头顶多远（弧度）、几片、半片多高。最后一圈有一半埋在地里。
 const RINGS := [[0.0, 1, 0.43], [0.80, 6, 0.37], [1.54, 8, 0.37], [2.26, 7, 0.35]]
 const FINE := 8
 const TEETH := 7
+## 天赋“春”的花瓣有几片，每几片里夹一片嫩叶。
+const PETALS := 110
+const LEAF_EVERY := 9
 
 
 ## UV 是饼片里的位置（-1 到 1），UV2 是这一片朝哪（绕一圈、离头顶），COLOR 是半宽、半高、每片不同的数、从脚到头第几圈。
@@ -77,6 +81,25 @@ static func crown() -> ArrayMesh:
 	mesh.weave(0, 100, 6)
 	_crown = mesh.done()
 	return _crown
+
+
+## 贴满一个罩子的花瓣。UV 是瓣里的位置（横 -1 到 1，竖 0 到 1），UV2 是贴在罩子的哪里（绕一圈、离头顶），
+## COLOR 是两个每片不同的数、是不是嫩叶。
+static func petals() -> ArrayMesh:
+	if _petals != null:
+		return _petals
+	var mesh := Maker.new()
+	for k in PETALS:
+		var from := mesh.points.size()
+		# 在球面上均匀铺开，最底下埋在地里的一截不铺。
+		var id := Vector2(k * 2.39996, acos(1.0 - 1.72 * (k + 0.5) / PETALS))
+		var tone := Color(fposmod(k * 0.618, 1.0), fposmod(k * 0.414 + 0.3, 1.0), 1.0 if k % LEAF_EVERY == 4 else 0.0)
+		for i in 5:
+			for j in 7:
+				mesh.add(Vector2(i / 2.0 - 1.0, j / 6.0), id, tone)
+		mesh.weave(from, 4, 6)
+	_petals = mesh.done()
+	return _petals
 
 
 class Maker:

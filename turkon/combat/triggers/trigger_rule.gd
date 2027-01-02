@@ -74,8 +74,10 @@ const ShockwaveDef = preload("../data/shockwave_def.gd")
 @export var hp_below: Array[float] = []
 @export var hp_times: Array[float] = []
 ## 护盾上限，以及脱离战斗后从空到满要几步，0 是不会自己恢复。
+## 护盾多少，就扣多少最大生命，收回时还回去；shield_free 是不扣，留给以后的强化版。
 @export var shield := 0.0
 @export var shield_mend_ticks := 0
+@export var shield_free := false
 ## 倒下后能自己站起来几次、恢复几成血、站起来以后无敌几步。几件都有时 revive_order 小的先用。
 @export var revives := 0
 @export_range(0.0, 1.0, 0.05) var revive_hp := 0.5

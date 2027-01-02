@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"xia"
+label = "夏"
+taste = 16
+hint = "你不怕燃烧，也不怕着火的地。你的燃烧更久更疼，出手偶尔点着敌人。"
+longer = Dictionary[StringName, int]({&"burn": 180})
+times = Dictionary[StringName, float]({&"burn": 1.5})
+chance = Dictionary[StringName, float]({&"burn": 0.05})
+immune = Array[StringName]([&"burn"])

@@ -47,7 +47,7 @@ func _draw() -> void:
 			_text(Vector2(x+59,34),str(f.gold),19,COIN)
 		if w.drinks[f.slot]:
 			_text(Vector2(x+97,34),"饮品×%d" % w.drinks[f.slot],15,Color("ffacc0"))
-		_bar(Vector2(x,45),133,f.hp/f.def.max_hp,tint)
+		_bar(Vector2(x,45),133,f.hp/f.max_hp,tint)
 		var food := ""
 		for item in Room.FOODS:
 			if w.triggers.held(f.slot,item.id) != null:
@@ -63,7 +63,7 @@ func _draw() -> void:
 					_prompt(f,key+"  试抽" if w.trial else cmd)
 				elif w.phase == Room.TRAY and w.age >= Room.TRAY_TICKS and w.payer == f:
 					_prompt(f,key+"  取餐")
-			elif w.drinks[f.slot] > 0 and f.hp < f.def.max_hp:
+			elif w.drinks[f.slot] > 0 and f.hp < f.max_hp:
 				_prompt(f,key+"  喝饮品")
 	for pet: Room.Pet in w.pets.values():
 		var rise := 0.46*sin(PI*clampf((76.0-pet.cool)/34.0,0,1))

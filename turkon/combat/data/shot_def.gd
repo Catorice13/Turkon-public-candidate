@@ -56,6 +56,15 @@ enum Blast { NONE, ON_HIT, ON_END, ON_FOE }
 @export var back_count := 0
 @export var back_spread_deg := 60.0
 
+## 天赋“长”放大出来的副本才有：原来是哪一份，放大了几倍。画面照原来的样子画，再放大同样的倍数。见 growth.gd。
+var plain: ShotDef
+var size := 1.0
+
+
+## 放大之前的那一份。拿去和资源比对时用它。
+func origin() -> ShotDef:
+	return plain if plain != null else self
+
 
 ## 它怎么爆。写了范围或小弹却没写是哪一种的，按一结束就炸算；高抛弹总是落地才炸。
 func bursts() -> Blast:

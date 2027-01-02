@@ -26,7 +26,7 @@ func _draw() -> void:
 	if draw.phase == Draw.FIGHT:
 		for f in world.fighters:
 			var w := minf(120,(size.x-56)/4-14)
-			_bar(Vector2(26+f.slot*(w+14),size.y-32),w,f.hp/f.def.max_hp,HUD.COLORS[f.slot])
+			_bar(Vector2(26+f.slot*(w+14),size.y-32),w,f.hp/f.max_hp,HUD.COLORS[f.slot])
 		for enemy in world.foes:
 			if enemy is Encounter.Champion:
 				_bar(Vector2(size.x*0.38,22),size.x*0.24,enemy.hp/enemy.def.max_hp,Color("e6583d"))

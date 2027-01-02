@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hen"
+label = "恨"
+taste = 8
+hint = "暴击率提高 20%。你挂上的冻伤、燃烧、中毒也会暴击。"
+gives = Dictionary[StringName, float]({&"crit_chance": 0.2})
+lasting_crit = true

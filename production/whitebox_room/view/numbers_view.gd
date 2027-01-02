@@ -3,7 +3,7 @@ extends Node3D
 ## 武器伤害是墨色大字、白边；道具触发的伤害是青色小字，排在右侧。
 ## 暴击是更大的琥珀金字，带一个“!”；红色只留给自己受伤。
 
-enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE, CRIT, FROST, BURN, MOULD }
+enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE, CRIT, FROST, BURN, MOULD, FROST_CRIT, BURN_CRIT, MOULD_CRIT }
 
 const Fighter = preload("res://combat/fighter.gd")
 const MAX_LABELS := 96
@@ -31,9 +31,14 @@ const STYLES := {
 	Look.FROST: [Color("dcebf0"), Color("3b5d70"), 31, 0.55],
 	Look.BURN: [Color("f0a257"), Color("56230f"), 31, 0.55],
 	Look.MOULD: [Color("a5cbb0"), Color("1e423a"), 31, 0.55],
+	# 天赋“恨”让它们暴击的那一跳：还是自己那一色，更亮、大一倍，停得也久一点。
+	Look.FROST_CRIT: [Color("f4fbfd"), Color("2c5878"), 60, 0.80],
+	Look.BURN_CRIT: [Color("ffbe74"), Color("6e260c"), 60, 0.80],
+	Look.MOULD_CRIT: [Color("c6ecce"), Color("123c33"), 60, 0.80],
 }
 ## 每种状态：什么颜色，从多高的地方飘起来。霜在脚边，火在上沿，霉在身上。
 const AILS := {&"frostbite": [Look.FROST, 0.62], &"burn": [Look.BURN, 1.42], &"poison": [Look.MOULD, 1.02]}
+const FIERCE := {Look.FROST: Look.FROST_CRIT, Look.BURN: Look.BURN_CRIT, Look.MOULD: Look.MOULD_CRIT}
 
 var _labels: Array[Label3D] = []
 var _from := PackedVector3Array()
@@ -88,7 +93,8 @@ func bite(e: Dictionary) -> void:
 			_count(e, Look.PLATE, e.soaked)
 		amount = e.get("lost", 0.0)
 	if amount > 0.0:
-		_put(at, str(roundi(amount)) + ("!" if e.get("crit", false) else ""), style[0])
+		var crit: bool = e.get("crit", false)
+		_put(at + Vector3.UP * (0.16 if crit else 0.0), str(roundi(amount)) + ("!" if crit else ""), FIERCE[style[0]] if crit else style[0])
 
 
 func _count(e: Dictionary, look: Look, amount: float) -> void:

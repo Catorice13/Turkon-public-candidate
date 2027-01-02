@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sheng"
+label = "生"
+taste = 2
+hint = "最大生命增加 6 点。"
+life = 6.0

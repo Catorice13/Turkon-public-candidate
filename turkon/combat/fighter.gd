@@ -14,6 +14,8 @@ const Tether = preload("tether.gd")
 const Boons = preload("boons.gd")
 const Shields = preload("shields.gd")
 const Statuses = preload("statuses.gd")
+const Growth = preload("growth.gd")
+const TalentDef = preload("data/talent_def.gd")
 const DT := 1.0 / 60.0
 const TURN_RATE := deg_to_rad(1080.0)
 const STEER := 40.0
@@ -30,6 +32,12 @@ var input := InputFrame.new()
 var state := State.FREE
 var state_ticks := 0
 var hp := 0.0
+## 现在的生命上限：基础的，加上天赋给的，减去换成护盾的。读玩家上限一律问它，不要直接读 def.max_hp。
+var max_hp: float:
+	get:
+		return maxf(def.max_hp + (battle.talents.now.life if battle != null else 0.0) - shields.price(), 1.0)
+## 上一次对过的生命上限，用来看它是变小了还是变大了。
+var _top := 0.0
 ## 先于生命承受伤害，全部挡住时不算受伤。这里是合计，各来源分开记在 shields 里。
 var shield: float:
 	get:
@@ -72,6 +80,10 @@ var rescue_ticks := 0
 var last_motion := Vector3.ZERO
 ## 这一步自己走出去多远，不含攻击自带的位移、被击退和场景机关。
 var stride := 0.0
+## 多少步没受伤了。扣血、扣盾都算受伤，自己烧血不算。
+var unhurt := 0
+## 天赋“休”正在回血。
+var recovering := false
 
 var _attack_wait := 0
 var _skill_wait := 0
@@ -91,7 +103,8 @@ func setup(index: int, definition: FighterDef, held: WeaponInstance) -> void:
 	slot = index
 	def = definition
 	weapon = held
-	hp = def.max_hp
+	hp = max_hp
+	_top = max_hp
 	name = "Fighter%d" % (index + 1)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = 2
@@ -138,7 +151,8 @@ func step(frame: InputFrame) -> void:
 	weapon.tick(state == State.ATTACK or state == State.CHARGE)
 	_keep_shields()
 	if battle.calm and alive() and shields.mend():
-		battle.note(&"guard_full", {"fighter": self})
+		battle.note(&"guard_full", {"fighter": self, "source": shields.filled.source})
+	_rest()
 	if state == State.DOWN:
 		steer = Vector3.ZERO
 		_travel(Vector3.ZERO)
@@ -210,7 +224,8 @@ func _try_start() -> bool:
 		return true
 	if _skill_wait > 0 and weapon.skill_wait == 0 and weapon.recipe().skill != null:
 		_skill_wait = 0
-		weapon.skill_wait = weapon.recipe().skill_cooldown_ticks
+		weapon.skill_span = cooldown(weapon.recipe().skill_cooldown_ticks)
+		weapon.skill_wait = weapon.skill_span
 		_begin(weapon.recipe().skill, &"skill")
 		battle.note(&"weapon_skill", {"fighter": self, "weapon": weapon.id})
 		return true
@@ -231,16 +246,16 @@ func _begin_combo() -> void:
 	run.spends = weapon.brims(step, layers)
 	if weapon.finishing(step):
 		run.deed.peak = true
-		run.rate = weapon.rate(layers, true)
+		run.rate = weapon.rate(layers, true) * _haste(&"combo")
 
 
 func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
-	run = AttackRun.new(action, self)
+	run = AttackRun.new(grown(action), self)
 	run.kind = kind
 	run.power = power
 	run.weapon_id = weapon.id
 	run.source = StringName(weapon.def.attack_source)
-	run.rate = weapon.rate(battle.layers(self), false)
+	run.rate = weapon.rate(battle.layers(self), false) * _haste(kind)
 	run.open_deed()
 	_enter(State.ATTACK)
 	if input.soft_aim:
@@ -252,8 +267,8 @@ func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
 
 func _step_charge() -> void:
 	# 脚下有果汁时蓄力也跟着慢，不然改按蓄力就绕过去了。
-	_charge_part += attack_pace()
-	if _charge_part >= 1.0:
+	_charge_part += attack_pace() * _haste(&"charge")
+	while _charge_part >= 1.0:
 		_charge_part -= 1.0
 		charge_ticks += 1
 	look = LOOK_TICKS
@@ -329,7 +344,7 @@ func _try_dodge() -> bool:
 	_dodge_wait = 0
 	run = null
 	dodge_dir = input.move.normalized() if input.move != Vector3.ZERO else facing
-	dodge_cool = def.dodge_cooldown_ticks + def.dodge_ticks
+	dodge_cool = roundi(def.dodge_cooldown_ticks * (1.0 - battle.talents.now.dodge_cut)) + def.dodge_ticks
 	_enter(State.DODGE)
 	trail.start(global_position, battle.ticks)
 	battle.note(&"dodge", {"fighter": self})
@@ -349,7 +364,7 @@ func _step_dodge() -> Vector3:
 			travel_ticks = def.run_after_ticks
 			move_ticks = def.walk_ramp_ticks
 			run_mix = 1.0
-			steer = input.move * def.walk * (1.0 + def.run_bonus)
+			steer = input.move * def.walk * (1.0 + def.run_bonus) * _fleet()
 	return dodge_dir * step
 
 
@@ -418,7 +433,7 @@ func _travel(extra: Vector3) -> void:
 		run_mix = 0.0
 	run_mix = move_toward(run_mix, 1.0 if travel_ticks > def.run_after_ticks else 0.0, 1.0 / def.run_ramp_ticks)
 	var ramp := 1.0 - pow(1.0 - clampf(float(move_ticks) / def.walk_ramp_ticks, 0.0, 1.0), 3.0)
-	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix) * statuses.pace(Statuses.CREW)
+	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix) * statuses.pace(Statuses.CREW) * _fleet()
 	if goo != null:
 		speed *= tether.pace(goo)
 	var want := input.move * speed * factor if moving else Vector3.ZERO
@@ -453,10 +468,11 @@ func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: D
 	if state == State.DOWN or safe > 0 or slipping():
 		return false
 	_keep_shields()
-	var lost := shields.absorb(amount)
+	disturb()
+	var lost := shields.absorb(amount, battle.talents.now.guard_swallows)
 	info["soaked"] = amount - lost
 	if info.soaked > 0.0:
-		battle.note(&"guard_hit", {"fighter": self, "amount": info.soaked, "way": -away, "broken": shield <= 0.0})
+		_tell_guard(info.soaked, -away)
 	if lost > 0.0:
 		lost = battle.triggers.rewrite(&"lose_hp", slot, weapon.id, lost)
 		lost = minf(lost, hp)
@@ -509,13 +525,26 @@ func wither(amount: float, info := {}) -> bool:
 	if not alive():
 		return false
 	_keep_shields()
-	var lost := minf(shields.absorb(amount), hp)
+	disturb()
+	var lost := minf(shields.absorb(amount, battle.talents.now.guard_swallows), hp)
 	info["soaked"] = amount - lost
 	info["lost"] = lost
+	info["bloom"] = _bloomed()
+	if info.bloom:
+		_tell_guard(info.soaked, facing)
 	hp -= lost
 	if hp <= 0.0:
 		_fall()
 	return true
+
+
+## 护盾挨了一下。broken 是全没了；source 是哪一份挨的，gone 是那一份没了；bloom 是天赋“春”把打空的那一份整个换掉了这一击。
+func _tell_guard(amount: float, way: Vector3) -> void:
+	battle.note(&"guard_hit", {"fighter": self, "amount": amount, "way": way, "broken": shield <= 0.0, "source": shields.struck.source, "gone": shields.struck.left <= 0.0, "bloom": _bloomed()})
+
+
+func _bloomed() -> bool:
+	return battle.talents.now.guard_swallows and shields.burst != null
 
 
 ## 手上的道具变过了，护盾跟着对一遍。
@@ -526,6 +555,14 @@ func _keep_shields() -> void:
 	_hub = hub
 	_changes = hub.changes
 	shields.match_rules(hub.holdings(slot).map(func(held: RefCounted) -> Resource: return held.rule).filter(func(rule: Resource) -> bool: return rule.shield > 0.0))
+	fit_hp()
+
+
+## 生命上限变过以后：变小了，现在的血超过才往下压；变大了不补。
+func fit_hp() -> void:
+	if max_hp < _top:
+		hp = minf(hp, max_hp)
+	_top = max_hp
 
 
 ## 自己烧血：不算受击，不打断任何连续，也不会把自己烧死。
@@ -538,7 +575,7 @@ func burn(amount: float) -> void:
 
 
 func heal(amount: float) -> void:
-	var gained := minf(amount, def.max_hp - hp)
+	var gained := minf(amount, max_hp - hp)
 	if not alive() or gained <= 0.0:
 		return
 	hp += gained
@@ -546,13 +583,79 @@ func heal(amount: float) -> void:
 
 
 func revive(ratio: float, safe_ticks: int) -> void:
-	hp = maxf(def.max_hp * ratio, 1.0)
+	hp = maxf(max_hp * ratio, 1.0)
 	safe = safe_ticks
+	unhurt = 0
 	run = null
 	statuses.clear()
 	push = Vector3.ZERO
 	_enter(State.FREE)
 	battle.note(&"revive", {"fighter": self})
+
+
+# --- 天赋 ---------------------------------------------------------------
+# 名单和数值全队共用，见 talents.gd；血量、金币、冷却各看各的。
+
+## 技能这次要冷却多久。天赋“醒”按减得多的那样减，减到头为止，本来就够短的不动。角色自己的技能也走这里。
+func cooldown(ticks: int) -> int:
+	var gift: TalentDef = battle.talents.now
+	if ticks <= gift.cool_least:
+		return ticks
+	return maxi(ticks - maxi(roundi(ticks * gift.cool_cut), gift.cool_cut_ticks), gift.cool_least)
+
+
+## 攻击速度只管普通攻击和蓄力。
+func _haste(kind: StringName) -> float:
+	return 1.0 + battle.talents.now.attack_speed if kind in [&"combo", &"charge"] else 1.0
+
+
+## 走路要乘几倍。
+func _fleet() -> float:
+	var gift: TalentDef = battle.talents.now
+	var out := 1.0 + gift.move_speed
+	if gift.shallows_speed > 0.0 and battle.in_shallows(global_position):
+		out *= 1.0 + gift.shallows_speed
+	return out
+
+
+## 武器和它打出的东西放大到几倍。开场预热的人偶不在战斗里，照原样。
+func size() -> float:
+	return 1.0 + (battle.talents.now.size if battle != null else 0.0)
+
+
+## 这一招现在打出去是多大的。
+func grown(action: ActionDef) -> ActionDef:
+	return Growth.action(action, size())
+
+
+## 天赋“添”现在有几层。看的是身上的金币。
+func hoard() -> int:
+	var gift: TalentDef = battle.talents.now
+	@warning_ignore("integer_division")
+	return clampi(gold / gift.hoard_step, 0, gift.hoard_most) if gift.hoard_step > 0 else 0
+
+
+## 天赋“伤”现在有没有生效。只看血，不看护盾，正好等于不算低于。
+func desperate() -> bool:
+	return hp < max_hp * battle.talents.now.low_blood - 0.0001
+
+
+## 天赋“休”：够久没受伤，就一点点回血，回到很低的一条线为止。不发 healed，碰不到“回血时”的道具。
+func _rest() -> void:
+	unhurt += 1
+	var gift: TalentDef = battle.talents.now
+	var goal := max_hp * gift.rest_to - 1.0
+	recovering = gift.rest_rate > 0.0 and alive() and unhurt > gift.rest_ticks and hp < goal
+	if recovering:
+		hp = minf(hp + max_hp * gift.rest_rate * DT, goal)
+
+
+## 受伤了，护盾挡下的也算。
+func disturb() -> void:
+	unhurt = 0
+	if recovering:
+		recovering = false
+		battle.note(&"rest_broken", {"fighter": self})
 
 
 ## 现在倒下的话，哪件东西能让他自己站起来。没有就是空的。

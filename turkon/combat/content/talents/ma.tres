@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ma"
+label = "麻"
+taste = 8
+hint = "散开的弹收拢一半。暴击率提高 15%，暴击伤害提高 30%。"
+gives = Dictionary[StringName, float]({&"crit_chance": 0.15, &"crit_damage": 0.3})
+focus = 0.5

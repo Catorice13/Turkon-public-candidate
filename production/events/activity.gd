@@ -94,10 +94,10 @@ func register_attack(run: AttackRun) -> void:
 			or run.deed.weapon != run.weapon_id or triggers.cause or not accepts_input(hero):
 		return
 	var recipe := hero.weapon.recipe()
-	if run.kind == &"charge" and run.def == recipe.charge:
+	if run.kind == &"charge" and run.def.origin() == recipe.charge:
 		_actions[run.id] = run
-	elif run.kind == &"combo" and (run.def in recipe.combo or hero.weapon.cells().any(
-			func(cell): return cell.full_action == run.def)):
+	elif run.kind == &"combo" and (run.def.origin() in recipe.combo or hero.weapon.cells().any(
+			func(cell): return cell.full_action == run.def.origin())):
 		_actions[run.id] = run
 
 

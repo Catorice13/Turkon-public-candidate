@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cai"
+label = "财"
+taste = 4
+hint = "每得到一枚金币，有两成机会再多得一枚。"
+coin_chance = 0.2

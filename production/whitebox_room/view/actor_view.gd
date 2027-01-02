@@ -24,7 +24,7 @@ var performer: Performer
 var weapon: WeaponView
 ## 留在原地的墨影，谁要用就调 shades.leave(shape(), 几秒)。
 var shades := Shades.new()
-## 身上的霜、焦边和霉斑，和火苗这些长在哪里。画得比敌人身上轻。
+## 身上的霜、焦边和青绿晕，和火、雾这些长在哪里。画得比敌人身上轻。
 var marks := Marks.new()
 
 var _link: LinkView

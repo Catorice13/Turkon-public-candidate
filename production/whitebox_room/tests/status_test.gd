@@ -1,6 +1,6 @@
 extends SceneTree
 ## 五种状态：时长、跳伤、带出来的那一种、免疫、归属、减速、散射、浅水登记，以及留给天赋的接口。
-## -- 后面写段名只跑那几段：time poison freeze immune kill crew slow pair stray ground boons view sound rooms，不写就全跑。
+## -- 后面写段名只跑那几段：time poison freeze immune everyone kill crew slow pair stray ground boons view sound rooms，不写就全跑。
 
 const Kit = preload("kit.gd")
 const Battle = Kit.Battle
@@ -9,6 +9,7 @@ const Damage = preload("res://combat/damage.gd")
 const Terrain = preload("res://combat/terrain.gd")
 const Pond = preload("../view/pond.gd")
 const FoeDef = Kit.FoeDef
+const Morsel = preload("res://combat/foes/morsel.gd")
 const ITEMS := "res://combat/content/items/"
 const CONTENT := "res://combat/content/"
 const DOTS: Array[StringName] = [&"frostbite", &"burn", &"poison"]
@@ -20,7 +21,7 @@ func _initialize() -> void:
 	kit = Kit.new(self)
 	await physics_frame
 	var asked := OS.get_cmdline_user_args()
-	for part: String in ["time", "poison", "freeze", "immune", "kill", "crew", "slow", "pair", "stray", "ground", "boons", "view", "sound", "rooms"]:
+	for part: String in ["time", "poison", "freeze", "immune", "everyone", "kill", "crew", "slow", "pair", "stray", "ground", "boons", "view", "sound", "rooms"]:
 		if (asked.is_empty() or part in asked) and has_method("_" + part):
 			print(part)
 			await call("_" + part)
@@ -193,6 +194,50 @@ func _immune() -> void:
 	b.deal(b.fighters[0], Vector3.LEFT, 1.0, 0.0, 0.0, {"owner": foe2, "afflicts": [&"frostbite"]})
 	kit.expect(b.fighters[0].statuses.has(&"frostbite") and b.fighters[0].statuses.on[&"frostbite"].bite == Statuses.of(&"frostbite").crew_bite, "敌人打中玩家，按写死的每跳伤害挂上")
 	b.free()
+
+
+## 敌人默认五种都吃，不吃的必须在资料里写明。新敌人放进 content 就会被查到。
+func _everyone() -> void:
+	var eaten := 0
+	var names := []
+	var wrong := []
+	for path in _foes(CONTENT):
+		var def: FoeDef = load(path)
+		for id: StringName in [&"freeze", &"frostbite", &"burn", &"poison", &"nausea"]:
+			var b := kit.field([Kit.CORN])
+			var foe = b.add_foe(def, Vector3.RIGHT * 6)
+			if foe is Morsel:
+				b.free()
+				break
+			foe.state = foe.State.ROAM
+			foe.hp = def.max_hp
+			b.afflict(foe, id, b.fighters[0])
+			var on: bool = foe.frozen > 0 if id == &"freeze" else foe.statuses.has(id)
+			var should: bool = not (id in def.immune or (id == &"freeze" and def.rank == FoeDef.Rank.BOSS))
+			if on != should:
+				wrong.append("%s：%s" % [def.label, id])
+			eaten += 1 if on else 0
+			b.free()
+			if def.label not in names:
+				names.append(def.label)
+	kit.expect(wrong.is_empty() and eaten > 0, "没写明的敌人五种都吃，首领只不吃冻结 %s。查了：%s" % [wrong, "、".join(names)])
+	var b := kit.field([Kit.CORN])
+	var small = b.add_foe(load(CONTENT + "xiao_qingtuan.tres"), Vector3.RIGHT * 6)
+	small.state = small.State.ROAM
+	for id: StringName in [&"freeze", &"burn", &"nausea"]:
+		b.afflict(small, id, b.fighters[0])
+	kit.expect(small.frozen > 0 and small.statuses.on.size() == 4, "小青团五种一起中也都挂得上")
+	b.free()
+
+
+func _foes(folder: String) -> Array[String]:
+	var out: Array[String] = []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".tres") and load(folder.path_join(file)) is FoeDef:
+			out.append(folder.path_join(file))
+	for inside in DirAccess.get_directories_at(folder):
+		out.append_array(_foes(folder.path_join(inside)))
+	return out
 
 
 func _morsel() -> Resource:

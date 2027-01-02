@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chun"
+label = "春"
+taste = 2
+hint = "护盾被打破的那一下，伤害全部挡掉。"
+guard_swallows = true

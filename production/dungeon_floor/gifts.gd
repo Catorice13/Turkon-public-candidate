@@ -17,7 +17,7 @@ static func give(session: Dungeon, spot: Spot) -> String:
 	match spot.kind:
 		&"stove":
 			for fighter in battle.living():
-				fighter.heal(fighter.def.max_hp)
+				fighter.heal(fighter.max_hp)
 			return "喝碗热汤：全员回满血"
 		&"chest":
 			_gold(session, CHEST_GOLD)
@@ -29,11 +29,11 @@ static func give(session: Dungeon, spot: Spot) -> String:
 					return "上上签：每人 +%d 金" % LUCKY_GOLD
 				1:
 					for fighter in battle.living():
-						fighter.heal(fighter.def.max_hp * WARM_HEAL)
+						fighter.heal(fighter.max_hp * WARM_HEAL)
 					return "平安签：每人回血 %d%%" % roundi(WARM_HEAL * 100)
 				_:
 					for fighter in battle.living():
-						fighter.burn(minf(fighter.def.max_hp * TOLL, fighter.hp - 1.0))
+						fighter.burn(minf(fighter.max_hp * TOLL, fighter.hp - 1.0))
 					_gold(session, TOLL_GOLD)
 					return "破财签反着来：掉些血，每人 +%d 金" % TOLL_GOLD
 	return ""
@@ -41,5 +41,4 @@ static func give(session: Dungeon, spot: Spot) -> String:
 
 static func _gold(session: Dungeon, amount: int) -> void:
 	for fighter in session.battle.fighters:
-		fighter.gold += amount
-		session.battle.note(&"gold", {"fighter": fighter, "amount": amount, "at": fighter.global_position})
+		session.battle.earn(fighter, amount, fighter.global_position)

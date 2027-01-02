@@ -107,7 +107,7 @@ func _stepped(run: AttackRun, index: int) -> void:
 	if run.def.strikes[-1].place != StrikeDef.Place.PATH:
 		return
 	for i in range(_traced.get(run.id, 0), over):
-		_along_leg(Kind.TRACE, run.path[i], 0.20, maxf(run.def.strikes[-1].open_tick - run.clock, 1) / 60.0 / run.rate)
+		_along_leg(Kind.TRACE, run.path[i], 0.20 * run.def.size, maxf(run.def.strikes[-1].open_tick - run.clock, 1) / 60.0 / run.rate)
 	_traced[run.id] = over
 	_kick_dust(run.path[-1][0], 2, 0.26, 0.9)
 
@@ -122,12 +122,12 @@ func _struck(run: AttackRun, index: int) -> void:
 		for i in run.path.size():
 			var leg := run.path[i]
 			var middle := (leg[0] + leg[1]) * 0.5 + Vector3.UP * 0.75
-			_along_leg(Kind.SLASH, leg, 0.50, 0.36)
+			_along_leg(Kind.SLASH, leg, 0.50 * run.def.size, 0.36)
 			# 顺着路的一道是主，再斜着崩出两道短的。
 			for k in 2:
 				var angle := i * 1.9 + k * 1.3 + 0.6
-				_add(Kind.SLASH, middle, right * cos(angle) + up * sin(angle), Vector2(1.9 - 0.4 * k, 0.24), EDGE, 0.30, 0.02 + 0.02 * k)
-			_add(Kind.GUST, leg[1], Vector3.RIGHT, Vector2(1.9, 1.9), WIND, 0.38)
+				_add(Kind.SLASH, middle, right * cos(angle) + up * sin(angle), Vector2(1.9 - 0.4 * k, 0.24) * run.def.size, EDGE, 0.30, 0.02 + 0.02 * k)
+			_add(Kind.GUST, leg[1], Vector3.RIGHT, Vector2(1.9, 1.9) * run.def.size, WIND, 0.38)
 		_traced.erase(run.id)
 		return
 	var middle := run.aimed + Vector3.UP * 0.65

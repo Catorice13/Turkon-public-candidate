@@ -5,6 +5,7 @@ extends SceneTree
 ##       me=burn 或 me=all   玩家挂什么，me=turn 跟着 turn 一起轮   aside=N front=N 玩家站在右边、前面几米
 ##       keep=40,70   存哪几步；every=4 每几步存一张，配 steps=300   close=N 镜头放大   gap=1.7 相隔几米
 ##       turn=300   每隔多少步全体换成下一种，照 ails 的顺序；walk 让它们自己走动和出手
+##       stroll=1.6   一排里隔一只斜着走出来再走回去，走多少米，到头停一停，看雾怎么拖在后面、怎么聚回来
 ##       in=mall_room   换一间房拍   press=3   先按几次 B，看左下角那行字
 ##       out=前缀   dry 不出图，只走一遍查报错
 
@@ -114,7 +115,7 @@ func _play() -> void:
 		if not options.has("walk"):
 			for k in row.size():
 				if is_instance_valid(row[k]):
-					row[k].global_position = spots[k]
+					row[k].global_position = spots[k] + Vector3(0.55, 0, 0.84) * _stroll(i) * (1.0 - k % 2)
 					if row[k].state == row[k].State.ATTACK and not options.has("fight"):
 						row[k].run = null
 						row[k].state = row[k].State.ROAM
@@ -135,6 +136,12 @@ func _play() -> void:
 			count += 1
 		else:
 			shots.append(image)
+
+
+## 走到哪了：一秒走过去，停大半秒，再走回来。
+func _stroll(i: int) -> float:
+	var at := fposmod(i / 100.0, 2.0)
+	return float(options.get("stroll", 0.0)) * (smoothstep(0.0, 0.55, at) - smoothstep(1.0, 1.55, at))
 
 
 ## 隔一阵就重新挂一次，让它一直在身上；换下一种以前提早清掉，留一小段退干净。

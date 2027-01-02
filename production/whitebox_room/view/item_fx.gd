@@ -39,8 +39,12 @@ const CRUST_PALE := Color("e8cb95")
 const TEA := Color("6d4329")
 const TEA_PALE := Color("e0a860")
 const STEAM := Color("eef0ea")
+## 天赋“杜”的护罩：和锅盔护罩同一套，换成青瓷。
+const DU := &"talent/du"
+const GLAZE := {"glaze": 1.0, "pale": Color("d3e2d4"), "baked": Color("7fa598"), "ink": Color("41605a"), "shine": Color("fbfdf4")}
+const CELADON := Color("c3d8cb")
 
-## 一名玩家身上的护罩。
+## 一名玩家身上的护罩。青瓷的和别的各是一个，各看各的护盾。
 class Shell:
 	var node: MeshInstance3D
 	var left := 0.0
@@ -65,6 +69,7 @@ var actors: Array = []
 var _wheels: Array[Array] = []
 var _spare_wheels: Array[Array] = []
 var _shells := {}
+var _glazed := {}
 var _eggs := {}
 var _crowns := {}
 ## 正在咬的：[节点, 过了几秒, 目标, 离地多高]。
@@ -80,12 +85,14 @@ var _seed := 0
 ## 又薄又脆的酥片，落得慢；辣油点子；往下滴的糖浆。
 var flakes := Toss.new(Scraps._lump(0.5, Vector3(1.25, 0.10, 0.9), 0.30), 90, {"pale": Color("f0d6a0"), "dark": Color("b98347"), "spin": 9.0, "bounce": 0.12, "roughness": 0.55, "gravity": 4.2})
 var oil := Toss.new(Scraps._lump(0.5, Vector3.ONE, 0.0), 60, {"pale": Color("d0702a"), "dark": Color("8f3a14"), "stretch": 0.9, "roughness": 0.10})
+## 青瓷的碎片。
+var shards := Toss.new(Scraps._lump(0.5, Vector3(1.2, 0.22, 0.9), 0.25), 60, {"pale": Color("d6e5d8"), "dark": Color("86aa9c"), "spin": 10.0, "bounce": 0.25, "roughness": 0.16})
 var syrup := Toss.new(Scraps._lump(0.5, Vector3.ONE, 0.0), 40, {"pale": Color("b8662a"), "dark": Color("6b2f10"), "stretch": 1.3, "roughness": 0.10, "gravity": 7.0})
 
 
 func _init(shared: Scraps) -> void:
 	scraps = shared
-	for toss: Toss in [flakes, oil, syrup]:
+	for toss: Toss in _tosses():
 		add_child(toss)
 	for i in WHEELS:
 		var skin := _sheet(Strokes.curtain_mesh(), WRAP, AABB(Vector3(-3, 0, -3), Vector3(6, 2, 6)))
@@ -122,6 +129,10 @@ func _sheet(mesh: Mesh, shader: Shader, box: AABB) -> MeshInstance3D:
 	return node
 
 
+func _tosses() -> Array[Toss]:
+	return [flakes, oil, syrup, shards]
+
+
 static func _tell(node: MeshInstance3D, values: Dictionary) -> void:
 	for key: String in values:
 		node.material_override.set_shader_parameter(key, values[key])
@@ -141,6 +152,11 @@ func show_off(at: Vector3) -> void:
 	_tell(shell.node, {"rise": 0.6, "hit": 0.5})
 	shell.node.show()
 	_shells[null] = shell
+	var glazed := _make_shell(true)
+	glazed.node.global_position = at
+	_tell(glazed.node, {"rise": 0.6, "hit": 0.5})
+	glazed.node.show()
+	_glazed[null] = glazed
 	_eggs[null] = [_make_egg(), 1.0]
 	_eggs[null][0].global_position = at + Vector3.UP
 	_eggs[null][0].show()
@@ -152,7 +168,7 @@ func show_off(at: Vector3) -> void:
 	_spare_bites[0].global_position = at + Vector3.UP
 	_tell(_spare_bites[0], {"age": 0.4})
 	_spare_bites[0].show()
-	for toss: Toss in [flakes, oil, syrup]:
+	for toss: Toss in _tosses():
 		toss.ring(at + Vector3.UP * 0.4, 0.2, 3, 0.2, 0.4, 0.05, 9.0)
 		toss.present(1.0 / 60.0)
 	_pellets.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), at + Vector3.UP * 0.6))
@@ -174,17 +190,17 @@ func rest() -> void:
 	for node in _spare_bites:
 		node.hide()
 	# 预热时造的第一份留着给 1P。
-	for who: Variant in _shells:
-		_shells[who].node.hide()
-		_shells[who].hit = 9.0
-		_shells[who].broke = 9.0
-		_shells[who].rose = 9.0
+	for shell: Shell in _shells.values() + _glazed.values():
+		shell.node.hide()
+		shell.hit = 9.0
+		shell.broke = 9.0
+		shell.rose = 9.0
 	for who: Variant in _eggs:
 		_eggs[who][0].hide()
 	for who: Variant in _crowns:
 		_crowns[who].node.hide()
 		_crowns[who].grown = 0.0
-	for toss: Toss in [flakes, oil, syrup]:
+	for toss: Toss in _tosses():
 		toss.rest()
 	_threads.clear()
 	_worn.clear()
@@ -197,12 +213,13 @@ func present(battle: Battle, delta: float, low: Callable) -> void:
 		_happen(battle, e, low)
 	_spin(delta, low)
 	for fighter in battle.fighters:
-		_guard(fighter, delta, low)
+		_guard(fighter, false, delta, low)
+		_guard(fighter, true, delta, low)
 		_ready_egg(fighter, delta, low)
 		_sugar(battle, fighter, delta, low)
 	_chew(delta, low)
 	_tails(battle, low)
-	for toss: Toss in [flakes, oil, syrup]:
+	for toss: Toss in _tosses():
 		toss.present(delta)
 
 
@@ -220,32 +237,13 @@ func _happen(battle: Battle, e: Dictionary, low: Callable) -> void:
 				scraps._spray(scraps.shell, at, 2, 1.5, 1.4, 0.055, 0.45, low.call(e.at).y)
 				scraps._puff(at, 0.26, Color(TEA_PALE, 0.55), 0.22, Vector3.ZERO, 0.05)
 		&"guard_hit":
-			var shell := _shell(e.fighter)
-			var at: Vector3 = low.call(e.fighter.global_position)
-			var way: Vector3 = e.way.normalized()
-			var local := _to_lens().inverse() * way
-			_tell(shell.node, {"way": Vector2(local.x, local.z)})
-			var side := at + way * 0.78 + Vector3.UP * 0.95
-			shell.hit = 0.0
-			if e.broken:
-				shell.broke = 0.0
-				shell.rose = 9.0
-				# 大块由罩子自己飞，这里只补碎渣：都朝挨打的反方向去，地上一圈面粉。
-				var away := -way
-				scraps._spray(scraps.crust, at + Vector3.UP * 1.0, 20, 3.4, 2.6, 0.12, 0.95, at.y, away)
-				scraps._spray(scraps.sesame, at + Vector3.UP * 1.2, 20, 3.0, 3.0, 0.058, 0.9, at.y, away)
-				scraps._spray(scraps.crust, side, 6, 1.6, 1.8, 0.07, 0.7, at.y, way)
-				for i in 4:
-					scraps._puff(at + Vector3.UP * (0.4 + 0.3 * i), 0.80, Color(Scraps.FLOUR, 0.50), 0.55, away.rotated(Vector3.UP, 0.7 * (i - 1.5)) * 1.7, 0.25)
-			else:
-				scraps._spray(scraps.crust, side, 5, 1.6, 1.7, 0.070, 0.6, at.y, way)
-				scraps._spray(scraps.sesame, side, 7, 1.9, 2.0, 0.050, 0.6, at.y, way)
+			_struck(e.fighter, e, low)
 		&"status_bite":
-			# 护盾被持续伤害磨光，罩子照样碎一次。
-			if e.target is Fighter and e.soaked > 0.0 and e.target.shield <= 0.0:
-				_happen(battle, {"kind": &"guard_hit", "fighter": e.target, "way": e.target.facing, "broken": true}, low)
+			# 护盾被持续伤害磨光，罩子照样碎一次。天赋“春”接住的那一跳已经另外报过了。
+			if e.target is Fighter and e.soaked > 0.0 and e.target.shield <= 0.0 and not e.get("bloom", false):
+				_struck(e.target, {"source": e.target.shields.struck.source, "way": e.target.facing, "bloom": false, "gone": true, "broken": true}, low)
 		&"guard_full":
-			_shell(e.fighter).rose = 0.0
+			_shell(e.fighter, e.source == DU).rose = 0.0
 		&"primed":
 			var at: Vector3 = e.fighter.global_position
 			scraps._puff(at + Vector3.UP * 1.9, 0.42, Color(STEAM, 0.7), 0.6, Vector3.ZERO, 0.7)
@@ -313,19 +311,84 @@ func _spin(delta: float, low: Callable) -> void:
 
 # --- 锅盔护罩 -----------------------------------------------------------
 
-func _make_shell() -> Shell:
+func _make_shell(glazed := false) -> Shell:
 	var shell := Shell.new()
 	shell.node = _sheet(Shapes.plates(), GUARD, AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6)))
 	shell.node.material_override.render_priority = 2
+	if glazed:
+		_tell(shell.node, GLAZE)
 	return shell
 
 
-func _shell(fighter: Fighter) -> Shell:
-	if not _shells.has(fighter):
-		_shells[fighter] = _shells[null] if _shells.has(null) else _make_shell()
-		_shells.erase(null)
-		_tell(_shells[fighter].node, {"crack": 0.0, "hit": 0.0, "rise": 0.0})
-	return _shells[fighter]
+func _shell(fighter: Fighter, glazed := false) -> Shell:
+	var all := _glazed if glazed else _shells
+	if not all.has(fighter):
+		all[fighter] = all[null] if all.has(null) else _make_shell(glazed)
+		all.erase(null)
+		_tell(all[fighter].node, {"crack": 0.0, "hit": 0.0, "rise": 0.0})
+	return all[fighter]
+
+
+## 归这个罩子管的护盾还剩多少。
+static func _behind(fighter: Fighter, glazed: bool) -> float:
+	var layer: RefCounted = fighter.shields.of(DU)
+	var du: float = layer.left if layer != null else 0.0
+	return du if glazed else maxf(fighter.shield - du, 0.0)
+
+
+## 护盾挨了一下：挨的那个罩子亮几片，空了就碎；另一个罩子跟着空了也碎。e 是 guard_hit 里的那几项。
+## bloom 是花瓣接住了，罩子由 talent_fx.gd 换成花瓣。空没空只信规则报的：没有敌人时护盾当步就开始回，这里再去量已经不是 0。
+func _struck(fighter: Fighter, e: Dictionary, low: Callable) -> void:
+	var way: Vector3 = e.way.normalized()
+	for glazed: bool in [false, true]:
+		var mine: bool = (e.source == DU) == glazed
+		var gone: bool = e.broken or (mine and glazed and e.gone) or _behind(fighter, glazed) <= 0.0
+		if not mine and (not gone or not (_glazed if glazed else _shells).has(fighter) or _shell(fighter, glazed).left <= 0.0):
+			continue
+		var shell := _shell(fighter, glazed)
+		shell.rose = 9.0 if gone else shell.rose
+		if gone and e.bloom:
+			shell.hit = 9.0
+		elif gone and shell.broke > 0.0:
+			_shatter(fighter, shell, glazed, way, low)
+		elif not gone:
+			_chip(fighter, shell, glazed, way, low)
+
+
+func _chip(fighter: Fighter, shell: Shell, glazed: bool, way: Vector3, low: Callable) -> void:
+	var at: Vector3 = low.call(fighter.global_position)
+	var side := at + way * 0.78 + Vector3.UP * 0.95
+	_aim(shell, way)
+	shell.hit = 0.0
+	if glazed:
+		scraps._spray(shards, side, 6, 1.7, 1.9, 0.062, 0.6, at.y, way)
+		return
+	scraps._spray(scraps.crust, side, 5, 1.6, 1.7, 0.070, 0.6, at.y, way)
+	scraps._spray(scraps.sesame, side, 7, 1.9, 2.0, 0.050, 0.6, at.y, way)
+
+
+## 大块由罩子自己飞，这里只补碎渣：都朝挨打的反方向去，地上一圈面粉或瓷粉。
+func _shatter(fighter: Fighter, shell: Shell, glazed: bool, way: Vector3, low: Callable) -> void:
+	var at: Vector3 = low.call(fighter.global_position)
+	var side := at + way * 0.78 + Vector3.UP * 0.95
+	var away := -way
+	_aim(shell, way)
+	shell.hit = 0.0
+	shell.broke = 0.0
+	if glazed:
+		scraps._spray(shards, at + Vector3.UP * 1.0, 22, 3.4, 2.7, 0.105, 0.95, at.y, away)
+		scraps._spray(shards, side, 6, 1.6, 1.8, 0.07, 0.7, at.y, way)
+	else:
+		scraps._spray(scraps.crust, at + Vector3.UP * 1.0, 20, 3.4, 2.6, 0.12, 0.95, at.y, away)
+		scraps._spray(scraps.sesame, at + Vector3.UP * 1.2, 20, 3.0, 3.0, 0.058, 0.9, at.y, away)
+		scraps._spray(scraps.crust, side, 6, 1.6, 1.8, 0.07, 0.7, at.y, way)
+	for i in 4:
+		scraps._puff(at + Vector3.UP * (0.4 + 0.3 * i), 0.80, Color(CELADON if glazed else Scraps.FLOUR, 0.50), 0.55, away.rotated(Vector3.UP, 0.7 * (i - 1.5)) * 1.7, 0.25)
+
+
+func _aim(shell: Shell, way: Vector3) -> void:
+	var local := _to_lens().inverse() * way
+	_tell(shell.node, {"way": Vector2(local.x, local.z)})
 
 
 ## 绕竖轴转到正对镜头。
@@ -339,11 +402,11 @@ func _across() -> Vector3:
 
 
 ## 平时完全看不见：只有挨打、碎掉、攒满的那一会儿画。还剩多少看血条上的护盾。
-func _guard(fighter: Fighter, delta: float, low: Callable) -> void:
-	var now := fighter.shield
-	if now <= 0.0 and not _shells.has(fighter):
+func _guard(fighter: Fighter, glazed: bool, delta: float, low: Callable) -> void:
+	var now := _behind(fighter, glazed)
+	if now <= 0.0 and not (_glazed if glazed else _shells).has(fighter):
 		return
-	var shell := _shell(fighter)
+	var shell := _shell(fighter, glazed)
 	# 刚拿到手、重开补满，也拼一次。
 	if now - shell.left > 4.0:
 		shell.rose = 0.0
@@ -476,7 +539,7 @@ func _sugar(battle: Battle, fighter: Fighter, delta: float, low: Callable) -> vo
 	var held: RefCounted = battle.triggers.held(fighter.slot, &"crown")
 	var level := 0
 	if held != null and fighter.alive():
-		var part := fighter.hp / fighter.def.max_hp
+		var part := fighter.hp / fighter.max_hp
 		for line: float in held.rule.hp_below:
 			level += 1 if part < line else 0
 	if level == 0 and not _crowns.has(fighter):

@@ -47,6 +47,10 @@ class Wallet:
 	func credit(slot: int, amount: int) -> void:
 		_earned[slot] += amount * (UNIT + bonus_bp[slot])
 
+	# Credited flat: no collection bonus.
+	func grant(slot: int, amount: int) -> void:
+		_earned[slot] += amount * UNIT
+
 
 var pieces: Array[Piece] = []
 var clear_path: Callable

@@ -223,7 +223,7 @@ func _reach(t: T,p: Vector2) -> int:
 		if f.state==T.Fighter.State.DODGE or not t.hunt.needs(f.slot):
 			continue
 		var run := f.run
-		var action := f.weapon.step_action(f.weapon.combo_index,0) if not run else run.def
+		var action := f.grown(f.weapon.step_action(f.weapon.combo_index,0)) if not run else run.def
 		var clock := run.clock if run else 0
 		var aim := f.aim if clock<action.first_open() else f.facing
 		for strike in action.strikes:

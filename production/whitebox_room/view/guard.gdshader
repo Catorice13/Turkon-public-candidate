@@ -1,10 +1,14 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
-// 锅盔护罩：一片片弧形的锅盔拼成的圆球，贴着身子，下沿没进地里。平时完全看不见。
+// 护罩。默认是锅盔护罩：天赋“杜”用同一套，把 glaze 开到 1，换成一片片青瓷。
+// 锅盔：一片片弧形的锅盔拼成的圆球，贴着身子，下沿没进地里。平时完全看不见。
 // 挨打只亮被打那一侧的几片，往里凹一下；碎的时候裂纹从挨打的那一点爬开，再朝另一边崩出去；攒满时从脚到头一圈圈拼上。
 uniform vec3 pale : source_color = vec3(0.86, 0.71, 0.49);
 uniform vec3 baked : source_color = vec3(0.56, 0.35, 0.18);
 uniform vec3 ink : source_color = vec3(0.25, 0.145, 0.07);
+uniform vec3 shine : source_color = vec3(1.0, 0.94, 0.78);
+// 0 是烤饼，1 是上了釉的瓷片：没有芝麻和压纹，边上积釉，面上有细细的冰裂纹。
+uniform float glaze = 0.0;
 uniform vec3 half_size = vec3(0.95, 1.02, 0.95);
 uniform float middle = 0.82;
 // 攒满：整段走了几成；0 是没在演。
@@ -91,9 +95,16 @@ void fragment() {
 	float emboss = groove * dot(normalize(q + 0.0001), vec2(-0.55, 0.83)) * smoothstep(0.08, 0.2, round_r) * (1.0 - smoothstep(0.80, 0.90, r));
 	vec3 n = normalize(NORMAL);
 	float light = 0.72 + 0.30 * dot(n, normalize(vec3(-0.45, 0.75, 0.50)));
-	vec3 crust = mix(pale, baked, smoothstep(0.52, 0.80, rough) * 0.75);
+	vec3 crust = mix(pale, baked, smoothstep(0.52, 0.80, rough) * mix(0.75, 0.22, glaze));
 	crust = mix(crust, baked, smoothstep(0.66, 0.95, r + (rough - 0.5) * 0.16) * 0.85);
-	crust *= light + emboss * 0.15;
+	if (glaze > 0.0) {
+		// 冰裂纹，再加迎光那一角的一点釉光。
+		vec2 w = q * 2.3 + seed * 23.0 + (rough - 0.5) * 0.5;
+		float line_a = abs(noise(w) - 0.5), line_b = abs(noise(w * 1.7 + 9.0) - 0.5);
+		crust = mix(crust, baked * 0.72, glaze * 0.55 * max(1.0 - smoothstep(0.0, 0.022, line_a), 0.7 * (1.0 - smoothstep(0.0, 0.03, line_b))));
+		crust = mix(crust, shine, glaze * 0.8 * (1.0 - smoothstep(0.10, 0.24, length((q - vec2(-0.42, 0.46)) * vec2(0.8, 1.7)))));
+	}
+	crust *= light + emboss * 0.15 * (1.0 - glaze);
 	// 芝麻。
 	vec2 grid = q * 3.6 + seed * 11.0;
 	vec2 id = floor(grid);
@@ -101,7 +112,7 @@ void fragment() {
 	float lie = hash(id + 9.0) * 3.14;
 	off = vec2(off.x * cos(lie) + off.y * sin(lie), -off.x * sin(lie) + off.y * cos(lie));
 	float grain = length(off * vec2(1.0, 2.0));
-	float has = step(0.45, hash(id + 5.0)) * (1.0 - smoothstep(0.80, 0.88, r));
+	float has = step(0.45, hash(id + 5.0)) * (1.0 - smoothstep(0.80, 0.88, r)) * (1.0 - glaze);
 	crust = mix(crust, ink, has * (1.0 - smoothstep(0.17, 0.24, grain)) * 0.45);
 	crust = mix(crust, vec3(0.96, 0.89, 0.72), has * (1.0 - smoothstep(0.13, 0.18, grain)));
 	// 边上一道墨线，粗细不匀。
@@ -125,11 +136,11 @@ void fragment() {
 	// 拼好以后一道亮光从脚扫到头。
 	float band = mix(-0.15, 1.25, smoothstep(0.50, 0.92, rise));
 	float sweep = rise > 0.0 ? exp(-pow((high - band) / 0.11, 2.0)) : 0.0;
-	crust = mix(crust, vec3(1.0, 0.94, 0.78), clamp(sweep * 0.75 + tint_of.y * 0.22, 0.0, 1.0));
+	crust = mix(crust, shine, clamp(sweep * 0.75 + tint_of.y * 0.22, 0.0, 1.0));
 	float fresnel = 1.0 - abs(n.z);
 	float solid = clamp(max(smoothstep(0.62, 0.95, r), smoothstep(0.35, 0.95, fresnel)) + has * (1.0 - smoothstep(0.13, 0.2, grain)) * 0.6 + sweep * 0.45, 0.0, 1.0);
 	// 中间透着一层焦糖色的光，不是灰玻璃。
-	crust = mix(crust, crust * vec3(1.16, 1.00, 0.72), (1.0 - solid) * step(crack, 0.01));
+	crust = mix(crust, crust * vec3(1.16, 1.00, 0.72), (1.0 - glaze) * (1.0 - solid) * step(crack, 0.01));
 	float cover = mix(0.46, 0.96, solid);
 	cover = mix(cover, 0.90, tint_of.y);
 	// 飞起来的碎饼是实的。

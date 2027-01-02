@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tian"
+label = "添"
+taste = 4
+hint = "身上每有 8 枚金币，伤害提高 3%，最多算 25 层。"
+hoard_step = 8
+hoard_gain = 0.03
+hoard_most = 25

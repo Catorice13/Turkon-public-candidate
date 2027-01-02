@@ -118,6 +118,8 @@ static func _reach(f: Fighter, foe: Foe) -> int:
 		var index := f.weapon.combo_index
 		var layers: int = f.battle.layers(f) if f.weapon.replaced(index) else 0
 		action = f.weapon.step_action(index, layers)
+	if run == null:
+		action = f.grown(action)
 	var clock := run.clock if run != null else 0
 	var facing := f.aim if clock < action.first_open() else f.facing
 	var state := NONE
@@ -147,7 +149,7 @@ static func _in_lane(f: Fighter, facing: Vector3, s: Strike, foe: Foe) -> bool:
 	var reach := s.shot.speed * s.shot.life_ticks / 60.
 	for i in s.shot_count:
 		var turn := float(i) / s.shot_count if ring else (float(i)/(s.shot_count-1)-.5 if s.shot_count > 1 else 0.)
-		var way := facing.rotated(Vector3.UP, deg_to_rad(s.spread_deg)*turn)
+		var way := facing.rotated(Vector3.UP, deg_to_rad(f.battle.spread(f, s.spread_deg))*turn)
 		var from := f.global_position + (way if ring else facing)*s.reach
 		var point := Geometry3D.get_closest_point_to_segment(foe.global_position, from, from + way*reach)
 		if s.shot.span > 0.:

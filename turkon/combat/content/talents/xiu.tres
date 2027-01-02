@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"xiu"
+label = "休"
+taste = 2
+hint = "血很少时，5 秒没受伤就慢慢回血，回到三成血为止。"
+rest_ticks = 300
+rest_rate = 0.05
+rest_to = 0.3

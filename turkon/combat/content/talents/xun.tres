@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"xun"
+label = "迅"
+taste = 1
+hint = "出手快 25%，走路快 15%，闪避冷却缩短 15%。"
+dodge_cut = 0.15
+attack_speed = 0.25
+move_speed = 0.15

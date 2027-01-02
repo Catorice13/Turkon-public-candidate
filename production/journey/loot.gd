@@ -50,6 +50,7 @@ func _init(session: Dungeon, funds: Piles.Wallet) -> void:
 	_world = session.world
 	_battle = session.battle
 	wallet = funds
+	_battle.purse = funds
 	_world.piece_broken.connect(_broken)
 	for room in _world.plan.rooms:
 		if room.kind != Dungeon.Plan.Kind.FIGHT:
@@ -204,6 +205,9 @@ func _collect(fighter: Battle.Fighter) -> void:
 		if here.distance_squared_to(piece.at) <= REACH * REACH and _clear_path(here, piece.at):
 			if field.take(piece, fighter.slot, wallet):
 				removed.emit(piece, fighter.global_position + Vector3.UP * .84)
+				for other in _battle.fighters:
+					if piece.owner == Piles.SHARED or other == fighter:
+						wallet.credit(other.slot, _battle.lucky(other, piece.amount))
 
 
 func _project(show_pickups: bool) -> void:
@@ -227,12 +231,6 @@ func step() -> void:
 			&"spot_used":
 				if event.spot.kind == &"chest":
 					_open(event.spot, event.fighter)
-			&"gold":
-				# Legacy trigger pays the fighter directly. Import the receipt once,
-				# then replace that integer with the wallet projection below.
-				var prior := wallet.balance(event.fighter.slot)
-				wallet.credit(event.fighter.slot, event.amount)
-				event.amount = wallet.balance(event.fighter.slot) - prior
 	_project(false)
 	for fighter in _battle.fighters:
 		_collect(fighter)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"qing"
+label = "清"
+taste = 4
+hint = "道具进化需要的味觉都少 1 点。"
+offered = false

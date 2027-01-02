@@ -1,7 +1,7 @@
 extends RefCounted
 ## 一个身体身上的状态样子：几成、长在哪里、贴在模型外面的那一层。敌人和玩家都用它，新敌人不用单独做。
 ## 位置全从模型上量：第一次用到时挑几个表面上的点——脚边、上沿、身侧各一圈——以后跟着零件和骨头走。
-## 冰晶、火苗、气泡和漩涡由 layer.gd 照着这里的点一次画完。只读规则。
+## 冰晶、热雾、毒雾和漩涡由 layer.gd 照着这里的点一次画完。只读规则。
 
 const Statuses = preload("res://combat/statuses.gd")
 const Edge = preload("../foe_edge.gd")
@@ -18,6 +18,8 @@ const CREW_HEIGHTS := [0.30, 0.60, 0.46, 0.66, 0.36, 0.56]
 const SAMPLES := 2600
 const RISE := 1.0 / 14.0
 const FALL := 1.0 / 20.0
+## 燃烧和中毒的雾散得慢一些。
+const MIST_FALL := 1.0 / 36.0
 
 ## 表面上的一个点。有骨头的跟骨头，没有的跟零件。
 class Spot:
@@ -39,6 +41,12 @@ class Spot:
 var shown := {}
 ## 刚挂上、刚跳伤时鼓一下，很快落回 0。
 var pop := {}
+## 雾散开了几成。快结束时从 0 走到 1，先摊开变薄再没；刚挂上时反过来聚拢。
+var loose := {&"burn": 1.0, &"poison": 1.0}
+## 雾落在身子后面多远：走动时往后拖，停下再聚回来。
+var drag := Vector3.ZERO
+## 上一次跳毒伤是画面的什么时刻，雾里跟着鼓一团。
+var swelled := -INF
 ## 贴在模型外面的那一层。
 var paint := ShaderMaterial.new()
 ## 画得多重。玩家轻一些。
@@ -56,6 +64,8 @@ var place := Callable()
 var _meshes: Array[MeshInstance3D] = []
 var _key := ""
 var _measured := false
+## 雾现在聚在哪，总是慢身子一步。
+var _behind := Vector3.INF
 ## 外形 → 挑好的点，第几个零件上的哪一点。同一种敌人只量一次。
 static var _known := {}
 static var _made := 0
@@ -100,19 +110,39 @@ func follow(statuses: Statuses, frozen := false) -> void:
 		var to := statuses.strength(id)
 		if id == &"freeze" and frozen:
 			to = 1.0
-		shown[id] = move_toward(shown[id], to, RISE if to > shown[id] else FALL)
+		var fall := MIST_FALL if loose.has(id) else FALL
+		shown[id] = move_toward(shown[id], to, RISE if to > shown[id] else fall)
 		pop[id] = maxf(pop[id] - 1.0 / 16.0, 0.0)
+	for id: StringName in loose:
+		var left: int = statuses.on[id].left if statuses.on.has(id) else 0
+		loose[id] = move_toward(loose[id], 1.0 - clampf(left / 24.0, 0.0, 1.0), 1.0 / 14.0)
 
 
 func clear() -> void:
 	for id: StringName in shown:
 		shown[id] = 0.0
 		pop[id] = 0.0
+	for id: StringName in loose:
+		loose[id] = 1.0
+	swelled = -INF
+	_behind = Vector3.INF
 
 
 ## 鼓一下：刚挂上时大，跳伤时小。
 func kick(id: StringName, much: float) -> void:
 	pop[id] = maxf(pop[id], much)
+
+
+## 雾跟着身子走一步。瞬移时直接到位，不拉出一长条。
+func trail(at: Vector3, delta: float) -> void:
+	if shown[&"burn"] <= 0.0 and shown[&"poison"] <= 0.0:
+		_behind = Vector3.INF
+		drag = Vector3.ZERO
+		return
+	if not _behind.is_finite() or _behind.distance_to(at) > 2.5:
+		_behind = at
+	_behind = _behind.lerp(at, 1.0 - exp(-6.0 * delta))
+	drag = (_behind - at) * Vector3(1.0, 0.5, 1.0)
 
 
 ## 身子摆到最后的位置以后，把这一刻写给贴着的那一层。
@@ -123,6 +153,7 @@ func dress(now: float) -> void:
 	var body: Transform3D = place.call()
 	paint.set_shader_parameter("foot", body * Vector3(0, box.position.y, 0))
 	paint.set_shader_parameter("tall", tall(body))
+	paint.set_shader_parameter("ahead", (body.basis.z * Vector3(1, 0, 1)).normalized())
 	paint.set_shader_parameter("now", now)
 	paint.set_shader_parameter("frost", shown[&"frostbite"])
 	paint.set_shader_parameter("burnt", shown[&"burn"])

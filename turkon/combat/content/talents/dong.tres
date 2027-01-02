@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dong"
+label = "冬"
+taste = 16
+hint = "你不会被冻住或冻伤，在浅水里走得更快。你的冻结和冻伤更久更疼，出手偶尔冻住敌人。"
+longer = Dictionary[StringName, int]({&"freeze": 90, &"frostbite": 90})
+times = Dictionary[StringName, float]({&"frostbite": 1.5})
+chance = Dictionary[StringName, float]({&"freeze": 0.05})
+immune = Array[StringName]([&"freeze", &"frostbite"])
+shallows_speed = 0.2

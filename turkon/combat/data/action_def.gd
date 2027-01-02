@@ -39,6 +39,15 @@ const SegmentDef = preload("segment_def.gd")
 ## 瞄准方向上没有敌人时，落在身前多远。
 @export var aim_empty := 4.0
 
+## 天赋“长”放大出来的副本才有：原来是哪一份，放大了几倍。见 growth.gd。
+var plain: ActionDef
+var size := 1.0
+
+
+## 放大之前的那一份。拿去和资源比对时用它。
+func origin() -> ActionDef:
+	return plain if plain != null else self
+
 
 func first_open() -> int:
 	return strikes[0].open_tick if not strikes.is_empty() else commit_tick

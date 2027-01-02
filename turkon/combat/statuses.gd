@@ -170,6 +170,14 @@ func settle() -> Array[StringName]:
 	return gone
 
 
+## 现在就收掉一种。返回原来有没有。
+func drop(id: StringName) -> bool:
+	if not on.has(id):
+		return false
+	_end(id)
+	return true
+
+
 ## 解冻后的保护倒数。
 func cool() -> void:
 	for id: StringName in _guards.keys():

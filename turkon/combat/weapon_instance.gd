@@ -20,6 +20,8 @@ var sauces: Array[SeasoningDef] = []
 var combo_index := 0
 var idle_ticks := 0
 var skill_wait := 0
+## 这一次冷却一共多长，开始计的时候定下。
+var skill_span := 0
 var actions_committed := 0
 
 var _recipe: RecipeDef
@@ -107,6 +109,11 @@ func rate(layers: int, peak: bool) -> float:
 	for cell in cells():
 		sum += cell.stack_speed * (cell.stack_max if peak else mini(layers, cell.stack_max))
 	return sum
+
+
+## 技能好了几成，1 是可以用了。
+func skill_ready() -> float:
+	return 1.0 - float(skill_wait) / maxi(skill_span, 1)
 
 
 # --- 每步 ---------------------------------------------------------------

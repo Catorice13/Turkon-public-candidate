@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TalentDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/talent_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fan"
+label = "返"
+taste = 1
+hint = "近战出手能把敌人的弹打回去。"
+returns = true
