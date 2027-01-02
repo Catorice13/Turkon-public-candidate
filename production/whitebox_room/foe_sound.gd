@@ -70,6 +70,10 @@ class Voice:
 	var foe: Node3D
 	## 还该不该响。空的就是放完为止。
 	var still := Callable()
+	## 原速的快慢；敌人的时钟现在走多快；照原速还剩几步没放完。
+	var pitch := 1.0
+	var pace := 1.0
+	var left := 0.0
 	var fade := 0.0
 	var closing := false
 
@@ -191,8 +195,9 @@ func _speaker() -> AudioStreamPlayer2D:
 func _process(_delta: float) -> void:
 	var idle := Engine.get_physics_frames() - _stepped > 8
 	for voice in voices:
-		if voice.player != null and voice.player.stream_paused != idle:
-			voice.player.stream_paused = idle
+		var stop := idle or voice.pace <= 0.0
+		if voice.player != null and voice.player.stream_paused != stop:
+			voice.player.stream_paused = stop
 	for loop: Loop in loops.values():
 		if loop.player != null and loop.player.stream_paused != idle:
 			loop.player.stream_paused = idle
@@ -253,19 +258,43 @@ func play(key: String, at: Vector3, db := 0.0, foe: Node3D = null, still := Call
 	free.at = at
 	free.db = db + LEVEL[rank]
 	free.started = _tick
-	free.until = _tick + ceili(takes[index].get_length() / pitch * 60.0)
+	free.pitch = pitch
+	free.pace = _pace_of(foe)
+	free.left = takes[index].get_length() / pitch * 60.0
+	free.until = _tick + ceili(free.left / maxf(free.pace, 0.1))
 	free.foe = foe
 	free.still = still
 	free.fade = 0.0
 	free.closing = false
 	if free.player != null:
 		free.player.stream = takes[index]
-		free.player.pitch_scale = pitch
+		free.player.pitch_scale = pitch * maxf(free.pace, 0.1)
 		_mix(free)
 		free.player.play()
 	if listening:
-		said.append({"tick": _tick, "key": key, "take": index, "db": _loud(free), "speed": pitch, "side": _side(at), "rank": rank, "voice": voices.find(free), "cut": -1})
+		said.append({"tick": _tick, "key": key, "take": index, "db": _loud(free), "speed": pitch * maxf(free.pace, 0.1), "side": _side(at), "rank": rank, "voice": voices.find(free), "cut": -1})
 	return true
+
+
+## 它的时钟现在走多快：冻伤时慢下来，冻住时是 0。
+static func _pace_of(foe: Node3D) -> float:
+	if foe == null or not is_instance_valid(foe) or not foe is Foe:
+		return 1.0
+	return 0.0 if foe.frozen > 0 else foe.clock_pace()
+
+
+## 跟着某只敌人的声音，它放慢就一起放慢，冻住就停在那里等，放完的那一刻仍然正好是出手。
+func _keep_pace(voice: Voice) -> void:
+	if voice.foe == null or not is_instance_valid(voice.foe):
+		return
+	if voice.started < _tick:
+		voice.left -= voice.pace
+	var pace := _pace_of(voice.foe)
+	if pace != voice.pace:
+		voice.pace = pace
+		if voice.player != null and pace > 0.0:
+			voice.player.pitch_scale = voice.pitch * pace
+	voice.until = _tick + (2 if pace <= 0.0 else maxi(ceili(voice.left / pace), 0))
 
 
 func later(ticks: int, key: String, at: Vector3, db := 0.0, foe: Node3D = null, still := Callable()) -> void:
@@ -278,6 +307,7 @@ func hush() -> void:
 		voice.until = -1
 		voice.foe = null
 		voice.still = Callable()
+		voice.pace = 1.0
 		if voice.player != null:
 			voice.player.stop()
 	for loop: Loop in loops.values():
@@ -536,9 +566,12 @@ func _settle() -> void:
 	var tell := false
 	var big := false
 	for voice in voices:
+		if voice.until > _tick:
+			_keep_pace(voice)
 		if voice.until <= _tick:
 			voice.foe = null
 			voice.still = Callable()
+			voice.pace = 1.0
 			continue
 		if not voice.still.is_null():
 			if not is_instance_valid(voice.foe) or not voice.still.call():

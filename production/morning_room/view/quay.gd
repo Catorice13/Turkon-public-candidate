@@ -5,6 +5,7 @@ extends "res://floors/scenery.gd"
 const Blueprint = preload("res://floors/floor_blueprint.gd")
 const BattleRoom = preload("res://rooms/battle_room.gd")
 const Spot = preload("res://floors/floor_spot.gd")
+const Terrain = preload("res://combat/terrain.gd")
 const Crossing = preload("res://crossing/crossing.gd")
 const Models = preload("../../whitebox_room/view/models.gd")
 const Marks = preload("../../dungeon_floor/view/marks.gd")
@@ -98,7 +99,8 @@ func _surround() -> void:
 ## 两片水：石板上薄薄的积水，和低一截的云水、水道。换层时石埠离开场景，它们跟着注销。
 func _register_water() -> void:
 	var wet := Pond.Body.new(self)
-	wet.covers = weather.puddle
+	# 积水能走，规则和画面问的是同一份范围；云水和水道走不上去，只给画面用。
+	wet.covers = Terrain.lay(self, Terrain.SHALLOWS, weather.puddle).covers
 	wet.tint = Color("33454a")
 	wet.deep = false
 	var sea := Pond.Body.new(self)

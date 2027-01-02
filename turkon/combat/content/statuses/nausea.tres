@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/status_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nausea"
+label = "反胃"
+description = "射出去的弹散得更开。一定带着中毒。"
+ticks = 300
+crew_ticks = 240
+stray_deg = 16.0
+stray_party_deg = 28.0
+brings = Array[StringName]([&"poison"])

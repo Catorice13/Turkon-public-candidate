@@ -92,6 +92,11 @@ func hopping() -> bool:
 	return super() and run.def.strikes.any(func(s: StrikeDef) -> bool: return s.shape == RingShape)
 
 
+## 坐着传送带、正往回跃的时候跟着柜台的快慢走。
+func drags() -> bool:
+	return super() and not perched()
+
+
 # --- 上场和狂暴 ---------------------------------------------------------
 
 func _arrive() -> void:

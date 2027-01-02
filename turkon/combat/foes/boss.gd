@@ -95,6 +95,15 @@ func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: D
 	return true
 
 
+## 有屏障护着就不掉血；跳到头一样换阶段。
+func wither(amount: float) -> bool:
+	if shield > 0 or not super(amount):
+		return false
+	if last_hp() > 0.0 and hp <= last_hp():
+		_change()
+	return true
+
+
 ## 血条打空：不管正在出招、累瘫还是破韧，都直接接进转换。
 func _change() -> void:
 	run = null

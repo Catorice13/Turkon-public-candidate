@@ -240,6 +240,10 @@ func _happen(battle: Battle, e: Dictionary, low: Callable) -> void:
 			else:
 				scraps._spray(scraps.crust, side, 5, 1.6, 1.7, 0.070, 0.6, at.y, way)
 				scraps._spray(scraps.sesame, side, 7, 1.9, 2.0, 0.050, 0.6, at.y, way)
+		&"status_bite":
+			# 护盾被持续伤害磨光，罩子照样碎一次。
+			if e.target is Fighter and e.soaked > 0.0 and e.target.shield <= 0.0:
+				_happen(battle, {"kind": &"guard_hit", "fighter": e.target, "way": e.target.facing, "broken": true}, low)
 		&"guard_full":
 			_shell(e.fighter).rose = 0.0
 		&"primed":

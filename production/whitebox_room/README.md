@@ -175,8 +175,74 @@
 
 - 多人：给 1P 双生花后只按 K 不会复活，按 Shift + K 让全员倒下才会。F 救起来的不放浪，也不花次数。
 - 数值都在 `turkon/combat/content/items/` 的 `jaws`、`crown`、`spring_roll`、`tea_egg`、`pot_helmet`、`twin_bloom` 六个 `.tres` 里，字段说明在 `turkon/combat/triggers/trigger_rule.gd`。
-- 伤害公式只在 `turkon/combat/damage.gd`，加成表在 `boons.gd`，护盾在 `shields.gd`。手绘那五件的画面在 `view/item_fx.gd` 和 `view/early/`；双生花单独在 `view/twin/`：`rebirth.gd` 管整段演出的时间线，`stance.gd` 是两个人的身体动作，`tide.gd` 是两道浪，水上的花在 `view/lilies.gd`。复活停多久是 `twin_bloom.tres` 的 `revive_ticks`，时间线写在 `rebirth.gd` 开头的常数里，两边和 `item_foley.py` 里的步数要一起改。
+- 伤害公式只在 `turkon/combat/damage.gd`，加成表在 `boons.gd`，护盾在 `shields.gd`。手绘那五件的画面在 `view/item_fx.gd` 和 `view/early/`；双生花单独在 `view/twin/`：`rebirth.gd` 管整段演出的时间线，`role.gd` 是和角色画面的接口，`stance.gd` 是两个人的身体动作，`tide.gd` 是两道浪，水上的花在 `view/lilies.gd`。复活停多久是 `twin_bloom.tres` 的 `revive_ticks`，时间线写在 `rebirth.gd` 开头的常数里，两边和 `item_foley.py` 里的步数要一起改。
 - 声音在 `item_sound.gd`，录音的取舍在 `../audio/source/item_foley.py`。
+
+## 五种状态
+
+规则见 [首批天赋与持续伤害](../../docs/decisions/2027-01-02-首批天赋与持续伤害.md)。白盒房、对练、首领房、早市、百货房都能试。
+
+| 按键 | 作用 |
+|---|---|
+| B | 武器命中附带哪种状态，每按一次换一种：无 → 冻伤 → 冻结 → 燃烧 → 中毒 → 反胃。对场上所有玩家生效，现在是哪种写在左下角 1P 那一栏上面 |
+| Shift + B | 给 1P 自己挂上现在这一种。选“无”的时候没反应 |
+
+| 状态 | 怎么试 | 看什么 |
+|---|---|---|
+| 冻伤 | 按 1 次 B，打正在抬手的敌人 | 霜从脚边往上爬，脚边长出小冰晶。它整个慢下来，地上的红圈也一起拉长，红圈走满的那一刻仍然正好出手。掉血时掉一片冰屑 |
+| 冻结 | 按 2 次 B | 整只裹进冰里动不了。化开以后还带着冻伤，一秒半内冻不上第二次。首领不会被冻住，只有冻伤 |
+| 燃烧 | 按 3 次 B | 身子外沿几簇火苗，上半身烤焦，跳得最快。一次也不打断它 |
+| 中毒 | 按 4 次 B，连着打、再停手 | 身上长霉斑、冒黏泡。数字一跳比一跳小，最后是 1；再打中就从头开始，时间也加长 |
+| 反胃 | 按 5 次 B，打水饺、金玉米这种射弹的 | 头顶慢慢转的漩涡，身子左右晃，弹打得歪歪扭扭，还带着中毒。自己中的时候一个人玩画面会轻轻歪，两个人以上不歪 |
+
+- 跳伤的小字：灰蓝是冻伤，橙是燃烧，灰绿是中毒。护盾先挡，挡下的仍写成焦黄小字。
+- 首领无敌、有屏障护着的时候只走时间，不掉血。
+- 画面在 `view/status/`，所有敌人和角色共用：`marks.gd` 贴在身上的霜、焦边、霉斑，和从模型上量出来的脚边、头顶、身侧几处位置；`layer.gd` 长在身边的冰晶、火苗、黏泡、漩涡和碎屑；`even.gd` 把慢下来的动作补平。单人反胃时画面歪几成是 `layer.gd` 的 `reeling`，0 关掉，1 是现在这样。
+- 声音在 `status_sound.gd`，录音的取舍在 `../audio/source/status_foley.py`。很多敌人一起跳伤只响一声。
+- 日志写每种状态挂上几次、跳了几下、一共多少伤害，和自己中了几次、被跳掉多少血。
+
+## 新敌人、新道具怎么施加和免疫状态
+
+数值一种一个文件，在 `turkon/combat/content/statuses/`：`freeze`、`frostbite`、`burn`、`poison`、`nausea`。字段说明在 `turkon/combat/data/status_def.gd`。
+
+**施加**
+
+- 敌人的招：在那一招、那颗弹或那圈冲击波的资源里填 `afflicts`，写上状态的名字，比如 `afflicts = Array[StringName]([&"burn"])`。打中玩家就挂上，不用写代码。
+- 道具、天赋或场地用代码挂：`battle.afflict(目标, &"burn", 施加的玩家)`。全工程只有这一个入口。冻结会自己带上冻伤，反胃会自己带上中毒，首领只吃冻伤，都不用管。敌人或场地施加的，第三个参数不填，每跳扣多少按状态里的 `crew_bite`。
+- 武器打中时按几率挂、时间加长、每跳加倍、跳伤能暴击、免疫某几种，都写进玩家的加成表，来源的名字自己起，收回时用同一个名字：
+
+```gdscript
+fighter.boons.give_status(&"summer", {
+	&"chance": {&"burn": 0.05},   # 武器直接打中时几成几率挂上
+	&"longer": {&"burn": 120},    # 多维持多少步，60 步是一秒
+	&"times": {&"burn": 1.5},     # 每跳乘几倍
+	&"immune": [&"freeze"],       # 自己免疫哪几种
+	&"crit": true,                # 跳伤可以暴击，固定 1.5 倍
+})
+fighter.boons.take_status(&"summer")
+```
+
+**免疫**
+
+- 敌人：在它自己的资源里填 `immune`，比如 `immune = Array[StringName]([&"freeze"])`。首领天生不吃冻结，不用填。
+- 一整招里都不该被拖慢、被跳伤的首领阶段，用它已有的状态（开场、换阶段、破韧、累瘫、破盾）就行，这几段本来就不受影响。
+
+**画面和声音**：什么都不用做。新敌人只要走平常的 `foe_view.gd`，位置会从模型上量出来。
+
+**只做状态判断的**：`目标.statuses.has(&"burn")` 有没有中，`.left(&"burn")` 还剩几步。
+
+**浅水和着火的地**：场地用 `Terrain.lay(自己, Terrain.SHALLOWS, 范围)` 登记（着火的地换成 `Terrain.FIRE`），范围和 `view/pond.gd` 的 `covers` 是同一个函数，写法见 `../morning_room/view/quay.gd` 的 `_register_water`。规则用 `battle.in_shallows(位置)`、`battle.in_fire(位置)` 来问。场地离开时自动注销。水道走不走得过去不归这里管。
+
+## 新角色怎么接复活演出
+
+“彼岸双生”只通过 `view/twin/role.gd` 碰角色画面（`room.actors` 里的那个节点），不认具体是谁。下面几样有就给，没有的安静跳过：
+
+- **人形角色**：有 `performer`（`turkon/players/look/performer.gd` 的子类），并把自己的身材写进它的 `build`。手脚落点、蹲多低、浮多高都按 `build` 和木叶的比例换算，不用另做动作。
+- **没有人形骨架的**（比如浮游体龙）：什么都不用写，演出会拿整个模型翻转、浮起、落下。想报准身高就写 `body_height() -> float`（米），不写就量模型外框。
+- `double(home) -> Node3D`：在 `home` 下面再造一个只有身子的自己，当水里的倒影。不写就把模型照样抄一份，抄来的那份不会动手脚。
+- `put_away(on)`：翻的时候把武器、牵引收起来，演完放回去。`flutter(push)`：衣摆扬起来的风。
+- 花、光带、光晕、水镜和取景跟着身高放大缩小，最小 0.75 倍，最大 1.5 倍。
+- 写法照 `view/actor_view.gd` 里那一节。检查：`tests/core_item_test.gd -- cast`；看画面用 `tests/twin_film.gd`，加 `tall=1.35` 是高个子。
 
 ## 新主题怎么登记水体
 
@@ -229,7 +295,9 @@ sh production/whitebox_room/tests/run.sh
 - `egg_test`、`guokui_test`、`douhua_test`：早市第二批三只的规则，各带一遍真正的对练入口和日志对账
 - `roujiamo_test`、`chunjuan_test`、`tangsanjiao_test`：早市第二批后三只的规则，共用 `pen.gd` 搭的小场地；`more_duel_test` 把三只各从真正的对练入口打一遍，和日志对账
 - `more_look`、`more_mirror`：给后三只拍动作拼图，前一个在对练房（`foe=all` 是早市全员合影），后一个在有镜面水的早市房。要开窗口，不算测试
-- `core_item_test`：伤害公式、暴击、护盾、反弹、三种爆炸弹、自动复活、早市六件和试玩按键。后面写段名只跑那一段：`-- formula items shield shots revive keys`
+- `core_item_test`：伤害公式、暴击、护盾、反弹、三种爆炸弹、自动复活、早市六件和试玩按键。后面写段名只跑那一段：`-- formula items shield shots revive keys water rise cast`
+- `status_test`：五种状态的规则、画面和声音。后面写段名只跑那一段：`-- time poison freeze immune kill crew slow pair stray ground boons view sound rooms`
+- `status_film`：不是测试，把几只敌人排成一排各挂上状态，拍几步拼成图。`-- who=bun,guokui,egg ails=burn,poison,all keep=64`，参数写在文件开头
 - `early_film`：不是测试，把六件的画面各拍几步拼成图。`-- scene=guard,crit,crown,egg,roll close=1.7`，加 `dry` 只走一遍不出图。双生花用 `twin_film`：`-- in=boss at=44,62,94,110,176`，`every=4,0,270` 连着存，拿去接动图
 - `trigger_test`：触发系统的全部规则。其中几条 `ERROR:` 是故意填错规则引出的，不算失败
 - `trigger_bench`：仅限设计者宿主机单独执行，不在 `run.sh` 里。Claude 虚拟机禁止运行，即便使用 `--headless`。

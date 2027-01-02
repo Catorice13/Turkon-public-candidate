@@ -7,7 +7,7 @@ func _attack() -> Vector3:
 		track(3.0)
 	run.advance(battle)
 	if left == 1:
-		battle.note(&"blast", {"at": global_position, "radius": run.def.strikes[0].reach, "by": def.id})
+		battle.note(&"blast", {"at": global_position, "radius": run.def.strikes[0].reach, "by": def.id, "faint": false})
 	if run.finished():
 		recover()
 	if left > 1 and target != null and global_position.distance_to(target.global_position) > 0.85:

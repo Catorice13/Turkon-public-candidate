@@ -41,6 +41,8 @@ var over := false
 var warning := 0
 var landing := Vector3.ZERO
 var start := Vector3.ZERO
+## 出手的人反胃，这颗弹偏了多少弧度。落点和路线另外算好的弹，靠它把整条路一起偏过去。
+var veer := 0.0
 ## 单体高抛弹。目标失效后只落地，不改为范围爆炸。
 var locked: Node3D
 

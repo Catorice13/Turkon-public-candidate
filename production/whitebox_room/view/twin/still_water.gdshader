@@ -26,6 +26,8 @@ uniform float touched = -1.0;
 // 水面绷得多满，和花开那一下的光。
 uniform float taut = 0.0;
 uniform float glow = 0.0;
+// 两个人绕横轴翻过去几成。横轴就是 across 那个方向。
+uniform float flip = 0.0;
 varying vec2 p;
 
 vec2 wave(vec2 from, float age, float fast, float thick, float strong) {
@@ -54,9 +56,18 @@ void fragment() {
 			}
 		}
 	}
-	// 绷紧：越来越密的细圈往花心里收。
-	float pull = fract(r * 1.5 + clock * (1.1 + taut * 1.4));
-	lines += smoothstep(0.90, 1.0, pull) * taut * 0.75 * (1.0 - smoothstep(0.5, 1.0, r / max(shore, 0.1))) * smoothstep(0.2, 0.6, r);
+	// 绷紧：拉长的细圈顺着横轴，从远处卷进轴里，再从轴里朝镜头这边推出去。
+	vec2 ahead = vec2(across.y, -across.x);
+	float over = dot(p, across);
+	float deepness = dot(p, ahead);
+	float oval = length(vec2(over * 0.62, deepness * 1.30));
+	float pull = fract(oval * 1.5 + clock * (1.1 + taut * 1.4) * sign(deepness));
+	lines += smoothstep(0.90, 1.0, pull) * taut * 0.75 * (1.0 - smoothstep(0.5, 1.0, r / max(shore, 0.1))) * smoothstep(0.10, 0.45, abs(deepness));
+	// 翻到一半时轴上最亮，水从轴里分成两道，一道朝外、一道朝里推开。
+	float hinge = 4.0 * flip * (1.0 - flip);
+	lines += exp(-pow(deepness / mix(0.025, 0.075, hinge), 2.0)) * hinge * 1.2 * (1.0 - smoothstep(0.25, 0.62, abs(over) / max(shore, 0.1)));
+	float front = (abs(deepness) - max(flip - 0.45, 0.0) * 2.6) / 0.20;
+	tilt += ahead * sign(deepness) * sin(front * 4.0) * exp(-front * front) * 0.14 * smoothstep(0.45, 0.60, flip) * (1.0 - flip) * 2.0 * (1.0 - smoothstep(0.3, 0.7, abs(over) / max(shore, 0.1)));
 	vec2 push = (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xy * 0.16;
 	vec2 uv = (vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) - 0.5) / mirror_zoom + 0.5 + push;
 	uv = clamp(uv, vec2(0.002), vec2(0.998));

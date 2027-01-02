@@ -13,13 +13,14 @@ life_ticks = 36
 damage = 1.0
 poise = 0.0
 knockback = 0.0
+afflicts = Array[StringName]([&"freeze"])
 
 [resource]
 script = ExtResource("1")
 id = &"snow"
 label = "冰冰冰"
 description = "冰冰冰！"
-hint = "闪避时有 10% 概率向当前生命最高的敌人高抛雪球，造成主武器基础伤害的 250%。冻结普通敌人 4 秒、精英 2 秒，首领免疫冻结。"
+hint = "闪避时有 10% 概率向当前生命最高的敌人高抛雪球，造成主武器基础伤害的 250%。冻结普通敌人 4 秒、精英 2 秒，并带上冻伤；首领免疫冻结，只有冻伤。"
 on = &"dodge"
 effect = &"snow"
 chance = 0.1

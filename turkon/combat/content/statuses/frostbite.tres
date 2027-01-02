@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/status_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frostbite"
+label = "冻伤"
+description = "持续伤害，移动、攻击和抬手都变慢。"
+ticks = 360
+crew_ticks = 240
+every_ticks = 60
+bite = 0.35
+crew_bite = 1.0
+boss_bite = 0.6
+pace = 0.65
+boss_pace = 0.85
+crew_pace = 0.7

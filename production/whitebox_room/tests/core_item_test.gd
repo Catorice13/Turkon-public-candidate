@@ -1,6 +1,6 @@
 extends SceneTree
 ## 伤害公式、暴击、护盾、反弹、爆炸弹、自动复活，以及六件早市食材。
-## -- 后面写段名只跑那几段：formula items shield shots revive keys water rise，不写就全跑。
+## -- 后面写段名只跑那几段：formula items shield shots revive keys water rise cast，不写就全跑。
 
 const Kit = preload("kit.gd")
 const Pen = preload("pen.gd")
@@ -9,6 +9,9 @@ const ShotDef = preload("res://combat/data/shot_def.gd")
 const Damage = preload("res://combat/damage.gd")
 const Pond = preload("../view/pond.gd")
 const Lilies = preload("../view/lilies.gd")
+const Stance = preload("../view/twin/stance.gd")
+const Reflection = preload("../view/twin/reflection.gd")
+const Build = preload("res://players/look/build.gd")
 const ITEMS := "res://combat/content/items/"
 
 var kit: Kit
@@ -18,7 +21,7 @@ func _initialize() -> void:
 	kit = Kit.new(self)
 	await physics_frame
 	var asked := OS.get_cmdline_user_args()
-	for part: String in ["formula", "items", "shield", "shots", "revive", "keys", "water", "rise"]:
+	for part: String in ["formula", "items", "shield", "shots", "revive", "keys", "water", "rise", "cast"]:
 		if (asked.is_empty() or part in asked) and has_method("_" + part):
 			print(part)
 			await call("_" + part)
@@ -812,3 +815,123 @@ func _rise() -> void:
 	await process_frame
 	kit.expect(AudioServer.get_bus_effect_count(AudioServer.get_bus_index(&"试音乐")) == 0, "演到一半离开房间：音乐的声道也复原")
 	AudioServer.remove_bus(AudioServer.get_bus_index(&"试音乐"))
+
+
+# --- 换别的角色来演 -----------------------------------------------------
+
+## 没有人形骨架的假角色，只有一团模型。steady 是每步自己摆不摆位置，两种都要能演。
+class Blob:
+	extends Node3D
+	var fighter: Node3D
+	var steady := false
+
+	func _init(who: Node3D, still: bool) -> void:
+		fighter = who
+		steady = still
+		for tall: float in [0.4, 1.1]:
+			var part := MeshInstance3D.new()
+			part.mesh = BoxMesh.new()
+			part.position.y = tall
+			add_child(part)
+
+	func present() -> void:
+		if steady and global_position != Vector3.ZERO:
+			return
+		var ahead := fighter.facing as Vector3
+		global_transform = Transform3D(Basis(ahead.cross(Vector3.UP), Vector3.UP, -ahead), fighter.global_position)
+
+
+## legs、arms、body 各是木叶的几倍。
+func frame_of(legs: float, arms: float, body: float) -> Build:
+	var out := Build.new()
+	var trunk := out.chest_height - out.hip_height
+	for key: String in ["hip_height", "thigh", "shin", "ankle"]:
+		out.set(key, out.get(key) * legs)
+	for key: String in ["upper_arm", "forearm"]:
+		out.set(key, out.get(key) * arms)
+	for key: String in ["hip_half", "stance_half", "shoulder"]:
+		out.set(key, out.get(key) * body)
+	out.chest_height = out.hip_height + trunk * body
+	return out
+
+
+func _cast() -> void:
+	var pose := Stance.Pose.new()
+	Stance.shape(pose, Build.new(), Stance.RISER, 62.0, Transform3D.IDENTITY)
+	var reach := pose.wrist[1].y
+	for kind: Array in [["木叶", 1.0, 1.0, 1.0], ["高个", 1.35, 1.35, 1.35], ["矮个", 0.7, 0.7, 0.7], ["长腿短手", 1.3, 0.75, 1.0], ["短腿长手", 0.75, 1.3, 1.0]]:
+		var build := frame_of(kind[1], kind[2], kind[3])
+		var worst := 0.0
+		for step in 157:
+			Stance.shape(pose, build, Stance.RISER, step, Transform3D.IDENTITY)
+			if Stance.along(Stance.RISER.lift, step) <= 0.0:
+				for i in 2:
+					var foot: Vector3 = Stance.along(Stance.RISER.foot_l if i == 0 else Stance.RISER.foot_r, step)
+					worst = maxf(worst, absf(pose.ankle[i].y - build.ankle - foot.y * kind[1]))
+		Stance.shape(pose, build, Stance.RISER, 62.0, Transform3D.IDENTITY)
+		kit.expect(worst < 0.01 and pose.wrist[1].y < reach * kind[2] + 0.01 and pose.hips.origin.y > build.ankle, "%s：脚一直踩着水面（最多差 %.3f 米），手和木叶一样够向水面（手腕离水 %.3f 米）" % [kind[0], worst, pose.wrist[1].y])
+	var room: Node3D = load("res://../production/whitebox_room/room.tscn").instantiate()
+	room.live = false
+	root.add_child(room)
+	room.set_physics_process(false)
+	await physics_frame
+	await physics_frame
+	var f: Node3D = room.session.battle.fighters[0]
+	var stage: Node3D = room.effects.rebirth
+	tap(room, KEY_F10)
+	for kind: Array in [["木叶", 0, 1.0], ["占位角色", 1, 1.0], ["高个子", 1, 1.35], ["矮个子", 1, 0.7]]:
+		room._dress(0, kind[1])
+		room.actors[0].performer.build = frame_of(kind[2], kind[2], kind[2])
+		await _star(room, kind[0], room.actors[0], func() -> void: pass)
+		kit.expect(is_equal_approx(stage._twins[0][1].scale(), clampf(kind[2], 0.75, 1.5)), "%s：花和水镜按身高放大 %.2f 倍" % [kind[0], stage._twins[0][1].scale()])
+	for steady: bool in [false, true]:
+		var blob := Blob.new(f, steady)
+		room.add_child(blob)
+		stage.actors = [blob]
+		await _star(room, "没有骨架、%s的角色" % ("站着不管" if steady else "每步自己摆位置"), blob, blob.present)
+		stage.actors = room.actors
+		blob.queue_free()
+	room.queue_free()
+	await process_frame
+	await process_frame
+
+
+## 让 view 从头演到尾，看中间每一段有没有真的动起来，结束后是不是原样。
+func _star(room: Node3D, title: String, view: Node3D, own: Callable) -> void:
+	var b: Battle = room.session.battle
+	var stage: Node3D = room.effects.rebirth
+	var go := func(count: int) -> void:
+		for i in count:
+			own.call()
+			room.advance()
+	# 多高：人形看肩膀，别的看整个模型。
+	var person: bool = view.get("performer") != null
+	var high := func() -> float: return view.performer.pose.shoulder[0].y if person else view.global_position.y
+	var looks := func() -> Array: return [view.find_children("*", "VisualInstance3D", true, false).map(func(n: VisualInstance3D) -> int: return n.layers), not person or (view.weapon.visible and view._link.visible), Transform3D.IDENTITY if person else view.global_transform]
+	tap(room, KEY_R)
+	go.call(90)
+	var calm: Array = looks.call()
+	var stood: float = high.call()
+	tap(room, KEY_K)
+	go.call(50)
+	var twin: Node3D = stage.souls[0].twin.view
+	var seen := twin.visible and twin.find_children("*", "VisualInstance3D", true, false).all(func(n: VisualInstance3D) -> bool: return n.layers == Reflection.ECHO)
+	while stage.clock < 92:
+		go.call(1)
+	# 翻过去了：水面上的是倒影，本人在水里。
+	var crossed: bool = stage._turned(92.0) > 0.5 and twin.find_children("*", "VisualInstance3D", true, false).all(func(n: VisualInstance3D) -> bool: return n.layers & Reflection.KEPT) \
+		and view.find_children("*", "VisualInstance3D", true, false).all(func(n: VisualInstance3D) -> bool: return n.layers == Reflection.ECHO)
+	while stage.clock < 120:
+		go.call(1)
+	var afloat: float = high.call() - stood
+	while stage.clock >= 0 and stage.clock < 400:
+		go.call(1)
+	go.call(60)
+	var ended: Array = looks.call()
+	# 站起来以后人会转向准星，自己摆位置的再摆一次来对。
+	own.call()
+	if not person and not view.steady:
+		calm[2] = view.global_transform
+	kit.expect(seen and crossed and not twin.visible, "%s：倒影先在水里，翻过去以后换它站在水面上" % title)
+	kit.expect(afloat > 0.15, "%s：花开时浮起 %.2f 米" % [title, afloat])
+	kit.expect(b.fighters[0].alive() and stage.clock == -1 and ended[0] == calm[0] and ended[1] and ended[2].is_equal_approx(calm[2]) and absf(high.call() - stood) < 0.02, "%s：演完后图层、武器、姿势都复原" % title)

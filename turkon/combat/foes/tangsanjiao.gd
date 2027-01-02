@@ -46,6 +46,12 @@ func step() -> void:
 	super()
 
 
+## 自己慢下来时，飞出去的糖浆照常走。
+func idle() -> void:
+	_guide()
+	super()
+
+
 func choose_attack(distance: float) -> AttackRun.ActionDef:
 	meet = Vector3.INF
 	fired = 0
@@ -153,7 +159,7 @@ func _squirt(s: AttackRun.StrikeDef) -> void:
 		_volleys.append([_arm(_stretch(left, ticks)), _arm(_stretch(right, ticks))])
 	for side: Arm in _volleys[-1]:
 		var shot: Shot = battle._launch(s.shot, team, side.way[0], side.way[0].direction_to(side.way[1]), self)
-		shot.flight = (side.way[1] - side.way[0]) / DT
+		shot.flight = (_spot(side, shot, 1) - side.way[0]) / DT
 		shot.struck = side.struck
 		battle._sign(shot, run)
 		side.shots.append(shot)
@@ -195,7 +201,7 @@ func _guide() -> void:
 				elif k >= side.way.size() - 1:
 					met.append(shot)
 				else:
-					shot.flight = (side.way[k + 1] - shot.at) / DT
+					shot.flight = (_spot(side, shot, k + 1) - shot.at) / DT
 			side.shots = side.shots.filter(func(shot: Shot) -> bool: return not shot.over and shot.team == team)
 		if not met.is_empty():
 			battle.note(&"sugar_meet", {"foe": self, "at": met[0].at, "both": met.size() > 1})
@@ -203,6 +209,13 @@ func _guide() -> void:
 				battle._finish(shot, null)
 	_volleys = _volleys.filter(func(volley: Array) -> bool:
 		return volley.any(func(side: Arm) -> bool: return not side.shots.is_empty()) or volley == _volleys[-1] and fired < def.pairs and state == State.ATTACK)
+
+
+## 这颗糖团第 k 步该在路线的哪里。自己反胃时，每颗各按偏开的角度把整条路转过去。
+static func _spot(side: Arm, shot: Shot, k: int) -> Vector3:
+	if shot.veer == 0.0:
+		return side.way[k]
+	return side.way[0] + (side.way[k] - side.way[0]).rotated(Vector3.UP, shot.veer)
 
 
 ## 同一侧前面的糖团打中过他，后面的碰到他只溅开，不再算一次。

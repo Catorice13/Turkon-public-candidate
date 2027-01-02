@@ -44,6 +44,9 @@ func _happen(e: Dictionary) -> void:
 			play("roll_whip", e.at)
 		&"guard_hit":
 			play("guard_break" if e.broken else "guard_hit", e.fighter.global_position)
+		&"status_bite":
+			if e.target is Fighter and e.soaked > 0.0 and e.target.shield <= 0.0:
+				play("guard_break", e.target.global_position)
 		&"guard_full":
 			play("guard_full", e.fighter.global_position)
 		&"primed":

@@ -24,6 +24,8 @@ const Reporter = preload("triggers/reporter.gd")
 const Effects = preload("triggers/effects.gd")
 const Firing = preload("triggers/firing.gd")
 const Footing = preload("foes/footing.gd")
+const Statuses = preload("statuses.gd")
+const Terrain = preload("terrain.gd")
 const Damage = preload("damage.gd")
 const Edge = preload("edge.gd")
 const DT := 1.0 / 60.0
@@ -90,6 +92,8 @@ var _shot_span := 0.0
 var _reached := {}
 ## 只用来掷暴击。和 rng 分开，有没有暴击率都不会改变敌人的行为。
 var _luck: RandomNumberGenerator
+## 状态用的两颗骰子，也各自分开：一颗管掷不掷中、暴不暴击，一颗管反胃时弹往哪边偏。
+var _dice := {}
 ## 每名玩家最近几处完整放出来的爆炸：[在哪, 第几步]。只给画面和声音用。
 var _loud: Array[Array] = [[], [], [], []]
 
@@ -158,6 +162,7 @@ func step(frames: Array) -> void:
 		pools = pools.filter(func(pool: Pool) -> bool: return not pool.over())
 	triggers.begin(ticks)
 	calm = not engaged and enemies_left() == 0
+	_step_statuses()
 	for fighter in fighters:
 		var frame: InputFrame = frames[fighter.slot] if fighter.slot < frames.size() else null
 		fighter.step(frame if frame != null else InputFrame.new())
@@ -165,7 +170,11 @@ func step(frames: Array) -> void:
 	if encounter != null:
 		encounter.step()
 	for foe in foes:
-		foe.step()
+		# 冻伤的敌人整只时钟变慢：有的步不走。它自己的脚本不用管这件事。
+		if Statuses.beats(ticks, foe.clock_pace()):
+			foe.step()
+		else:
+			foe.idle()
 	_separate()
 	_reached.clear()
 	_step_shots()
@@ -263,9 +272,11 @@ func reset() -> void:
 	clear_foes()
 	for fighter in fighters:
 		fighter.trail.clear()
+		fighter.statuses.clear()
 	triggers.restart()
 	_reporter.restart()
 	_luck = null
+	_dice.clear()
 	rising = -1
 	held = false
 
@@ -570,7 +581,7 @@ func _connect(run: AttackRun, index: int, target: Node3D, from: Vector3, facing:
 	run.struck[index][target] = true
 	if not deal(target, from, s.damage * run.power, s.knockback, s.poise, {
 		"action": run.id, "strike": index, "weapon": run.weapon_id,
-		"source": run.source, "owner": run.owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks}):
+		"source": run.source, "owner": run.owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks, "afflicts": s.afflicts}):
 		return 0
 	if target is Foe and target.jolts():
 		target.hold = s.hold_ticks
@@ -635,7 +646,7 @@ func contact(run: AttackRun, index: int) -> void:
 			if record.x >= s.contact_ticks and ticks >= record.y:
 				if deal(fighter, origin, s.damage, s.knockback, s.poise, {
 					"action": run.id, "strike": index, "weapon": 0, "source": run.source,
-					"owner": run.owner, "safe_ticks": s.safe_ticks}):
+					"owner": run.owner, "safe_ticks": s.safe_ticks, "afflicts": s.afflicts}):
 					record.y = ticks + s.every_ticks
 		run.struck[index][fighter] = record
 
@@ -656,7 +667,7 @@ func sweep(run: AttackRun, index: int, from: Vector3, to: Vector3, wide: Vector2
 			continue
 		if deal(target, Geometry3D.get_closest_point_to_segment(target.global_position, from, to), s.damage * run.power, s.knockback, s.poise, {
 			"action": run.id, "strike": index, "weapon": run.weapon_id, "source": run.source,
-			"owner": run.owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks}):
+			"owner": run.owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks, "afflicts": s.afflicts}):
 			run.struck[index][target] = ticks
 	if run.owner.team == &"foes" and _dodge_open():
 		_graze(covers)
@@ -681,6 +692,8 @@ func deal(target: Node3D, from: Vector3, amount: float, knockback: float, poise:
 		var first: Node3D = target.vitals.paired(info.get("action", 0), info.get("strike", -1), target)
 		if first != null:
 			note(&"both_hit", {"owner": info.get("owner"), "action": info.get("action", 0), "first": first, "second": target})
+	if info.dealt:
+		_infect(target, info)
 	if not info.dealt and target is Fighter and target.dodging():
 		_perfect(target)
 	return info.dealt
@@ -717,6 +730,139 @@ func _lucky(chance: float) -> bool:
 		_luck = RandomNumberGenerator.new()
 		_luck.seed = hash("%d/crit" % rng.seed)
 	return _luck.randf() < chance
+
+
+# --- 状态 ---------------------------------------------------------------
+
+## 给 target 挂上一种状态，全工程只有这一个入口。带出来的那几种（冻结带冻伤、反胃带中毒）一起挂，
+## 免疫、首领不吃冻结、解冻后的保护也都在这里，调用的人不用管。返回这一种有没有挂上。
+## from 是施加的玩家，伤害按他那一刻的加成定下来，edge 是已有的快照；敌人或场地施加的留空。
+func afflict(target: Node3D, id: StringName, from: Node3D = null, edge: Edge = null) -> bool:
+	if not target.alive():
+		return false
+	var def := Statuses.of(id)
+	if target is Foe:
+		if not target.vulnerable():
+			return false
+		if target.parried():
+			if def.stops:
+				target.freeze()
+			return false
+	var user: Fighter = from if is_instance_valid(from) and from is Fighter else null
+	if user != null and edge == null:
+		edge = triggers.cause.edge if triggers.cause != null and triggers.cause.edge != null else user.boons.edge(user)
+	for other in def.brings:
+		afflict(target, other, from, edge)
+	if target.resists(id) or target.statuses.guarded(id):
+		return false
+	var crew := target is Fighter
+	var long := def.ticks_on(not crew and target.def.rank == FoeDef.Rank.ELITE, crew)
+	var more: int = user.boons.status_longer(id) if user != null and not crew else 0
+	if def.stops and not crew:
+		return _ice(target, more)
+	var one := Statuses.Ailment.new()
+	one.def = def
+	one.bite = def.crew_bite
+	if user != null and not crew:
+		one.from = user
+		one.weapon = user.weapon.id
+		one.edge = edge
+		one.bite = Damage.lasting(edge.might() * def.bite, edge, user.boons.status_times(id))
+		one.crit = edge.crit_chance if user.boons.status_crits() else 0.0
+	var fresh: bool = target.statuses.put(one, long + more)
+	if def.stops:
+		target.freeze()
+	note(&"status_on", {"target": target, "status": id, "at": target.global_position, "fresh": fresh})
+	return true
+
+
+## 冻住一只敌人。怎么冻住由它自己的 freeze 定；一直重冻也有个头，见 statuses.gd。
+func _ice(foe: Foe, more: int) -> bool:
+	var was: int = foe.frozen
+	foe.chill_more = more
+	foe.freeze()
+	if foe.frozen <= 0:
+		return false
+	foe.frozen = maxi(mini(foe.frozen, foe.statuses.freeze_cap(foe.frozen)), was)
+	return true
+
+
+## 打中以后该挂的：这一招、这颗弹自己带的；玩家的武器直接打中的，再按他的加成逐种掷一次。
+func _infect(target: Node3D, info: Dictionary) -> void:
+	var owner: Variant = info.get("owner")
+	var from: Node3D = owner if is_instance_valid(owner) else null
+	for id: StringName in info.get("afflicts", []):
+		afflict(target, id, from, info.get("edge"))
+	if target is Foe and info.by == &"" and from is Fighter:
+		var chances: Dictionary = from.boons.status_chances()
+		for id: StringName in chances:
+			if _roll(&"status").randf() < chances[id]:
+				afflict(target, id, from, info.get("edge"))
+
+
+## 每人、每条血每步一次。时间在哪里都照走；打不动、有屏障护着的时候，只是这一跳不扣血。
+func _step_statuses() -> void:
+	for fighter in fighters:
+		if fighter.alive():
+			_step_status(fighter)
+	for foe in foes:
+		if foe.vitals.leads(foe) and foe.alive():
+			if foe.statuses.chill(foe.frozen > 0):
+				note(&"status_on", {"target": foe, "status": Statuses.FREEZE, "at": foe.global_position, "fresh": true})
+			_step_status(foe)
+
+
+func _step_status(body: Node3D) -> void:
+	var statuses: Statuses = body.statuses
+	statuses.cool()
+	if statuses.on.is_empty():
+		return
+	for one in statuses.step():
+		_gnaw(body, one)
+		one.nth += 1
+		if not body.alive():
+			return
+	for id in statuses.settle():
+		note(&"status_off", {"target": body, "status": id, "at": body.global_position})
+
+
+## 持续伤害跳一下。不经过 deal，也不发 hit：不算命中，碰不到连击、击退、韧性、盾和屏障层数。
+func _gnaw(body: Node3D, one: Statuses.Ailment) -> void:
+	var taken := 1.0
+	var crit := false
+	if body is Foe:
+		if not one.final():
+			taken = body._taken() * (one.def.boss_bite if body.def.rank == FoeDef.Rank.BOSS else 1.0)
+			crit = one.crit > 0.0 and _roll(&"status").randf() < one.crit
+	var info := {"target": body, "at": body.global_position, "status": one.def.id, "crit": crit, "lasting": true,
+		"owner": one.from if is_instance_valid(one.from) else null, "weapon": one.weapon, "edge": one.edge,
+		"amount": Damage.lasting_bite(one.weight(), crit, taken)}
+	if info.amount > 0.0 and (body.wither(info.amount) if body is Foe else body.wither(info.amount, info)):
+		note(&"status_bite", info)
+
+
+func _roll(what: StringName) -> RandomNumberGenerator:
+	if not _dice.has(what):
+		_dice[what] = RandomNumberGenerator.new()
+		_dice[what].seed = hash("%d/%s" % [rng.seed, what])
+	return _dice[what]
+
+
+## 反胃的人射出去的弹偏多少弧度。敌人、玩家、道具甩出来的都从这里过。
+func _stray(shooter: Node3D) -> float:
+	if not is_instance_valid(shooter) or shooter.statuses.on.is_empty():
+		return 0.0
+	var most: float = shooter.statuses.stray(fighters.size() > 1)
+	return deg_to_rad(_roll(&"stray").randf_range(-most, most)) if most > 0.0 else 0.0
+
+
+## 这里是不是能走的浅水；是不是着着火的地。由各个场地登记，见 terrain.gd。
+func in_shallows(at: Vector3) -> bool:
+	return Terrain.inside(Terrain.SHALLOWS, at)
+
+
+func in_fire(at: Vector3) -> bool:
+	return Terrain.inside(Terrain.FIRE, at)
 
 
 ## 一处爆炸。隔墙炸不到，skip 是已经被直接打中的那个。
@@ -811,7 +957,7 @@ func _fire(run: AttackRun, s: StrikeDef) -> void:
 		_empower(shot, run)
 		if s.shot.arc_height > 0.0:
 			shot.start = shot.at
-			shot.landing = run.owner.landing
+			shot.landing = shot.at + (run.owner.landing - shot.at).rotated(Vector3.UP, shot.veer) if shot.veer != 0.0 else run.owner.landing
 	_wrap(run, fired[fired.size() / 2])
 	note(&"fire", {"owner": run.owner, "at": fired[0].at, "facing": facing, "shot": s.shot})
 
@@ -896,7 +1042,7 @@ func _beam(run: AttackRun, s: StrikeDef, index: int) -> void:
 			if target.alive() and covers.call(target.global_position, target.radius()):
 				deal(target, target.global_position - facing, def.damage * run.power, def.knockback, def.poise, {
 					"action": run.id, "strike": index, "weapon": run.weapon_id,
-					"source": run.source, "owner": owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks,
+					"source": run.source, "owner": owner, "deed": run.deed, "edge": run.edge, "safe_ticks": s.safe_ticks, "afflicts": s.afflicts,
 					"contact": touch_point(from, to, target.global_position, def.radius + target.radius())})
 	if owner.team == &"foes" and _dodge_open():
 		_graze(covers)
@@ -939,7 +1085,8 @@ func _launch(def: ShotDef, team: StringName, at: Vector3, direction: Vector3, sh
 	shot.owner = shooter
 	shot.team = team
 	shot.at = at
-	shot.flight = direction * def.speed
+	shot.veer = _stray(shooter)
+	shot.flight = (direction.rotated(Vector3.UP, shot.veer) if shot.veer != 0.0 else direction) * def.speed
 	shot.cause = triggers.cause
 	shots.append(shot)
 	_shot_span = maxf(_shot_span, maxf(def.radius, def.span * 0.5) + def.speed * DT)
@@ -976,7 +1123,7 @@ func _step_waves() -> void:
 			wave.passed[target] = true
 			deal(target, wave.at, wave.damage, wave.def.knockback, 0.0, {
 				"action": wave.action_id, "strike": -1, "weapon": wave.weapon_id, "source": wave.source,
-				"owner": wave.owner, "wave": wave.id, "safe_ticks": wave.def.safe_ticks})
+				"owner": wave.owner, "wave": wave.id, "safe_ticks": wave.def.safe_ticks, "afflicts": wave.def.afflicts})
 	triggers.cause = null
 	waves = waves.filter(func(wave: Wave) -> bool: return not wave.over)
 
@@ -1021,7 +1168,6 @@ func _step_shots() -> void:
 				if is_instance_valid(shot.locked) and shot.locked.vulnerable():
 					victim = shot.locked
 					_land(shot, victim, shot.start)
-					victim.freeze()
 				if shot.def.trail_ticks > 0:
 					stain(shot.at, shot.def.blast_radius, shot.def.trail_ticks, shot.def.slide_speed)
 				_finish(shot, victim)
@@ -1201,7 +1347,7 @@ func _graze_shot(shot: Shot, from: Vector3, to: Vector3) -> void:
 
 func _shot_info(shot: Shot) -> Dictionary:
 	return {"action": shot.action_id, "strike": -1, "shot": shot.id, "weapon": shot.weapon_id,
-		"source": shot.source, "owner": shot.owner, "deed": shot.deed, "edge": shot.edge, "safe_ticks": shot.def.safe_ticks}
+		"source": shot.source, "owner": shot.owner, "deed": shot.deed, "edge": shot.edge, "safe_ticks": shot.def.safe_ticks, "afflicts": shot.def.afflicts}
 
 
 func _first_touched(shot: Shot, from: Vector3, to: Vector3, near: Array) -> Node3D:

@@ -134,6 +134,16 @@ func awake() -> void:
 
 func step() -> void:
 	super()
+	_tend_seeds()
+
+
+## 自己慢下来时，种下去的照常走。
+func idle() -> void:
+	super()
+	_tend_seeds()
+
+
+func _tend_seeds() -> void:
 	for seed: MirrorSeed in seeds.duplicate():
 		if not seed.step():
 			continue

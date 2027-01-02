@@ -28,6 +28,8 @@ enum Rank { NORMAL, ELITE, BOSS }
 ## 上场以后第一次出手前歇几步。x 小于 0 就和平时一样。
 @export var first_rest_ticks := Vector2i(-1, -1)
 @export var look: StringName
+## 免疫哪几种状态，写 content/statuses/ 里的 id。首领天生免疫冻结，不用写。
+@export var immune: Array[StringName] = []
 
 @export_group("Steady")
 ## 只管普通敌人：一次硬直结束后，这么多步内不会再被打断。-1 按“最长一次休息加最长一招”自动算，够它完整出一次手。

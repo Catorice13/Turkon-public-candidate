@@ -1,9 +1,13 @@
 extends RefCounted
-## 一份血量和韧性。平时一只敌人拿一份；几个身体拿着同一份，就是共用一条血、一条韧性。
+## 一份血量、韧性和状态。平时一只敌人拿一份；几个身体拿着同一份，就是共用一条血、一条韧性、同一身状态。
 ## 每个身体照样各挨各的打：同一下碰到两个，就从这一份里扣两次。
+
+const Statuses = preload("statuses.gd")
 
 var hp := 0.0
 var poise := 0.0
+## 冻伤、燃烧这些。
+var statuses := Statuses.new()
 ## 破过几次韧；这一次一共倒多久、还剩多久。
 var breaks := 0
 var broken_ticks := 0

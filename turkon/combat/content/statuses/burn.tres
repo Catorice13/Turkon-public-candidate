@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/status_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"burn"
+label = "燃烧"
+description = "持续伤害，跳得快。"
+ticks = 240
+crew_ticks = 180
+every_ticks = 30
+bite = 0.3
+crew_bite = 1.0
+boss_bite = 0.6

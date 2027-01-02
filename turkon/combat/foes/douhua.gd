@@ -53,6 +53,14 @@ func move(id: StringName) -> AttackRun.ActionDef:
 	return def.attacks[0]
 
 
+## 成对的时候两只走一样快，照慢的那只算，对泼才总是同一步出手。
+func clock_pace() -> float:
+	if pair == null:
+		return super()
+	var mate := pair.other(self)
+	return minf(super(), mate.statuses.pace(Statuses.FOE)) if drags() and mate.drags() else 1.0
+
+
 func step() -> void:
 	super()
 	if pair != null and pair.mate == self:

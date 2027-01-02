@@ -13,6 +13,7 @@ const DodgeTrail = preload("dodge_trail.gd")
 const Tether = preload("tether.gd")
 const Boons = preload("boons.gd")
 const Shields = preload("shields.gd")
+const Statuses = preload("statuses.gd")
 const DT := 1.0 / 60.0
 const TURN_RATE := deg_to_rad(1080.0)
 const STEER := 40.0
@@ -36,6 +37,12 @@ var shield: float:
 	set(amount):
 		shields.set_total(amount)
 var shields := Shields.new()
+## 身上的冻伤、燃烧这些，见 statuses.gd。倒下、站起、换房、换层、重开都清空。
+var statuses := Statuses.new()
+## 还要冻几步。
+var frozen: int:
+	get:
+		return statuses.left(Statuses.FREEZE)
 var gold := 0
 ## 伤害、暴击之类的加成。
 var boons := Boons.new()
@@ -137,6 +144,16 @@ func step(frame: InputFrame) -> void:
 		_travel(Vector3.ZERO)
 		trail.fade(battle.ticks)
 		return
+	if frozen > 0:
+		# 冻住：按什么都没用，攒着的输入也作废。
+		input = InputFrame.new()
+		_attack_wait = 0
+		_skill_wait = 0
+		_dodge_wait = 0
+		_asked_wait = 0
+		_travel(Vector3.ZERO)
+		trail.fade(battle.ticks)
+		return
 	_read_buffers()
 	_step_rescue()
 	var extra := Vector3.ZERO
@@ -235,7 +252,7 @@ func _begin(action: ActionDef, kind: StringName, power := 1.0) -> void:
 
 func _step_charge() -> void:
 	# 脚下有果汁时蓄力也跟着慢，不然改按蓄力就绕过去了。
-	_charge_part += battle.attack_pace(global_position)
+	_charge_part += attack_pace()
 	if _charge_part >= 1.0:
 		_charge_part -= 1.0
 		charge_ticks += 1
@@ -261,7 +278,7 @@ func _step_attack() -> Vector3:
 		hold -= 1
 		return Vector3.ZERO
 	var forward := Vector3.ZERO
-	for beat in run.beats(battle.attack_pace(global_position)):
+	for beat in run.beats(attack_pace()):
 		var on := run
 		forward += _beat_attack()
 		# 转成蓄力、闪避、接下一段、收招或顿帧以后，这一步剩下的格子不再走。
@@ -401,7 +418,7 @@ func _travel(extra: Vector3) -> void:
 		run_mix = 0.0
 	run_mix = move_toward(run_mix, 1.0 if travel_ticks > def.run_after_ticks else 0.0, 1.0 / def.run_ramp_ticks)
 	var ramp := 1.0 - pow(1.0 - clampf(float(move_ticks) / def.walk_ramp_ticks, 0.0, 1.0), 3.0)
-	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix)
+	var speed := def.walk * lerpf(def.start_fraction, 1.0, ramp) * (1.0 + def.run_bonus * run_mix) * statuses.pace(Statuses.CREW)
 	if goo != null:
 		speed *= tether.pace(goo)
 	var want := input.move * speed * factor if moving else Vector3.ZERO
@@ -454,9 +471,50 @@ func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: D
 	run_mix = 0.0
 	stop_rescue(true)
 	if hp <= 0.0:
-		run = null
-		_enter(State.DOWN)
-		battle.note(&"down", {"fighter": self})
+		_fall()
+	return true
+
+
+func _fall() -> void:
+	run = null
+	statuses.clear()
+	_enter(State.DOWN)
+	battle.note(&"down", {"fighter": self})
+
+
+# --- 状态 ---------------------------------------------------------------
+
+## 不会挂上哪种状态。
+func resists(id: StringName) -> bool:
+	return boons.status_immune(id)
+
+
+## 出手有多快，1 是平常：脚下的果汁和身上的冻伤一起算。
+func attack_pace() -> float:
+	return battle.attack_pace(global_position) * statuses.pace(Statuses.CREW)
+
+
+## 冻住的那一刻：手上的全停下。
+func freeze() -> void:
+	run = null
+	steer = Vector3.ZERO
+	push = Vector3.ZERO
+	stop_rescue(true)
+	_enter(State.FREE)
+
+
+## 持续伤害：先扣护盾再扣血。不算受击：没有保护时间，不打断连续、救援和动作，也不转给别人；闪避躲不掉。
+## 护盾扣了多少、血扣了多少写进 info。
+func wither(amount: float, info := {}) -> bool:
+	if not alive():
+		return false
+	_keep_shields()
+	var lost := minf(shields.absorb(amount), hp)
+	info["soaked"] = amount - lost
+	info["lost"] = lost
+	hp -= lost
+	if hp <= 0.0:
+		_fall()
 	return true
 
 
@@ -491,6 +549,7 @@ func revive(ratio: float, safe_ticks: int) -> void:
 	hp = maxf(def.max_hp * ratio, 1.0)
 	safe = safe_ticks
 	run = null
+	statuses.clear()
 	push = Vector3.ZERO
 	_enter(State.FREE)
 	battle.note(&"revive", {"fighter": self})
@@ -524,6 +583,7 @@ func new_run() -> void:
 	boons.restart()
 	spent.clear()
 	primed.clear()
+	statuses.clear()
 
 
 func _step_rescue() -> void:

@@ -15,6 +15,9 @@ class Idol extends Foe:
 	func freeze() -> void:
 		pass
 
+	func resists(_id: StringName) -> bool:
+		return true
+
 	func hurt(_amount: float, _away: Vector3, _knockback: float, _impact: float, info: Dictionary) -> bool:
 		battle.activity.knock(info)
 		# It isn't a hit for damage, trigger chains or rewards.

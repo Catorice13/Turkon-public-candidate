@@ -10,6 +10,7 @@ const BossLog = preload("boss_log.gd")
 const BossPilot = preload("pilot.gd")
 const Shared = preload("../whitebox_room/view/pond.gd")
 const Mirror = preload("../morning_room/view/mirror.gd")
+const Terrain = preload("res://combat/terrain.gd")
 const Arena = preload("arena.gd")
 const Opening = preload("view/opening.gd")
 const Ward = preload("ward.gd")
@@ -58,7 +59,8 @@ func _build_place() -> void:
 		place.seat_boss(BossStage.DUELS[duel], session.battle)
 	# 整片场地都是镜面水。离开场景时 pond.gd 自己注销。
 	var mere := Shared.Body.new(place.pond)
-	mere.covers = func(at: Vector3) -> float: return -BossStage.shore(Vector2(at.x, at.z))
+	# 也是能走的浅水，规则和画面问的是同一份范围。
+	mere.covers = Terrain.lay(place.pond, Terrain.SHALLOWS, func(at: Vector3) -> float: return -BossStage.shore(Vector2(at.x, at.z))).covers
 	mere.tint = Color("27505c")
 	mere.whole = true
 	mere.ripple = place.pond.splash

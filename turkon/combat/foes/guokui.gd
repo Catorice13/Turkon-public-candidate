@@ -153,11 +153,22 @@ func freeze() -> void:
 		winded = 0
 		super()
 		return
-	frozen = 240
+	frozen = 240 + chill_more
 	hold = 0
 
 
+## 盾挡下的那一下，冰留在盾上，别的状态进不了身子。
+func parried() -> bool:
+	return _stopped
+
+
 # --- 每一步 -------------------------------------------------------------
+
+func idle() -> void:
+	_stopped = false
+	plate_flash = maxi(plate_flash - 1, 0)
+	super()
+
 
 func step() -> void:
 	_stopped = false

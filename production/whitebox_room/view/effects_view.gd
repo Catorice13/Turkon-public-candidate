@@ -29,6 +29,7 @@ const ItemFx = preload("item_fx.gd")
 const Lilies = preload("lilies.gd")
 const Tide = preload("twin/tide.gd")
 const Rebirth = preload("twin/rebirth.gd")
+const StatusLayer = preload("status/layer.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -71,6 +72,8 @@ var items := ItemFx.new(scraps)
 var lilies := Lilies.new()
 var tide := Tide.new()
 var rebirth := Rebirth.new()
+## 冻伤、燃烧这些状态长在身边的东西。跟着画面里的身体走，由房间在所有画面摆好以后推进，不在 present 里。
+var ailments := StatusLayer.new()
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -164,10 +167,12 @@ func _init() -> void:
 	add_child(tide)
 	rebirth.tide = tide
 	add_child(rebirth)
+	add_child(ailments)
 
 
 func setup(target: Battle) -> void:
 	battle = target
+	ailments.setup(target)
 
 
 # --- 飞行物 -------------------------------------------------------------
@@ -305,6 +310,7 @@ func show_off(at: Vector3) -> void:
 	lilies.show_off(at)
 	tide.show_off(at)
 	rebirth.show_off(at)
+	ailments.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -331,6 +337,7 @@ func rest() -> void:
 	lilies.rest()
 	rebirth.rest()
 	tide.rest()
+	ailments.rest()
 
 
 func _exit_tree() -> void:
@@ -494,6 +501,8 @@ func present(delta: float) -> void:
 						var crit: bool = e.get("crit", false)
 						_burst(e.at + Vector3.UP * chest(e.target), (0.42 if e.amount < 15.0 else 0.75) * (1.7 if crit else 1.0), CRIT if crit else _hit_tint(e), 0.22 if crit else 0.16)
 					numbers.damage(e)
+			&"status_bite":
+				numbers.bite(e)
 			&"both_hit":
 				_link(e.first.global_position + Vector3.UP * chest(e.first), e.second.global_position + Vector3.UP * chest(e.second))
 			&"cut":

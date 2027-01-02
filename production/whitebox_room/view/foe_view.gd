@@ -23,6 +23,8 @@ const Chunjuan = preload("foes/chunjuan.gd")
 const Tangsanjiao = preload("foes/tangsanjiao.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
+const Marks = preload("status/marks.gd")
+const Even = preload("status/even.gd")
 const WARNING = preload("warning.gdshader")
 ## 现成模型对应的身体半径。数据里的半径更大时，模型跟着放大。
 ## 出手那一步起，预警在原地几步收完，把地面让给攻击特效。
@@ -34,6 +36,10 @@ const MODEL_RADIUS := {&"bun": 0.5, &"jiao": 0.48}
 var foe: Foe
 var body: Node3D
 var edge := Edge.new()
+## 身上的霜、焦边、霉斑，和火苗这些长在哪里。
+var marks := Marks.new()
+## 冻伤放慢时把停下的那几步匀开。
+var _even := Even.new()
 var _clock := 0.0
 var _hop := 0.0
 var _flash := StandardMaterial3D.new()
@@ -126,6 +132,8 @@ func setup(target: Foe) -> void:
 			_meshes.append(mesh)
 		if key != &"dummy":
 			edge.register_surface(mesh)
+	marks.setup("%s %d" % [key, _meshes.size()], _meshes, func() -> Transform3D: return body.global_transform)
+	_even.setup(body)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	_paint.shader = WARNING
@@ -148,6 +156,10 @@ func show_off(with_frost := false) -> void:
 	_warn.transform = Transform3D(Basis.from_scale(Vector3(2, 1, 2)), Vector3.UP * 0.03)
 	if _actor != null and _actor.has_method("show_off"):
 		_actor.show_off()
+	# 状态那一层垫在闪白后面，和打起来时一样；挂在哪里也顺便量好。
+	marks.measure()
+	marks.paint.set_shader_parameter("frost", 1.0)
+	_flash.next_pass = marks.paint
 	for mesh in _meshes:
 		mesh.material_overlay = _flash
 	if with_frost and _meshes.size() > 1:
@@ -155,13 +167,18 @@ func show_off(with_frost := false) -> void:
 
 
 func present(delta: float) -> void:
+	var ticks: int = foe.battle.ticks
+	var pace: float = foe.clock_pace()
+	_even.follow(ticks, pace, foe.global_position, foe.last_motion)
+	marks.follow(foe.statuses, foe.frozen > 0)
+	delta *= pace
 	if foe.frozen > 0:
 		delta = 0.0
 		_frost.albedo_color = Color(0.28, 0.8, 1.0, 0.56 * smoothstep(0, 14, foe.frozen))
 	_clock += delta
-	global_position = foe.global_position
-	var moving := foe.last_motion.length() > 0.004
-	_stride += foe.last_motion.length() * TAU / 0.84
+	global_position = _even.at
+	var moving := _even.moved.length() > 0.004 * pace
+	_stride += _even.moved.length() * TAU / 0.84
 	var rooted := foe.def.rooted
 	_hop = fmod(_hop + delta * 2.4, 1.0) if moving else move_toward(_hop, 0.0, delta * 4.0)
 	var up := absf(sin(_hop * PI)) * 0.16
@@ -203,6 +220,11 @@ func present(delta: float) -> void:
 		Foe.State.STAGGER:
 			side = sin(foe.state_ticks * 0.9) * 0.22 * (1.0 - foe.state_ticks / float(foe.def.stagger_ticks))
 			tall = 0.86
+	# 反胃：身子慢慢左右晃，脚不动。首领晃得少些。
+	var queasy: float = marks.shown[&"nausea"] * (0.5 if foe.def.rank == foe.def.Rank.BOSS else 1.0)
+	if queasy > 0.0:
+		side += queasy * (0.13 * sin(_clock * 2.7) + 0.04 * sin(_clock * 4.3))
+		tilt += queasy * 0.06 * sin(_clock * 1.9 + 1.0)
 	_put_away(on)
 	if _actor != null and foe.state == Foe.State.ROAM:
 		up = 0.0
@@ -220,6 +242,7 @@ func present(delta: float) -> void:
 		# 整只冻着，只更新不归冰管的部分，比如锅盔的盾。
 		_actor.still(foe)
 	_iced = foe.frozen > 0
+	_even.settle(ticks)
 	edge.present(foe)
 	if _beam != null:
 		for beam in foe.battle.beams:
@@ -228,7 +251,13 @@ func present(delta: float) -> void:
 				_beam.aim(beam.from + height, beam.to + height, beam.strike.beam.radius, beam.strike.beam.look)
 		_beam.present(delta)
 	# The frost material fades in place; only a state change needs rebinding.
-	var overlay := _flash if foe.flash > 0 else (_frost if _iced else null)
+	var overlay: Material = _flash if foe.flash > 0 else (_frost if _iced else null)
+	var under: Material = marks.paint if marks.coated() else null
+	if _flash.next_pass != under:
+		_flash.next_pass = under
+		_frost.next_pass = under
+	if overlay == null:
+		overlay = under
 	if _overlay_dirty or overlay != _overlay:
 		_overlay = overlay
 		_overlay_dirty = false
@@ -251,7 +280,8 @@ static func warning_of(strike: StrikeDef, clock: int) -> float:
 func _put_away(on: bool) -> void:
 	if on:
 		_warned = 1.0
-		_warned_at = global_transform * _warn.transform
+		# 危险在规则的位置上，不跟着匀过的身子晚半拍。
+		_warned_at = Transform3D(Basis.IDENTITY, foe.global_position) * _warn.transform
 	elif foe.state != Foe.State.ATTACK:
 		_warned = 0.0
 	elif foe.frozen == 0:
@@ -289,7 +319,7 @@ func _show_warning() -> bool:
 		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.reach * 2.0), Vector3.UP * 0.035)
 		return true
 	if strike.shot != null and strike.shot.arc_height > 0:
-		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.shot.blast_radius * 2.0), foe.landing - global_position + Vector3.UP * 0.03)
+		_warn.transform = Transform3D(Basis.from_scale(Vector3.ONE * strike.shot.blast_radius * 2.0), foe.landing - foe.global_position + Vector3.UP * 0.03)
 		return true
 	if strike.shape == StrikeDef.Shape.BOX or strike.beam != null or (strike.shot != null and (strike.shot.span > 0 or strike.every_ticks > 0 or strike.shot.look == &"pasta")):
 		var length := strike.reach
@@ -302,7 +332,7 @@ func _show_warning() -> bool:
 		elif strike.shot != null:
 			length += strike.shot.speed * strike.shot.life_ticks / 60.0
 			width = maxf(strike.shot.span, strike.shot.radius * 2.0)
-		length = maxf(0.001, foe.battle.reach_to_wall(global_position, facing, length))
+		length = maxf(0.001, foe.battle.reach_to_wall(foe.global_position, facing, length))
 		_warn.transform = Transform3D(turn.scaled_local(Vector3(width,1,length)), facing * length * 0.5 + Vector3.UP * 0.035)
 		_paint.set_shader_parameter("lane", true)
 		return true

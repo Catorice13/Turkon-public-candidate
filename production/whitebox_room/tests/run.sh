@@ -38,6 +38,7 @@ for part in whole crowd "fill together last warm windows guard" "mango encore ro
 for part in "menu whole" crowd ults log; do one "sushi-looks-${part%% *}" sushi_view_test $part & done
 one mall-items mall_item_test &
 one core-items core_item_test &
+for part in "time poison freeze immune" "kill crew slow pair stray ground boons" view sound rooms; do one "status-${part%% *}" status_test $part & done
 one sauces sauce_test &
 for part in gate leash arrive clear; do one "$part" party_test "$part" & done
 for part in rules aim looks keys; do one "moves-$part" moves_test "$part" & done

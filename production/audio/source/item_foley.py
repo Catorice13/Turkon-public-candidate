@@ -12,7 +12,7 @@
   茶叶蛋  蛋壳磕在石头上，里面是实的
   尖牙夹  两排馍牙咬合，带一点油
   三角冠  稠糖浆冷下来，结成脆壳
-  双生花  水、玻璃、低沉的浪
+  双生花  水、薄镜子碎开、低沉的浪
 
 双生花复活那几条跟画面对步数（view/twin/rebirth.gd）：第 2 步倒下，26 步看见水下，62 步手碰水面，67 步开始翻，
 102 步花开，139 步落地。改了时间线要来改这里的长度。
@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).parent))
 import morning_foley as kin  # noqa: E402
@@ -28,7 +29,7 @@ import morning_more_foley as more  # noqa: E402
 import sushi_foley_r2 as kit  # noqa: E402
 from morning_foley import crust, grit, knock, sesame, shell, slab, step, vary  # noqa: E402
 from morning_more_foley import bubbles, crackle, sheet  # noqa: E402
-from sushi_foley_r2 import TICK, beats, cut, drips, ease, flesh, mix, secs, smear, strand, warp, weight, windup  # noqa: E402
+from sushi_foley_r2 import TICK, beats, cut, drips, ease, flesh, loud, mix, secs, smear, strand, warp, weight, windup  # noqa: E402
 
 HERE = Path(__file__).resolve()
 OUT = HERE.parents[1] / "exports/items"
@@ -93,17 +94,65 @@ def crown_form():
                (cut("glass/tap", 0, 0, 0.2, 0.55, lo=220, hi=2600, onset=True, die=0.05), 0.42, -6), *set_hard)
 
 
-# --- 双生花：玻璃和水 --------------------------------------------------------
+# --- 双生花：镜面和水 --------------------------------------------------------
+# 镜子是一整面薄玻璃：灯泡爆、玻璃碎、薄冰裂的实录，原速或略快，1 千赫以下全收掉。放慢、留中低频就成了瓷碗。
 
-def glass(k, speed=1.0, dur=0.3, die=0.09):
-    """厚玻璃花瓣轻轻碰一下。取酒杯、冰块、灯泡的实录，放慢、去掉最尖的。"""
-    sound, seed = (("glass/cheers", 0), ("ice/cubes", 0), ("glass/cheers", 1), ("glass/tap", 0), ("ice/cubes", 1))[k % 5]
-    return cut(sound, seed, 0, dur, speed * vary(0.62, 0.84), lo=260, hi=5200, onset=True, die=die)
+# 碎片各取录音里单独的一小片：(录音, 种子, 第几秒)。
+SPLINTERS = (("glass/break", 0, 0.385), ("bulb/burst", 2, 0.064), ("glass/break", 1, 0.272), ("bulb/burst", 1, 0.229), ("glass/break", 0, 0.452), ("bulb/burst", 2, 0.104),
+             ("glass/break", 3, 0.345), ("bulb/burst", 0, 0.114), ("glass/break", 2, 0.439), ("glass/break", 0, 0.545), ("bulb/burst", 1, 0.144), ("glass/break", 2, 0.376))
 
 
-def petals(a, b, top, fall, first=0.03, last=0.09, speed=1.0):
-    """一片接一片的玻璃花瓣。"""
-    return [(glass(j, speed * vary(0.85, 1.25), 0.24, 0.06), at, top - fall * (at - a) + kit.rng.normal(0, 2.2)) for j, at in enumerate(beats(a, b, first, last, 0.4))]
+def dull(x, hz, amount=0.7, q=3.0):
+    """把录音里最响的那一个音压下去，听到的是碎，不是“叮”。"""
+    b, a = signal.iirpeak(hz, q, fs=kit.RATE)
+    return x - amount * signal.lfilter(b, a, x)
+
+
+def shard(k, speed=1.0, die=0.020, hi=9800):
+    """一小片薄镜子磕一下，亮，马上就没。"""
+    sound, seed, at = SPLINTERS[k % len(SPLINTERS)]
+    return cut(sound, seed, at, 0.11, speed * vary(0.96, 1.18), lo=1500, hi=hi, a=0.0008, die=die * vary(0.7, 1.3))
+
+
+def fissure(k, speed=1.0):
+    """裂纹往前爬一格：喀。"""
+    return cut("ice/crack", k % 2, (0.02, 0.33, 0.19, 0.41, 0.26, 0.55)[k % 6], 0.06, speed * vary(1.0, 1.3), lo=1100, hi=9000, onset=True, a=0.0006, die=0.011)
+
+
+def creep(a, b, first, last, top, climb=0.0):
+    """裂纹一路爬开。climb 是爬到头比开头响多少。"""
+    return [(fissure(j), at, top + climb * (at - a) / (b - a) + kit.rng.normal(0, 1.6)) for j, at in enumerate(beats(a, b, first, last, 0.45))]
+
+
+def pane(k=0, hi=9800, die=0.16):
+    """整面薄镜子裂开的那一下：灯泡那样薄的一声脆响，后面跟着真玻璃碎开。"""
+    snap = cut("bulb/burst", (1, 2, 0)[k % 3], 0, 0.3, vary(1.0, 1.05), lo=1000, hi=hi, onset=True, a=0.0005, die=0.05)
+    split = cut("glass/break", (0, 2)[k % 2], 0, 0.4, vary(1.0, 1.06), lo=1000, hi=hi, onset=True, a=0.0005, die=0.06)
+    fall = dull(cut("glass/break", (1, 3)[k % 2], 0, 0.6, vary(1.06, 1.14), lo=1200, hi=hi, onset=True, a=0.001, die=die), 4400)
+    return mix(0.62, (split, 0, 0), (snap, 0.001, -1), (fall, 0.004, -4))
+
+
+def scatter(a, b, top, fall, first=0.02, last=0.08, speed=1.0, hi=9800):
+    """碎片一片片散开，由密到疏，越往后越小越高。"""
+    return [(shard(j, speed * (1 + 0.12 * (at - a) / (b - a)), hi=hi), at, top - fall * (at - a) + kit.rng.normal(0, 2.4)) for j, at in enumerate(beats(a, b, first, last, 0.5))]
+
+
+def expanse(x, tail=1.1, wet=-13):
+    """四周很空：几下疏的回声，再慢慢散掉。只给镜子用，水还是贴着人的。"""
+    t = secs(tail)
+    hall = kit.rng.standard_normal(len(t))
+    hall = kit.high(0.55 * kit.low(hall, 7500) * np.exp(-t / (tail * 0.16)) + 0.45 * kit.low(hall, 3800) * np.exp(-t / (tail * 0.27)), 900)
+    hall *= np.minimum(t / 0.035, 1)
+    for at, gain in ((0.019, 9), (0.031, -8), (0.047, 6), (0.071, -5)):
+        hall[kit.n_of(at)] += gain
+    wash = signal.fftconvolve(x, hall)[:len(x)]
+    return x + wash / loud(wash) * loud(x) * kit.db(wet)
+
+
+def mirror(dur, *layers, wet=-13, tail=1.1):
+    """镜子的各层合成一件，放进同一片空旷里。"""
+    x = expanse(mix(dur, *layers), tail, wet)
+    return ease(x / loud(x), 0, 0.12)
 
 
 def deep(k, dur, speed=0.5, a=0.1, b=0.3):
@@ -118,61 +167,64 @@ def rise_drop():
 
 
 def rise_under():
-    """水下：很静，低低的水压，几串泡，心还跳着，两下。远处有玻璃轻轻碰。"""
+    """水下：很静，低低的水压，几串泡，心还跳着，两下。远处镜子绷着，轻轻裂了两下。"""
     dur = 1.45
     beat = lambda at, gain: [(cut("heart/beat", 0, 0.0, 0.55, 0.82, lo=38, hi=420, onset=True, b=0.2), at, gain)]
     return mix(dur, (deep(1, dur, 0.42, 0.25, 0.6), 0, -5), (deep(0, dur, 0.5, 0.3, 0.6), 0, -4), *beat(0.04, 1), *beat(0.84, 3), *bubbles(0.18, 1.25, -8, 2, 0.16, 0.22, 1300),
-               (glass(0, 0.62, 0.5, 0.16), 0.30, -15), (glass(2, 0.55, 0.5, 0.16), 0.50, -14))
+               (mirror(0.9, (shard(0, hi=3600), 0, 0), (fissure(1), 0.05, -5), (shard(5, hi=3600), 0.20, -2), wet=-7), 0.30, -16))
 
 
 def rise_touch():
-    """指尖碰到水面：一滴水，一圈一圈的玻璃声往外走。"""
+    """指尖碰到水面：一滴水，镜面被点出一道细纹，一圈一圈往外走。"""
     return mix(0.95, (cut("water/plop", 2, 0.02, 0.35, 0.95, lo=180, hi=3600, a=0.002, b=0.2), 0, 0), (cut("step/puddle", 1, 0, 0.12, 1.0, lo=350, hi=4200, onset=True, die=0.03), 0, -5),
-               (glass(0, 0.9, 0.6, 0.22), 0.0, -3), (glass(3, 0.95, 0.5, 0.16), 0.11, -8), (glass(2, 0.8, 0.5, 0.18), 0.23, -11), (glass(4, 0.9, 0.4, 0.14), 0.37, -15), (glass(0, 0.75, 0.4, 0.14), 0.52, -19))
+               (mirror(0.95, (shard(1, 1.0, 0.03), 0, 0), (fissure(0), 0.002, -3), *creep(0.05, 0.20, 0.035, 0.05, -9, -4), *[(shard(j + 2), at, -6 - 14 * at) for j, at in enumerate((0.11, 0.17, 0.23, 0.31, 0.37, 0.46, 0.52, 0.64))], wet=-10), 0.0, -4))
 
 
 def rise_turn():
-    """整片水翻过来：低处的水往上卷，越卷越快，在花开前一刻收住。"""
+    """整片水翻过来：低处的水往上卷，越卷越快，在花开前一刻收住。镜面跟着绷紧，末了喀喀地爬出裂纹。"""
     dur = 36 * TICK
-    return windup(mix(dur, (warp("whoosh/low", 1, 0.15, dur, 0.55, 1.5, 1.2, lo=45, hi=1400), 0, 1), (warp("drain/gurgle", 1, 0.4, dur, 0.5, 1.25, 1.2, lo=90, hi=1900, wobble=0.1), 0, -2),
-                      (warp("hose/spray", 0, 0.3, dur, 0.45, 0.95, 1.4, lo=300, hi=3800), 0, -9), *bubbles(0.02, dur - 0.06, -6, -9, 0.08, 0.035, 2600)), 1.5, 0.22)
+    water = windup(mix(dur, (warp("whoosh/low", 1, 0.15, dur, 0.55, 1.5, 1.2, lo=45, hi=1400), 0, 1), (warp("drain/gurgle", 1, 0.4, dur, 0.5, 1.25, 1.2, lo=90, hi=1900, wobble=0.1), 0, -2),
+                       (warp("hose/spray", 0, 0.3, dur, 0.45, 0.95, 1.4, lo=300, hi=3800), 0, -9), *bubbles(0.02, dur - 0.06, -6, -9, 0.08, 0.035, 2600)), 1.5, 0.22)
+    taut = mirror(dur, *creep(0.14, dur - 0.05, 0.085, 0.020, -9, 9), (shard(1), 0.33, -5), (shard(3), 0.47, -3), (shard(4), dur - 0.06, 0), wet=-14)
+    return mix(dur, (water / loud(water), 0, 0), (taut, 0, -8))
 
 
 def rise_bloom():
-    """破水，花一层层绽开：先是托起来的一大把水，厚玻璃花瓣跟着由密到疏，底下一口长气。"""
+    """破水，镜面碎开：干脆一声裂到底，裂纹喀喀爬满，碎片由密到疏散进空旷里；水还是托起来的一大把，底下一口长气。"""
     spout = cut("hose/spray", 0, 0.3, 0.7, 0.7, lo=160, hi=5000, a=0.01, b=0.45) * np.exp(-secs(0.7) / 0.2)
     return mix(1.75, (cut("splash/plunge", 1, 0, 0.6, 0.6, lo=55, hi=4400, onset=True), 0, 1), (weight(0.5, 0.14, 42, 130), 0, 2), (spout, 0.01, -5), (cut("whoosh/heavy", 0, 0.36, 0.5, 0.75, lo=45, hi=1500, a=0.01, b=0.3), 0, -1),
-               (cut("blow/puff", 1, 0.08, 0.6, 0.55, lo=140, hi=2400, a=0.08, b=0.35), 0.05, -6), (glass(0, 0.62, 0.9, 0.30), 0.02, -1), (glass(2, 0.78, 0.8, 0.26), 0.07, -3),
-               *petals(0.10, 1.05, -4, 9, 0.032, 0.11), *drips(0.35, 1.5, -13, 7, 0.05, 0.13))
+               (cut("blow/puff", 1, 0.08, 0.6, 0.55, lo=140, hi=2400, a=0.08, b=0.35), 0.05, -6),
+               (mirror(1.75, (pane(0), 0, 0), *creep(0.03, 0.26, 0.016, 0.034, -5, -5), (pane(1), 0.085, -6), *scatter(0.07, 1.30, -4, 9.5, 0.016, 0.085), wet=-11), 0, 2), *drips(0.35, 1.5, -13, 7, 0.05, 0.13))
 
 
 def rise_land():
-    """脚落在水面上，轻但有分量；水圈推开，花瓣一起碎成光点。"""
+    """脚落在水面上，轻但有分量；水圈推开，剩下的镜片一起碎成光点。"""
     return mix(1.55, (step(0, 0.92), 0, 0), (weight(0.34, 0.08, 46, 135), 0, 1), (cut("step/puddle", 2, 0, 0.5, 0.72, lo=130, hi=4200, onset=True, die=0.14), 0, 0), (cut("splash/plunge", 2, 0, 0.5, 0.8, lo=120, hi=4600, onset=True, die=0.16), 0.004, -4),
-               (cut("cloth/flag", 1, 0.12, 0.3, 0.8, lo=110, hi=2200, a=0.03, b=0.15), 0.02, -9), (glass(0, 0.7, 0.9, 0.3), 0.015, -5), *petals(0.12, 1.15, -8, 7, 0.028, 0.12, 1.2), *drips(0.25, 1.3, -14, 8))
+               (cut("cloth/flag", 1, 0.12, 0.3, 0.8, lo=110, hi=2200, a=0.03, b=0.15), 0.02, -9),
+               (mirror(1.55, (pane(2, die=0.10), 0, 0), *creep(0.02, 0.14, 0.02, 0.035, -6, -5), *scatter(0.05, 1.20, -3, 8, 0.017, 0.09, 1.05)), 0.008, -1), *drips(0.25, 1.3, -14, 8))
 
 
 def wave(sweet):
-    """一道浪推出去。粉的清亮，浪尖全是碎玻璃；蓝的低沉，像一大片水贴着地压过去。"""
+    """一道浪推出去。粉的清亮，浪尖全是碎镜片；蓝的低沉，像一大片水贴着地压过去。"""
     if sweet:
         spray = cut("hose/spray", 0, 0.3, 0.9, 0.85, lo=300, hi=6000, a=0.03, b=0.6) * np.exp(-secs(0.9) / 0.32)
         return mix(1.45, (cut("splash/plunge", 0, 0, 0.6, 0.85, lo=110, hi=5200, onset=True), 0, 0), (weight(0.3, 0.07, 55, 160), 0, -2), (spray, 0.0, -3), (cut("whoosh/airy", 0, 0, 0.5, 0.62, lo=120, hi=3600, a=0.02, b=0.3), 0.01, -1),
-                   (glass(0, 0.85, 0.8, 0.26), 0.0, -3), *petals(0.03, 1.1, -5, 11, 0.026, 0.09, 1.15), *drips(0.45, 1.3, -14, 9))
+                   (mirror(1.45, (pane(1, die=0.10), 0, -2), *scatter(0.02, 1.15, -3, 10, 0.016, 0.08, 1.05), wet=-15), 0.0, -2), *drips(0.45, 1.3, -14, 9))
     roll = cut("whoosh/low", 1, 0.2, 1.5, 0.85, lo=42, hi=900, a=0.03, b=0.9)
     spray = cut("hose/spray", 0, 0.2, 1.0, 0.5, lo=120, hi=2600, a=0.05, b=0.7) * np.exp(-secs(1.0) / 0.36)
     return mix(1.9, (cut("splash/plunge", 1, 0, 0.8, 0.5, lo=45, hi=2800, onset=True), 0, 1), (weight(0.6, 0.18, 38, 110), 0, 3), (roll, 0.0, 2), (spray, 0.02, -5), (cut("whoosh/heavy", 0, 0.36, 0.55, 0.62, lo=42, hi=1100, a=0.02, b=0.35), 0, 1),
-               (glass(2, 0.52, 0.9, 0.28), 0.03, -7), *petals(0.10, 1.2, -13, 8, 0.05, 0.13, 0.75), *drips(0.6, 1.7, -15, 7, 0.06, 0.16))
+               (mirror(1.5, (pane(0, 6500), 0, 0), *scatter(0.06, 1.2, -5, 8, 0.035, 0.12, 0.98, 6500), wet=-12), 0.03, -9), *drips(0.6, 1.7, -15, 7, 0.06, 0.16))
 
 
 def petal_hit(k):
     """浪扫到敌人：一团水拍上去，花瓣崩开。"""
     return mix(0.50, (cut("step/puddle", 1 + k, 0, 0.26, 0.8, lo=140, hi=4200, onset=True, die=0.07), 0, 0), (cut("punch/body", 1 + k % 3, 0, 0.2, 0.9, lo=60, hi=1700, onset=True, die=0.05), 0, -1),
-               (glass(k, 0.95, 0.35, 0.09), 0.003, -3), *petals(0.03, 0.36, -7, 22, 0.024, 0.07, 1.25))
+               (mirror(0.45, (pane(k, die=0.05), 0, 0), *scatter(0.025, 0.36, -4, 20, 0.018, 0.06), wet=-16, tail=0.5), 0.003, -3))
 
 
 def lily_open(k):
     """水面上一朵花打开：冒一个小泡，花瓣轻轻碰一下。"""
-    return mix(0.34, (cut("water/plop", k, 0.02, 0.2, vary(1.2, 1.5), lo=260, hi=3600, a=0.004, b=0.1), 0, -1), (glass(k, 1.15, 0.3, 0.09), 0.025, 0), (glass(k + 2, 1.3, 0.24, 0.07), 0.075, -6))
+    return mix(0.34, (cut("water/plop", k, 0.02, 0.2, vary(1.2, 1.5), lo=260, hi=3600, a=0.004, b=0.1), 0, -1), (mirror(0.30, (shard(3 * k + 1, 1.0, 0.026), 0, 0), (shard(3 * k + 2), 0.022, -6), (shard(3 * k), 0.055, -5), wet=-13, tail=0.5), 0.025, -1))
 
 
 # 名字、响度（最响 100 毫秒，分贝）、做法、给试听单看的一句话

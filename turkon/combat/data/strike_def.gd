@@ -32,6 +32,8 @@ enum Place { FRONT, AIM, PATH }
 @export var damage := 10.0
 @export var poise := 1.0
 @export var knockback := 0.2
+## 打中就挂上哪几种状态，写 content/statuses/ 里的 id。谁施加、带出哪种、免不免疫都由 battle.gd 的 afflict 管。
+@export var afflicts: Array[StringName] = []
 ## 命中顿帧：只冻结出手者的攻击时钟，不影响其他玩家。
 @export_range(0, 12) var hold_ticks := 2
 

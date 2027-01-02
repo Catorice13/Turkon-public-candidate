@@ -12,6 +12,12 @@ func anchored() -> bool:
 	return sheets == 0
 
 
+## 面片什么时候长回来是按场上的步数记的，自己慢下来时跟着往后推。
+func idle() -> void:
+	super()
+	refill_at += 1
+
+
 func _roam() -> Vector3:
 	if sheets > 0:
 		return super()

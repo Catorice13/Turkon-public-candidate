@@ -11,6 +11,8 @@ const Models = preload("../view/models.gd")
 const QINGTUAN = preload("res://combat/content/qingtuan.tres")
 const BOWL = preload("res://combat/content/qingtuan_bowl.tres")
 const SMALL = preload("res://combat/content/xiao_qingtuan.tres")
+const STICK = preload("res://combat/content/stick.tres")
+const AttackRun = preload("res://combat/attack_run.gd")
 const S := Foe.State
 
 var kit := Kit.new(self)
@@ -32,6 +34,7 @@ func _initialize() -> void:
 	_small()
 	_holds()
 	_cut()
+	_stick()
 	Models.forget()
 	kit.finish("攻击特效")
 
@@ -47,10 +50,15 @@ func _stage(def: Resource, id: StringName) -> void:
 	effects.setup(b)
 	while foe.state != S.ROAM:
 		_step()
-	if foe.duo != null:
+	if "duo" in foe and foe.duo != null:
 		foe.duo._rest = 1000000
 	foe.rest = 1000000
-	foe._begin(def.attacks.filter(func(a: Resource) -> bool: return a.id == id)[0])
+	var action: Resource = def.attacks.filter(func(a: Resource) -> bool: return a.id == id)[0]
+	if foe.has_method("_begin"):
+		foe._begin(action)
+	else:
+		foe.run = AttackRun.new(action, foe)
+		foe._enter(S.ATTACK)
 
 
 func _step() -> void:
@@ -265,4 +273,17 @@ func _cut() -> void:
 	for i in Strokes.CUT + 1:
 		_step()
 	kit.expect(_live(Strokes.BLOT).size() == 1, "已经砸下去的那一团照常散，不突然消失")
+	b.free()
+
+
+## 油条在脚下爆开，那一团要画得出来。
+func _stick() -> void:
+	_stage(STICK, &"oil")
+	var open := foe.run.def.first_open()
+	while foe.run != null and foe.run.clock < open - 1:
+		_step()
+	effects._life.fill(0.0)
+	for i in 3:
+		_step()
+	kit.expect(Array(effects._life).any(func(life: float) -> bool: return life > 0.0), "油条爆开时画出那一团")
 	b.free()

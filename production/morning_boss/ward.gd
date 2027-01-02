@@ -52,6 +52,10 @@ func freeze() -> void:
 	pass
 
 
+func resists(_id: StringName) -> bool:
+	return true
+
+
 func jolts() -> bool:
 	return false
 

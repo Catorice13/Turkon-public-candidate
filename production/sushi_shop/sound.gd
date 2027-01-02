@@ -72,6 +72,10 @@ class Voice:
 	var until := -1
 	var foe: Node3D
 	var run := 0
+	## 原速的快慢；寿司的时钟现在走多快，冻伤时会慢一些；照原速还剩几步没放完。
+	var pitch := 1.0
+	var pace := 1.0
+	var left := 0.0
 	var fade := 0.0
 	var closing := false
 
@@ -201,7 +205,10 @@ func play(key: String, at: Vector3, db := 0.0, speed := 1.0, foe: Node3D = null)
 	free.at = at
 	free.db = db + LEVEL[rank]
 	free.started = _tick
-	free.until = _tick + ceili(takes[index].get_length() / pitch * 60.0)
+	free.pitch = pitch
+	free.pace = foe.clock_pace() if rank == 2 and foe != null else 1.0
+	free.left = takes[index].get_length() / pitch * 60.0
+	free.until = _tick + ceili(free.left / free.pace)
 	free.foe = foe
 	free.run = foe.run.id if foe != null and foe.get("run") != null else 0
 	free.fade = 0.0
@@ -209,13 +216,13 @@ func play(key: String, at: Vector3, db := 0.0, speed := 1.0, foe: Node3D = null)
 	var side := _side(at)
 	if free.player != null:
 		free.player.stream = takes[index]
-		free.player.pitch_scale = pitch
+		free.player.pitch_scale = pitch * free.pace
 		_mix(free)
 		free.player.play()
 	if rank == 3:
 		_foley._emphasis_until = maxi(_foley._emphasis_until, _foley._tick + 6)
 	if listening:
-		said.append({"tick": _tick, "key": key, "take": index, "db": _loud(free), "speed": pitch, "side": side, "rank": rank, "at": at, "voice": voices.find(free)})
+		said.append({"tick": _tick, "key": key, "take": index, "db": _loud(free), "speed": pitch * free.pace, "side": side, "rank": rank, "at": at, "voice": voices.find(free)})
 	return true
 
 
@@ -235,6 +242,19 @@ func _mix(voice: Voice) -> void:
 	var middle := voice.player.get_viewport_rect().size * 0.5
 	voice.player.position = middle + Vector2.RIGHT * _side(voice.at) * middle.x * 0.85
 	voice.player.volume_db = _loud(voice)
+
+
+## 提示跟着寿司的时钟一起放慢，放完的那一刻仍然正好是出手。
+func _keep_pace(voice: Voice) -> void:
+	if voice.started < _tick:
+		voice.left -= voice.pace
+	var pace: float = voice.foe.clock_pace()
+	if pace == voice.pace:
+		return
+	voice.pace = pace
+	voice.until = _tick + maxi(ceili(voice.left / pace), 1)
+	if voice.player != null:
+		voice.player.pitch_scale = voice.pitch * pace
 
 
 func later(ticks: int, key: String, at: Vector3, db := 0.0, speed := 1.0) -> void:
@@ -526,6 +546,8 @@ func _settle() -> void:
 			voice.closing = true
 		elif voice.foe != null and is_instance_valid(voice.foe):
 			voice.at = voice.foe.global_position
+			if voice.rank == 2:
+				_keep_pace(voice)
 		if voice.closing:
 			voice.fade -= 8.0
 			if listening and voice.fade == -8.0:

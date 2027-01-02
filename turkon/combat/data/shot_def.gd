@@ -19,6 +19,8 @@ enum Blast { NONE, ON_HIT, ON_END, ON_FOE }
 ## 大弹不会被轻击切碎，只能在反击时机里拍回。
 @export var big := false
 @export var safe_ticks := -1
+## 打中就挂上哪几种状态，写 content/statuses/ 里的 id。谁施加、带出哪种、免不免疫都由 battle.gd 的 afflict 管。
+@export var afflicts: Array[StringName] = []
 ## 高抛弹只在落点结算；冲锋在原地预警后出发，不属于可格挡弹幕。
 @export var arc_height := 0.0
 @export var charge_ticks := 0

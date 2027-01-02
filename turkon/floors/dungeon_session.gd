@@ -34,6 +34,8 @@ var left := false
 var _ahead_ticks := 0
 ## 各玩家此刻所在的房间与走廊，-1 表示不在。
 var _room_of := {}
+## 各玩家上一次站在哪间房，走廊里不变。换了一间就清掉身上的状态。
+var _last_room := {}
 var _link_of := {}
 
 
@@ -49,6 +51,7 @@ func enter(next: World) -> void:
 	for fighter in battle.fighters:
 		if not fighter.alive():
 			fighter.revive(fighter.def.rescue_hp, REVIVE_SAFE)
+		fighter.statuses.clear()
 		fighter.relocate(start_points[fighter.slot], REVIVE_SAFE)
 	battle.note(&"floor_entered", {"world": world, "depth": depth})
 
@@ -69,6 +72,7 @@ func _forget() -> void:
 	exit_ticks = 0
 	_ahead_ticks = 0
 	_room_of.clear()
+	_last_room.clear()
 	_link_of.clear()
 	seen_rooms[world.plan.start] = true
 
@@ -123,6 +127,10 @@ func _track() -> void:
 		var at := flat(fighter.global_position)
 		var room := world.plan.room_at(at)
 		var link := world.plan.link_at(at) if room < 0 else -1
+		if room >= 0 and room != _last_room.get(fighter.slot, room):
+			fighter.statuses.clear()
+		if room >= 0:
+			_last_room[fighter.slot] = room
 		_room_of[fighter.slot] = room
 		_link_of[fighter.slot] = link
 		if link >= 0:

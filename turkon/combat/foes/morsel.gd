@@ -1,6 +1,6 @@
 extends "../foe.gd"
 ## 寿司放出来的小东西：鱼籽、芒果片、果核、炸弹、假身。武器碰得到，但不是一只敌人——
-## 不占清场的数，没有击杀奖励，不和人互相推，也不吃冻结。自己飞，不看墙。
+## 不占清场的数，没有击杀奖励，不和人互相推，也不吃任何状态。自己飞，不看墙。
 
 const DUEL_BY := &"pit"
 
@@ -42,6 +42,10 @@ func anchored() -> bool:
 
 func freeze() -> void:
 	pass
+
+
+func resists(_id: StringName) -> bool:
+	return true
 
 
 func gone() -> bool:

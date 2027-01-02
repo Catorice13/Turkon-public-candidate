@@ -78,6 +78,9 @@ func open_fight(battle: Battle) -> void:
 	wave = 0
 	_gap = WAVE_GAP
 	_gather(battle)
+	# 上一间房带来的状态不跟进这一间。
+	for fighter in battle.fighters:
+		fighter.statuses.clear()
 	_set_blocked(true)
 	battle.note(&"room_locked", {"room": self})
 

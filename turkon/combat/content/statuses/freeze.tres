@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/status_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"freeze"
+label = "冻结"
+description = "完全动不了。首领免疫。一定带着冻伤。"
+ticks = 240
+elite_ticks = 120
+crew_ticks = 90
+most_times = 1.5
+guard_ticks = 90
+stops = true
+brings = Array[StringName]([&"frostbite"])
+spares_boss = true

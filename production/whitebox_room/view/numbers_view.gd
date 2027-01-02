@@ -3,7 +3,7 @@ extends Node3D
 ## 武器伤害是墨色大字、白边；道具触发的伤害是青色小字，排在右侧。
 ## 暴击是更大的琥珀金字，带一个“!”；红色只留给自己受伤。
 
-enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE, CRIT }
+enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE, CRIT, FROST, BURN, MOULD }
 
 const Fighter = preload("res://combat/fighter.gd")
 const MAX_LABELS := 96
@@ -27,7 +27,13 @@ const STYLES := {
 	# 打在饼盾上，不是打在身上：锅盔手里的那块，或玩家身上的护盾。
 	Look.PLATE: [Color("d9a14c"), Color("4a2e12"), 38, 0.55],
 	Look.CRIT: [Color("ffb429"), Color("3a1d08"), 80, 0.80],
+	# 冻伤、燃烧、中毒每跳的小字，谁身上都用自己那一色，靠左一排，比道具的字还小。
+	Look.FROST: [Color("dcebf0"), Color("3b5d70"), 31, 0.55],
+	Look.BURN: [Color("f0a257"), Color("56230f"), 31, 0.55],
+	Look.MOULD: [Color("a5cbb0"), Color("1e423a"), 31, 0.55],
 }
+## 每种状态：什么颜色，从多高的地方飘起来。霜在脚边，火在上沿，霉在身上。
+const AILS := {&"frostbite": [Look.FROST, 0.62], &"burn": [Look.BURN, 1.42], &"poison": [Look.MOULD, 1.02]}
 
 var _labels: Array[Label3D] = []
 var _from := PackedVector3Array()
@@ -70,6 +76,19 @@ func damage(e: Dictionary) -> void:
 		_count(e, Look.CRIT, e.amount)
 	else:
 		_count(e, Look.WEAPON if e.by == &"" else Look.TRIGGER, e.amount)
+
+
+## 状态跳的伤。玩家的先扣护盾，挡下的照旧写成护盾那种字。
+func bite(e: Dictionary) -> void:
+	var style: Array = AILS.get(e.status, [Look.MOULD, 1.0])
+	var at: Vector3 = e.at + _right() * (-0.52 + _apart(e.target, _right())) + Vector3.UP * (style[1] + LIFT[_turn % LIFT.size()])
+	var amount: float = e.amount
+	if e.target is Fighter:
+		if e.get("soaked", 0.0) > 0.0:
+			_count(e, Look.PLATE, e.soaked)
+		amount = e.get("lost", 0.0)
+	if amount > 0.0:
+		_put(at, str(roundi(amount)) + ("!" if e.get("crit", false) else ""), style[0])
 
 
 func _count(e: Dictionary, look: Look, amount: float) -> void:

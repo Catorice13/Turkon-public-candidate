@@ -18,12 +18,7 @@ var _flex: Array[MeshInstance3D] = []
 func register_surface(source: MeshInstance3D) -> void:
 	if source.mesh == null or source.mesh is ImmediateMesh or source.get_meta(&"skip_edge", false):
 		return
-	# 排除五官、馅料、附着物与特效。未命名的新壳体默认参与。
-	for detail in ["Eye", "Iris", "Pupil", "Lid_", "Glint", "White_", "Brow", "Spark", "Filling",
-			"Mince", "Kernels", "Ink_", "GlazeMarks", "Snowball", "Strand", "CheesePool"]:
-		if detail in source.name:
-			return
-	if "Mouth" in source.name and not "Mouthpiece" in source.name:
+	if detail(source.name):
 		return
 	var shell := MeshInstance3D.new()
 	shell.name = "HintEdge"
@@ -44,6 +39,15 @@ func register_surface(source: MeshInstance3D) -> void:
 	if source.get_blend_shape_count() > 0:
 		_flex.append(shell)
 	shells.append(shell)
+
+
+## 五官、馅料、附着物与特效不算身子的外壳。未命名的新壳体默认算。
+static func detail(part: String) -> bool:
+	for word in ["Eye", "Iris", "Pupil", "Lid_", "Glint", "White_", "Brow", "Spark", "Filling",
+			"Mince", "Kernels", "Ink_", "GlazeMarks", "Snowball", "Strand", "CheesePool"]:
+		if word in part:
+			return true
+	return "Mouth" in part and not "Mouthpiece" in part
 
 
 func present(foe: Foe) -> void:

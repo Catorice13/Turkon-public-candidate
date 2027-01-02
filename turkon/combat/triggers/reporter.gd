@@ -39,6 +39,8 @@ func hear(kind: StringName, data: Dictionary) -> void:
 	match kind:
 		&"hit":
 			_hit(data)
+		&"status_bite":
+			_bite(data)
 		&"commit":
 			var run: AttackRun = data.run
 			if run.owner is Fighter:
@@ -117,6 +119,14 @@ func _hit(e: Dictionary) -> void:
 	if killed:
 		_tell_hit(&"kill", e, slot, deed, tags)
 		_tell_hit(&"kill_reward", e, slot, deed, tags)
+
+
+## 持续伤害跳了一下。不算命中，也不算受击；跳死的敌人算施加的人击杀，奖励照给，不带武器和道具的标签。
+func _bite(e: Dictionary) -> void:
+	if e.owner == null or e.target is Fighter or e.target.alive() or not e.target.counts_as_kill():
+		return
+	_tell_hit(&"kill", e, e.owner.slot, null, 0)
+	_tell_hit(&"kill_reward", e, e.owner.slot, null, 0)
 
 
 func _tell_hit(kind: StringName, e: Dictionary, slot: int, deed: Deed, tags: int) -> void:

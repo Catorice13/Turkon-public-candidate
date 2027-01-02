@@ -7,6 +7,7 @@ enum State { ENTER, ROAM, ATTACK, STAGGER, BROKEN, SPENT, CHANGING, CRACKED, OPE
 
 const FoeDef = preload("data/foe_def.gd")
 const Vitals = preload("vitals.gd")
+const Statuses = preload("statuses.gd")
 const AttackRun = preload("attack_run.gd")
 const DT := 1.0 / 60.0
 const ENTER_TICKS := 40
@@ -46,6 +47,10 @@ var broken_left: int:
 		return vitals.broken_left
 	set(value):
 		vitals.broken_left = value
+## 身上的状态。和血量一样，共用一条血的身体拿的是同一份。
+var statuses: Statuses:
+	get:
+		return vitals.statuses
 ## 累瘫或破盾这一次一共躺多久。
 var down_ticks := 0
 ## 谁把它叫出来的。那个倒下，它跟着散掉。
@@ -66,6 +71,8 @@ var marks := 0
 var hold := 0
 var flash := 0
 var frozen := 0
+## 冻住时比平常多冻几步，由 battle.gd 的 afflict 写进来。
+var chill_more := 0
 var last_motion := Vector3.ZERO
 var _glide := Vector3.ZERO
 
@@ -145,10 +152,11 @@ func vulnerable() -> bool:
 	return alive() and state != State.ENTER
 
 
+## 真的冻住。别处要冻它，走 battle.gd 的 afflict，冻伤、免疫和解冻后的保护都在那边管。
 func freeze() -> void:
 	if not vulnerable() or def.rank == FoeDef.Rank.BOSS:
 		return
-	frozen = 120 if def.rank == FoeDef.Rank.ELITE else 240
+	frozen = Statuses.of(Statuses.FREEZE).ticks_on(def.rank == FoeDef.Rank.ELITE, false) + chill_more
 	run = null
 	hold = 0
 	push = Vector3.ZERO
@@ -161,6 +169,47 @@ func freeze() -> void:
 	if state == State.STAGGER:
 		_brace()
 	_enter(State.ROAM)
+
+
+# --- 状态 ---------------------------------------------------------------
+
+## 不会挂上哪种状态。
+func resists(id: StringName) -> bool:
+	return id in def.immune or (def.rank == FoeDef.Rank.BOSS and Statuses.of(id).spares_boss)
+
+
+## 刚刚那一下被盾挡住了，状态也进不了身子。
+func parried() -> bool:
+	return false
+
+
+## 现在时钟会不会被状态拖慢。上场、开场、换阶段、破韧、累瘫、破盾照平常的快慢走；冻住时冻结自己数时间。
+func drags() -> bool:
+	return frozen <= 0 and (state == State.ROAM or state == State.ATTACK or state == State.STAGGER)
+
+
+## 时钟走多快，1 是平常。走位、转身、抬手、预警、收招全跟着它；预警走完那一格仍正好出手。
+func clock_pace() -> float:
+	return statuses.pace(Statuses.BOSS if def.rank == FoeDef.Rank.BOSS else Statuses.FOE) if drags() else 1.0
+
+
+## 时钟慢下来时，没走到的那一步。已经放出去、却由自己一步步带着的东西在这里照常走。
+func idle() -> void:
+	flash = maxi(flash - 1, 0)
+	last_motion = Vector3.ZERO
+	if swept != Vector3.ZERO:
+		var before := global_position
+		battle.travel(self, swept * DT)
+		swept = Vector3.ZERO
+		last_motion = global_position - before
+
+
+## 持续伤害扣血。不算挨打：不闪、不退、不削韧，盾和屏障也不管它。打不动的时候不扣，返回假。
+func wither(amount: float) -> bool:
+	if not vulnerable() or (run != null and run.safe()):
+		return false
+	hp = maxf(hp - amount, last_hp())
+	return true
 
 
 func step() -> void:

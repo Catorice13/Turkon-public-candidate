@@ -94,11 +94,14 @@ func _fight(crew: int, seed_value: int) -> void:
 	var ults := {}
 	var early := 0
 	var hidden := 0
+	var skipped := false
 	var ticks := 0
 	while battle.encounter != null and ticks < 60 * 60 * 12:
 		var frames := []
 		for i in battle.fighters.size():
 			frames.append(kit.reader(battle, battle.fighters[i]))
+		# 最后一只正倒着、或和倒数第二只同一步被打死，就来不及进狂暴。
+		skipped = party.stage.size() != 1 or not party.waiting.is_empty() or party.stage[0].lying()
 		battle.step(frames)
 		kit.fence(battle)
 		kit.count(battle)
@@ -128,7 +131,8 @@ func _fight(crew: int, seed_value: int) -> void:
 	kit.expect(empty == 0, "%s：没打完以前从没有清场" % who)
 	kit.expect(hidden == 0 and early == 0, "%s：罩着时不出手，绝技只留给最后一只" % who)
 	kit.expect(wide == 0, "%s：大鱼籽在追人时没有放大范围的招" % who)
-	kit.expect(kit.tally.get(&"enraged", 0) == 1, "%s：只进一次狂暴，绝技 %s" % [who, ults.keys()])
+	var raged: int = kit.tally.get(&"enraged", 0)
+	kit.expect(raged == 1 or raged == 0 and skipped, "%s：只进一次狂暴（%d 次%s），绝技 %s" % [who, raged, "，倒着就被打死了" if raged == 0 else "", ults.keys()])
 	print("    挨打 %s，掉料 %d，转晕 %d，破韧 %d，转盘 %d" % [kit.landed, kit.tally.get(&"topping_off", 0), kit.tally.get(&"spent", 0), kit.tally.get(&"broken", 0), kit.tally.get(&"ride", 0)])
 	battle.step([])
 	kit.expect(battle.foes.is_empty() and battle.surges.is_empty(), "%s：打完以后飞着的东西都收干净" % who)

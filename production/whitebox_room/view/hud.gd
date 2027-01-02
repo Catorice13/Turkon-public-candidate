@@ -18,6 +18,8 @@ var help := HELP
 var help_shown := true
 var show_trial_keys := true
 var note := ""
+## 1P 那一栏上面写的：试状态时武器命中附带哪一种。空着就不显示。
+var ail := ""
 ## 右上角的帧率，空着就不显示。
 var speed := ""
 ## 整个界面有多清楚。演出时淡到 0，亮回来时首领的血条跟着涨满。
@@ -89,7 +91,12 @@ func _draw() -> void:
 				Dots.draw(self, dot, 7.0, sauce.color)
 			Dots.draw(self, dot, 4.5, tint if i == fighter.weapon.combo_index else (Color(1, 1, 1, 0.55) if sauce != null else Color(0, 0, 0, 0.2)))
 		_text(Vector2(x + 96, y + 43), "金币 %d" % fighter.gold, 14, Color("a8700f"), 104, false)
-		_items(fighter, Vector2(x, y - 40 - _sauces(fighter, Vector2(x, y - 34))))
+		var row := 0.0
+		if ail != "" and fighter.slot == 0:
+			row = 24.0
+			draw_rect(Rect2(x - 10, y - 50, 222, 22), Color(1, 1, 1, 0.55))
+			_text(Vector2(x, y - 34), ail, 14, Color("7a4a86"))
+		_items(fighter, Vector2(x, y - 40 - row - _sauces(fighter, Vector2(x, y - 34 - row))))
 		_over_head(fighter, tint)
 	var chiefs := session.battle.foes.filter(func(foe: Node3D) -> bool: return foe.def.rank == FoeDef.Rank.BOSS and foe.vitals.leads(foe))
 	if session.battle.encounter != null:

@@ -4,6 +4,7 @@ extends SceneTree
 ##   in=boss|morning|white   在哪间房，默认首领房
 ##   at=10,50,64   倒下以后第几步拍，一行 cols 张（默认 3）   from=x,z   站在哪里   duo   两个人一起倒下
 ##   every=4,0,270   每几步存一张，从第几步到第几步，给 GIF 用   out=前缀   calm   镜头用非战斗的低俯角   cold   跳过开场预热
+##   tall=1.35   1P 换成占位角色，身高是木叶的几倍   crop=560,620   只留画面正中这么大一块
 
 const InputFrame = preload("res://combat/input_frame.gd")
 const ROOMS := {"boss": "res://../production/morning_boss/room.tscn", "morning": "res://../production/morning_room/room.tscn", "white": "res://../production/whitebox_room/room.tscn"}
@@ -56,6 +57,11 @@ func _initialize() -> void:
 			battle.triggers.hold(f.slot, room.EARLY_ITEMS[5])
 	for spot: Vector3 in [Vector3(3.4, 0, -1.2), Vector3(-3.2, 0, -2.0), Vector3(1.0, 0, 4.0)]:
 		battle.add_foe(room.PRACTICE, at + spot)
+	if options.has("tall"):
+		room._dress(0, 1)
+		var build: RefCounted = room.actors[0].performer.build
+		for key: String in ["hip_height", "hip_half", "stance_half", "thigh", "shin", "ankle", "chest_height", "shoulder", "upper_arm", "forearm"]:
+			build.set(key, build.get(key) * float(options.tall))
 	room.camera.mix = 0.0 if options.has("calm") else 1.0
 	room.camera.snap()
 	room.effects.show_off(at)
@@ -103,4 +109,8 @@ func _draw() -> Image:
 	await RenderingServer.frame_post_draw
 	var out := root.get_texture().get_image()
 	_see(false)
+	if options.has("crop"):
+		var want: PackedFloat64Array = options.crop.split_floats(",")
+		var part := Vector2i(int(want[0]), int(want[1])).min(out.get_size())
+		return out.get_region(Rect2i((out.get_size() - part) / 2, part))
 	return out

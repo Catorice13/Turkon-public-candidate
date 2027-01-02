@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/status_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"poison"
+label = "中毒"
+description = "持续伤害，一跳比一跳轻，最后一跳只有 1。重新施加会从头算，时间加长。"
+ticks = 300
+crew_ticks = 240
+adds = true
+most_times = 2.0
+every_ticks = 30
+bite = 0.7
+crew_bite = 3.0
+boss_bite = 0.6
+fades = true

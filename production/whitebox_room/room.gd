@@ -37,6 +37,7 @@ const FoeView = preload("view/foe_view.gd")
 const EffectsView = preload("view/effects_view.gd")
 const FoeSound = preload("foe_sound.gd")
 const ItemSound = preload("item_sound.gd")
+const StatusSound = preload("status_sound.gd")
 const SauceView = preload("view/sauce_view.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
@@ -51,6 +52,7 @@ const Cover = preload("view/cover.gd")
 const SushiView = preload("view/sushi_view.gd")
 const SushiPartyDef = preload("res://combat/data/sushi_party_def.gd")
 const Crossing = preload("res://crossing/crossing.gd")
+const Statuses = preload("res://combat/statuses.gd")
 const DT := 1.0 / 60.0
 ## 木桩立在走廊里，起点和房门之间。
 const DUMMY_AT := Vector3(-9.0, 0, -1.3)
@@ -61,6 +63,9 @@ const SLOT_NAMES := ["头", "中", "尾"]
 ## 按 H 摆出来的一排练习靶，相对木桩的位置。
 const ROW := [Vector3(1.6, 0, 0), Vector3(2.7, 0, 0), Vector3(3.8, 0, 0), Vector3(1.6, 0, 1.3)]
 
+## 试状态：武器打中时附带哪一种，按 B 照这个顺序转一圈。空的就是不带。
+const AILS: Array[StringName] = [&"", Statuses.FROSTBITE, Statuses.FREEZE, Statuses.BURN, Statuses.POISON, Statuses.NAUSEA]
+const AILS_HELP := "\n试状态：B 武器命中附带 无 → 冻伤 → 冻结 → 燃烧 → 中毒 → 反胃（全员）· Shift+B 给 1P 自己挂上这一种"
 const MOVES_HELP := "\n试招（1P 要装法棍）：6 撑法棍跃起劈下 · 7 次元斩，瞄准处一片斩痕 · 8 影分身冲刺，连穿四次"
 
 var session: Session
@@ -71,6 +76,7 @@ var effects := EffectsView.new()
 ## 普通敌人自己的声音。角色的声音归各个房间的 room_props/foley.gd。
 var foe_sound := FoeSound.new()
 var item_sound := ItemSound.new()
+var status_sound := StatusSound.new()
 var hud: Hud
 var actors: Array[ActorView] = []
 var coats: Array[SauceView] = []
@@ -86,6 +92,9 @@ var show_speed := true
 var _dummy_wait := 0
 ## 按键让人挨的那几下，[谁, 多重]。
 var _strikes: Array[Array] = []
+## 现在附带 AILS 里的第几种；按键让自己挂上的那几次。
+var _ail := 0
+var _own_ails: Array[StringName] = []
 ## 上一次因为一下打中两个身体而震屏的是哪次出手。
 var _shook := 0
 ## 上一次因为打碎屏障震屏是第几步。
@@ -120,6 +129,7 @@ func _ready() -> void:
 	effects.items.actors = actors
 	add_child(foe_sound)
 	add_child(item_sound)
+	add_child(status_sound)
 	effects.rebirth.heard = item_sound.call_out
 	effects.rebirth.muffle.spare = item_sound._bus
 	effects.lilies.heard = item_sound.call_out
@@ -140,6 +150,7 @@ func _ready() -> void:
 	hud.session = session
 	hud.camera = camera
 	hud.help = hud.help.replace("C 换角色", "C 换角色 · V 换新旧木叶")
+	hud.help += AILS_HELP
 	if _tries_moves():
 		hud.help += MOVES_HELP
 	add_child(devices)
@@ -274,6 +285,7 @@ func advance() -> void:
 	var held := session.battle.held
 	if not held:
 		_keep_dummy()
+	_arm_ail()
 	var from := Time.get_ticks_usec()
 	session.step(_let_through(frames))
 	_land_strikes()
@@ -300,10 +312,24 @@ func advance() -> void:
 	effects.present(DT)
 	foe_sound.frame(session.battle, camera)
 	item_sound.frame(session.battle, camera)
+	status_sound.frame(session.battle, camera)
 	if sushi != null and not held:
 		sushi.present(DT)
 	_present_place()
+	_show_ailments()
 	hud.present(DT)
+
+
+## 状态的样子跟着身体走，要等身体都摆到最后的位置。玩家排在前面，画不下时先保玩家。
+func _show_ailments() -> void:
+	var bodies: Array[Array] = []
+	for actor in actors:
+		bodies.append([actor.fighter, actor.marks])
+	for foe: Variant in foe_views:
+		# 小青团这种由别处统一画的，没有自己的身子可贴。
+		if "marks" in foe_views[foe]:
+			bodies.append([foe, foe_views[foe].marks])
+	effects.ailments.present(DT, bodies)
 
 
 ## 演出时玩家不能动，由那间房把输入换成空的。平时原样交给规则。
@@ -467,6 +493,42 @@ func _land_strikes() -> void:
 			pair[0].safe = 0
 			session.battle.deal(pair[0], pair[0].global_position + pair[0].facing, pair[1], 0.3, 0.0, {"owner": null})
 	_strikes.clear()
+	for id in _own_ails:
+		session.battle.afflict(session.battle.fighters[0], id)
+	_own_ails.clear()
+
+
+# --- 试状态 -------------------------------------------------------------
+
+## 换成下一种。走的就是天赋以后要用的那个接口，几率写成必中。
+func _next_ail() -> void:
+	_ail = (_ail + 1) % AILS.size()
+	if AILS[_ail] == &"":
+		for fighter in session.battle.fighters:
+			fighter.boons.take_status(&"tryout")
+		hud.ail = ""
+		_say("武器命中不再附带状态")
+		return
+	var def := Statuses.of(AILS[_ail])
+	hud.ail = "命中附带　%s" % def.label
+	_say("武器命中附带%s" % def.label)
+
+
+## 每步都对一遍，中途加入的人也有。
+func _arm_ail() -> void:
+	if AILS[_ail] == &"":
+		return
+	for fighter in session.battle.fighters:
+		fighter.boons.give_status(&"tryout", {&"chance": {AILS[_ail]: 1.0}})
+
+
+## 给 1P 自己挂上。排到下一步规则走完时才挂，画面、声音和日志才接得到。
+func _ail_self() -> void:
+	if AILS[_ail] == &"":
+		_say("先按 B 选一种状态")
+		return
+	_own_ails.append(AILS[_ail])
+	_say("1P 中了%s" % Statuses.of(AILS[_ail]).label)
 
 
 ## 只开关格挡，对场上所有玩家生效。
@@ -573,6 +635,7 @@ func _react() -> void:
 			&"restarted":
 				foe_sound.hush()
 				item_sound.hush()
+				status_sound.hush()
 				for foe: Variant in foe_views.keys():
 					_drop(foe)
 				for actor in actors:
@@ -628,6 +691,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_early()
 		KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10:
 			_toggle_early(event.physical_keycode - KEY_F5)
+		KEY_B:
+			if event.shift_pressed:
+				_ail_self()
+			else:
+				_next_ail()
 		KEY_J:
 			_next_hp()
 		KEY_L:

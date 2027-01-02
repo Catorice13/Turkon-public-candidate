@@ -5,6 +5,7 @@ extends Node
 const Fighter = preload("res://combat/fighter.gd")
 const Sushi = preload("res://combat/foes/sushi.gd")
 const Models = preload("view/models.gd")
+const Statuses = preload("res://combat/statuses.gd")
 const PIPELINES := [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
 	Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW]
 const EVERY_MS := 5000.0
@@ -67,6 +68,8 @@ var _compiled := 0
 var _seen := {}
 var _fresh: Array[String] = []
 var _older: Array[Array] = []
+## 敌人中的每种状态：挂上几次、跳了几下、一共多少伤害。
+var _ails := {}
 var _sheet := {}
 ## 出手编号 → 这是哪一招。敌人的弹和冲击波打中人时，靠它查是哪一招放出来的。
 var _moves := {}
@@ -341,6 +344,21 @@ func step(events: Array, logic_ms: float) -> void:
 						_moves.erase(_moves.keys()[0])
 			&"hit":
 				_hit(e)
+			&"status_on":
+				if e.fresh:
+					var name_of := Statuses.of(e.status).label
+					_first("状态：%s" % name_of)
+					if e.target is Fighter:
+						_add(e.target, "caught")
+						line("%dP 中了%s" % [e.target.slot + 1, name_of])
+					else:
+						_ails[name_of] = _ails.get(name_of, Vector3i.ZERO) + Vector3i(1, 0, 0)
+			&"status_bite":
+				if e.target is Fighter:
+					_add(e.target, "gnawed", e.lost)
+				else:
+					var name_of := Statuses.of(e.status).label
+					_ails[name_of] = _ails.get(name_of, Vector3i.ZERO) + Vector3i(0, 1, roundi(e.amount))
 			&"dodge":
 				_add(e.fighter, "dodges")
 			&"perfect_dodge":
@@ -514,6 +532,10 @@ func _write_sheet(title: String) -> void:
 		for pair: Array in [["moves", "各招"], ["fired", "各触发"]]:
 			if row.has(pair[0]):
 				line("    %s：%s" % [pair[1], "，".join(row[pair[0]].keys().map(func(what: String) -> String: return "%s %d" % [what, row[pair[0]][what]]))])
+		if n.call("caught") > 0:
+			line("    自己中状态 %d 次，被跳掉血 %d" % [n.call("caught"), n.call("gnawed")])
+	if not _ails.is_empty():
+		line("  敌人中的状态：%s" % "，".join(_ails.keys().map(func(what: String) -> String: return "%s %d 次（跳 %d 下，伤害 %d）" % [what, _ails[what].x, _ails[what].y, _ails[what].z])))
 	if not _duel.is_empty():
 		var peeled: Dictionary = _duel.get("peeled", {})
 		var n := func(key: String) -> int: return _duel.get(key, 0)
@@ -537,5 +559,6 @@ func _write_sheet(title: String) -> void:
 	_plates.clear()
 	_open_throws.clear()
 	_sheet.clear()
+	_ails.clear()
 	_duel.clear()
 	_room_ticks = 0
