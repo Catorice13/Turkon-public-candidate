@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="Push"]
 script = ExtResource("3")
 shape = 7
-open_tick = 48
-close_tick = 480
+open_tick = 38
+close_tick = 340
 width = 1.9
 damage = 18.0
 knockback = 1.1
@@ -20,15 +20,15 @@ id = &"charge"
 label = "顶盾冲锋"
 gesture = "thrust"
 strikes = Array[ExtResource("3")]([SubResource("Push")])
-commit_tick = 48
-total_ticks = 540
+commit_tick = 38
+total_ticks = 430
 lunge = 0.0
 
 [sub_resource type="Resource" id="Quake"]
 script = ExtResource("3")
 shape = 2
-open_tick = 60
-close_tick = 60
+open_tick = 48
+close_tick = 48
 reach = 2.2
 forward_offset = 2.05
 damage = 16.0
@@ -40,8 +40,8 @@ id = &"smash"
 label = "举盾砸地"
 gesture = "slam"
 strikes = Array[ExtResource("3")]([SubResource("Quake")])
-commit_tick = 60
-total_ticks = 90
+commit_tick = 48
+total_ticks = 78
 lunge = 0.0
 
 [sub_resource type="Resource" id="Pot"]
@@ -71,8 +71,8 @@ behavior = ExtResource("4")
 id = &"guokui"
 look = &"guokui"
 label = "硬核锅盔"
-description = "拿自己烙的饼当盾，正面谁也别想打进来。背后那块雪白的芯子，它自己也护不住。"
-effect = "正面 210 度由饼盾承担，饼盾有自己的血量。冲锋冲出去就停不下来；砸地以后有一阵没有盾。盾碎以后改用铁锅撞人，更快，伤害更低。"
+description = "拿自己烙的饼当盾，走到哪儿举到哪儿。正面烙得焦黄，背后没烙到，还露着雪白的芯子。"
+effect = "正面 210 度由饼盾承担，饼盾有自己的血量。冲锋冲出去就停不下来；砸地以后有一阵没有盾。盾碎以后改用铁锅撞人，更快，伤害更低，连撞三下要喘一口气。"
 role = "brawler"
 max_hp = 150.0
 radius = 0.62
@@ -83,5 +83,6 @@ stagger_ticks = 42
 attacks = Array[ExtResource("2")]([SubResource("Charge"), SubResource("Smash"), SubResource("Butt")])
 attack_range = 9.0
 keep_range = Vector2(1.6, 3.0)
-rest_ticks = Vector2i(55, 90)
+rest_ticks = Vector2i(10, 24)
+first_rest_ticks = Vector2i(50, 80)
 steady_ticks = 130

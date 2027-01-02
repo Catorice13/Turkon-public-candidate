@@ -18,6 +18,9 @@ const DUELS := {
 	"egg": preload("res://combat/content/egg.tres"),
 	"guokui": preload("res://combat/content/guokui.tres"),
 	"douhua": preload("res://combat/content/douhua.tres"),
+	"roujiamo": preload("res://combat/content/roujiamo.tres"),
+	"chunjuan": preload("res://combat/content/chunjuan.tres"),
+	"tangsanjiao": preload("res://combat/content/tangsanjiao.tres"),
 	"qingtuan": preload("res://combat/content/qingtuan.tres"),
 	"qingtuan2": preload("res://combat/content/qingtuan_bowl.tres"),
 }

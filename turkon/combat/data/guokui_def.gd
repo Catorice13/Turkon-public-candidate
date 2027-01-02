@@ -12,13 +12,13 @@ extends "foe_def.gd"
 @export var plate_ice_ticks := 240
 ## 举着盾时一秒最多转几弧度。
 @export var plate_turn := 1.25
-## 砸完以后过多久才把盾重新举起来。被打断、冻住时这段时间停着不走。
-@export var planted_ticks := 200
+## 从砸中地面到盾重新举好一共多久。被打断、冻住时这段时间停着不走。
+@export var planted_ticks := 90
 
 @export_group("Charge")
-## 一秒冲几米，最多冲多少步。
-@export var charge_speed := 3.8
-@export var charge_ticks := 420
+## 一秒冲几米，最多冲多少步。撞停以后晕多久是招式的 total_ticks 减 close_tick。
+@export var charge_speed := 5.6
+@export var charge_ticks := 285
 ## 盾面在身前多远、多厚。宽度写在招式的 width 里。
 @export var plate_ahead := 0.72
 @export var plate_thick := 0.5
@@ -31,3 +31,6 @@ extends "foe_def.gd"
 @export var bare_rest := Vector2i(16, 34)
 ## 人在这么近以内才用头槌。
 @export var bare_reach := 3.2
+## 连撞这么多下就站着喘这么久。被打断、冻住就重新数。
+@export var bare_streak := 3
+@export var winded_ticks := 72

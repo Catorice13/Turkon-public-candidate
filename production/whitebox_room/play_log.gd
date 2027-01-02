@@ -84,7 +84,7 @@ var _plates := {}
 ## 每招打掉的是什么，写进日志的说法。
 const CUTS := {&"小鱼籽": "打爆", &"大鱼籽": "打爆", &"甩头飞片": "打落", &"滚核保龄": "打回", &"果核对攻": "打回", &"转盘合击 · 果核": "打回", &"转盘合击 · 飞片": "打落"}
 ## 这几只和泗寿司一样，每招分开数出手、命中和被躲开。
-const COUNTED: Array[StringName] = [&"egg", &"guokui", &"sweet_douhua", &"salty_douhua"]
+const COUNTED: Array[StringName] = [&"egg", &"guokui", &"sweet_douhua", &"salty_douhua", &"roujiamo", &"chunjuan", &"tangsanjiao"]
 const HOWS := {&"slices": "打落飞片", &"big_roe": "头上打爆大鱼籽", &"shades": "认出真身", &"crash": "引到场边翻板", &"bowl": "果核打回去撞到它", &"duel": "赢下对攻"}
 
 func open(target: Node3D, options: PackedStringArray, seed_used: int) -> void:

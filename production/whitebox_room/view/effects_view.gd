@@ -24,6 +24,7 @@ const Surf = preload("surf.gd")
 const Sesame = preload("sesame.gd")
 const Strokes = preload("strokes.gd")
 const Scraps = preload("scraps.gd")
+const MoreFx = preload("more_fx.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -57,6 +58,7 @@ var sesame := Sesame.new()
 var strokes := Strokes.new()
 ## 茶叶蛋、锅盔、豆花的占位特效。
 var scraps := Scraps.new()
+var more := MoreFx.new(scraps)
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -144,6 +146,7 @@ func _init() -> void:
 	strokes.drops = surf.drops
 	add_child(strokes)
 	add_child(scraps)
+	add_child(more)
 
 
 func setup(target: Battle) -> void:
@@ -215,16 +218,12 @@ func _make(look: StringName, radius: float) -> Node3D:
 			held.add_child(grain)
 			return held
 		&"curd_sweet", &"curd_salty":
-			# 一团豆花，浇着自己那一色的汁。
-			var curd := Node3D.new()
-			for i in 3:
-				var lump := Models.part(Models.ball(radius * (0.95 - 0.14 * i)), Models.paint(Color("fdfaf2"), 0.25), Vector3(0.3 * (i - 1), 0.12 * (i % 2), 0.22 * (1 - i)) * radius)
-				lump.scale = Vector3(1.05, 0.72, 1.0)
-				curd.add_child(lump)
-			var sauce := Models.part(Models.ball(radius * 0.72), Models.paint(Color("c8782c") if look == &"curd_sweet" else Color("4a3226"), 0.15), Vector3.UP * radius * 0.34)
-			sauce.scale = Vector3(1.0, 0.6, 1.2)
-			curd.add_child(sauce)
-			return curd
+			# 几片错开叠着的嫩豆花，斜着淌一道自己那一色的汁。
+			return Scraps.curd_shot(look == &"curd_sweet", radius)
+		&"sugar_glob":
+			var glob := Models.read("enemies/morning_three_more/SugarBits.glb")
+			glob.scale = Vector3.ONE * radius * 0.86
+			return glob
 		&"test_pellet":
 			return Models.part(Models.ball(radius), Models.paint(TRIGGER, 0.35, 0.9))
 	return Models.popcorn(radius)
@@ -284,6 +283,7 @@ func show_off(at: Vector3) -> void:
 	sesame.show_off(at)
 	strokes.show_off(at)
 	scraps.show_off(at)
+	more.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -305,6 +305,7 @@ func rest() -> void:
 	sesame.rest()
 	strokes.rest()
 	scraps.rest()
+	more.rest()
 
 
 func _exit_tree() -> void:
@@ -469,6 +470,9 @@ func present(delta: float) -> void:
 					else:
 						sesame.land(e.shot, _on_floor)
 					continue
+				if e.shot.def.look == &"sugar_glob":
+					# 摊开的糖和汽由 more_fx.gd 画。
+					continue
 				if e.shot.def.look == &"frost":
 					_burst(e.at + Vector3.UP * 0.6, 0.82, Color("a0e6ff"), 0.25)
 					continue
@@ -555,6 +559,7 @@ func present(delta: float) -> void:
 	carpets.present(battle.goos, delta)
 	strokes.present(battle, _on_floor)
 	scraps.present(battle, delta, _on_floor)
+	more.present(battle, delta, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
 

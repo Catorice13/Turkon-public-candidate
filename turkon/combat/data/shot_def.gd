@@ -26,6 +26,9 @@ extends Resource
 ## 碰到的敌人被带着一起走，1 表示跟浪一样快。越重的敌人越带不动。
 @export_range(0.0, 1.5, 0.05) var carry := 0.0
 
+## 从水道上空飞过去，不被水道挡下；墙、栏杆和摊位照样挡。
+@export var over_water := false
+
 @export_group("Burst")
 ## 结束（命中、撞墙或到时）时的爆开范围；0 表示不爆开。
 @export var blast_radius := 0.0

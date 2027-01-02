@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="TangsanjiaoDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/tangsanjiao_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/foes/tangsanjiao.gd" id="4"]
+[ext_resource type="Script" path="res://combat/data/shot_def.gd" id="5"]
+
+[sub_resource type="Resource" id="Sugar"]
+script = ExtResource("5")
+id = &"sugar_glob"
+look = &"sugar_glob"
+speed = 12.0
+radius = 0.24
+life_ticks = 90
+pierce = -1
+damage = 12.0
+knockback = 0.4
+over_water = true
+
+[sub_resource type="Resource" id="Squirt"]
+script = ExtResource("3")
+shape = 11
+open_tick = 33
+close_tick = 45
+every_ticks = 6
+shot = SubResource("Sugar")
+
+[sub_resource type="Resource" id="Pincer"]
+script = ExtResource("2")
+id = &"pincer"
+label = "两面夹"
+gesture = "fire"
+strikes = Array[ExtResource("3")]([SubResource("Squirt")])
+commit_tick = 33
+total_ticks = 116
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("4")
+id = &"tangsanjiao"
+look = &"tangsanjiao"
+label = "烫嘴糖三角"
+description = "咬第一口的人都后悔了。看着蓬蓬软软，三个角里灌的全是滚烫的红糖。"
+effect = "左右两个角各喷一串糖团，走一对括号似的弧线，在你刚才站的地方撞到一起。喷完会瘪下去，慢慢才鼓回来。"
+role = "shooter"
+max_hp = 52.0
+radius = 0.46
+weight = 0.9
+poise = 3.0
+speed = 1.9
+attacks = Array[ExtResource("2")]([SubResource("Pincer")])
+attack_range = 9.0
+keep_range = Vector2(4.2, 7.6)
+rest_ticks = Vector2i(66, 104)

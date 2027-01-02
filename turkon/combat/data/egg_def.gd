@@ -4,7 +4,7 @@ extends "foe_def.gd"
 
 @export_group("Roll")
 ## 一秒滚几米。反弹之间不减速。
-@export var roll_speed := 24.0
+@export var roll_speed := 27.0
 ## 弹几次以后急刹。
 @export var bounces := 3
 ## 急刹时每步剩下几成速度；慢到 calm_speed 以下就不再伤人，原地晕住。

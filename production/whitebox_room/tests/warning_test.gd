@@ -7,7 +7,7 @@ const StrikeDef = preload("res://combat/data/strike_def.gd")
 const FoeView = preload("../view/foe_view.gd")
 const Effects = preload("../view/effects_view.gd")
 const Models = preload("../view/models.gd")
-const DEFS := ["bun", "chocolate", "ice", "jiao", "lasagna", "milk", "soy", "stick", "tea", "egg", "guokui", "douhua", "salty_douhua", "qingtuan", "qingtuan_bowl", "xiao_qingtuan"]
+const DEFS := ["bun", "chocolate", "ice", "jiao", "lasagna", "milk", "soy", "stick", "tea", "egg", "guokui", "douhua", "salty_douhua", "roujiamo", "chunjuan", "tangsanjiao", "qingtuan", "qingtuan_bowl", "xiao_qingtuan"]
 ## 波跟在砸地后面，提示随砸地那一下播完；水镜花生的红圈在水面上，等它冒出来才算出手；叫小的出来不伤人。
 const APART := [StrikeDef.Shape.WAVE, StrikeDef.Shape.SEED, StrikeDef.Shape.SUMMON]
 const S := Foe.State
@@ -98,6 +98,9 @@ func _red(view: Node3D, effects: Node3D) -> String:
 		for key: String in ["spot", "halo", "strip", "fan"]:
 			if marks.get(key) != null and marks.get(key).visible:
 				return key
+	var own: Variant = view._actor.get("red") if view._actor != null else null
+	if own is Array and own.any(func(mesh: MeshInstance3D) -> bool: return mesh.visible):
+		return "自己画的"
 	if view._actor != null and view._actor.get("pour") != null and view._actor.pour.fan.visible:
 		return "扇面"
 	for i in effects._marked:

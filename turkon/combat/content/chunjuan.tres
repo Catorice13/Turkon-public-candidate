@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="ChunjuanDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/chunjuan_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/foes/chunjuan.gd" id="4"]
+
+[sub_resource type="Resource" id="Peel"]
+script = ExtResource("3")
+shape = 7
+open_tick = 37
+close_tick = 114
+reach = 2.6
+width = 0.35
+damage = 11.0
+knockback = 0.55
+
+[sub_resource type="Resource" id="Whirl"]
+script = ExtResource("2")
+id = &"whirl"
+label = "甩皮旋"
+gesture = "spin"
+strikes = Array[ExtResource("3")]([SubResource("Peel")])
+commit_tick = 37
+total_ticks = 188
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("4")
+id = &"chunjuan"
+look = &"chunjuan"
+label = "旋风春卷"
+description = "皮卷得太紧，不转两圈松不开。转完一头雾水，还得自己把皮一圈一圈卷回去。"
+effect = "拧紧身子，甩出一条皮原地转两圈，第二圈甩得更开。伤人的是那条皮。转完以后皮软在地上，要慢慢卷回来。"
+role = "brawler"
+max_hp = 66.0
+radius = 0.44
+weight = 1.0
+poise = 3.5
+speed = 2.15
+attacks = Array[ExtResource("2")]([SubResource("Whirl")])
+attack_range = 2.35
+keep_range = Vector2(1.2, 2.0)
+rest_ticks = Vector2i(50, 86)

@@ -23,6 +23,7 @@ const TriggerHub = preload("triggers/trigger_hub.gd")
 const Reporter = preload("triggers/reporter.gd")
 const Effects = preload("triggers/effects.gd")
 const Firing = preload("triggers/firing.gd")
+const Footing = preload("foes/footing.gd")
 const DT := 1.0 / 60.0
 const WALL := 1
 const CHEST := Vector3(0.0, 0.6, 0.0)
@@ -415,7 +416,9 @@ func _separate() -> void:
 	for fighter in fighters:
 		if fighter.alive() and fighter.state != Fighter.State.DODGE and not (fighter.run != null and fighter.run.passing()):
 			bodies.append(fighter)
-	bodies.append_array(foes if encounter == null else foes.filter(func(foe: Foe) -> bool: return foe.solid()))
+	for foe in foes:
+		if foe.solid():
+			bodies.append(foe)
 	for i in bodies.size():
 		for j in range(i + 1, bodies.size()):
 			var a := bodies[i]
@@ -441,7 +444,11 @@ func _separate() -> void:
 func _targets(team: StringName) -> Array:
 	if team != &"crew":
 		return living()
-	return foes if encounter == null else foes.filter(func(foe: Foe) -> bool: return not foe.untouchable())
+	# 绝大多数时候没有谁碰不着，直接给原来那一份，不另造数组。
+	for foe in foes:
+		if foe.untouchable():
+			return foes.filter(func(one: Foe) -> bool: return not one.untouchable())
+	return foes
 
 
 ## 结算一次打击窗口的一步，返回顿帧。
@@ -900,6 +907,9 @@ func _step_shots() -> void:
 		var heading := shot.flight.normalized()
 		var to := from + shot.flight * DT
 		var wall := _wall_hit(from + CHEST, to + heading * shot.def.radius + CHEST)
+		if shot.def.over_water and Footing.is_channel(wall):
+			# 水道从上面飞过去，再看它后面有没有别的挡着。
+			wall = _wall_hit(wall.position + heading * 0.02, to + heading * shot.def.radius + CHEST)
 		if not wall.is_empty():
 			to = wall.position - CHEST - heading * shot.def.radius
 		var crew := shot.team == &"crew"

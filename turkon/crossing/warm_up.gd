@@ -30,14 +30,17 @@ var _steady := 0
 var _waited := 0
 
 
-## 顺着数据里的引用，找出所有某种资源。
+## 顺着数据里的引用，找出所有某种资源，由它派生的也算：不少敌人有自己的一份定义脚本。
 static func find(from: Variant, kind: Script, found: Array[Resource] = [], seen := {}) -> Array[Resource]:
 	if from is Array:
 		for item: Variant in from:
 			find(item, kind, found, seen)
 	elif from is Resource and not seen.has(from):
 		seen[from] = true
-		if from.get_script() == kind:
+		var script: Script = from.get_script()
+		while script != null and script != kind:
+			script = script.get_base_script()
+		if script != null:
 			found.append(from)
 		for property in from.get_property_list():
 			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and property.type in [TYPE_OBJECT, TYPE_ARRAY]:

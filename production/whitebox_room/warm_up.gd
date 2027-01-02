@@ -57,7 +57,8 @@ func gather(sources: Array) -> Array[Array]:
 		if _room.sushi != null:
 			for party in find(sources, _room.SushiPartyDef):
 				for def: FoeDef in party.roster:
-					out.append(["敌人 " + def.label, _foe.bind(def)])
+					if once(def):
+						out.append(["敌人 " + def.label, _foe.bind(def)])
 			out.append(["泗寿司的飞行物、浪和果汁", func(shelf: Node3D, at: Vector3) -> void: _room.sushi.show_off(shelf.global_position + at)])
 	return out
 

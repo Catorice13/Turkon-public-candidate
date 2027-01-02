@@ -116,12 +116,12 @@ func alive() -> bool:
 	return vitals.hp > 0.0
 
 
-## 会不会和别人互相推开。飞着的小东西不会。
+## 会不会和别人互相推开。飞着的小东西、潜在水下的不会。
 func solid() -> bool:
 	return true
 
 
-## 现在武器碰到它也当没有，照样穿过去。只有飞着的小东西用。
+## 现在武器碰到它也当没有，照样穿过去。飞着的小东西、潜在水下的用。
 func untouchable() -> bool:
 	return false
 

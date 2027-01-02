@@ -24,6 +24,8 @@ func _initialize() -> void:
 	_charge_breaks()
 	_slam()
 	_naked()
+	_breathes()
+	await _dazed()
 	await _whole_room()
 	kit.finish("锅盔专项")
 
@@ -311,6 +313,74 @@ func _naked() -> void:
 	kit.expect(ids.keys() == [&"butt"] and hits >= 2, "只用头槌，撞得到人（%d 下）" % hits)
 	kit.expect(far <= foe.def.bare_reach + 0.3, "追近了才撞（最远 %.1f 米起手）" % far)
 	kit.expect(damage > 0.0 and damage < foe.move(&"smash").strikes[0].damage, "伤害比有盾时低（%.0f）" % damage)
+	b.free()
+
+
+func _breathes() -> void:
+	print("连撞三下喘一口气")
+	var b := kit.field([Kit.BAGUETTE])
+	var man: Node3D = b.fighters[0]
+	var foe := guokui(b)
+	foe.plate = 0.0
+	foe.rest = 0
+	man.global_position = Vector3(0, 0, 3)
+	var order: Array[String] = []
+	var still := 0
+	var moved := 0.0
+	for i in 900:
+		man.hp = man.def.max_hp
+		man.global_position = foe.global_position + foe.facing * 2.4
+		if foe.state == S.ATTACK and foe.run.clock == 1:
+			order.append("撞")
+		if foe.winded == foe.def.winded_ticks:
+			order.append("喘")
+		var at := foe.global_position
+		var panting: bool = foe.winded > 0
+		b.step([])
+		if panting:
+			still += 1
+			moved += at.distance_to(foe.global_position)
+		if order.size() >= 8:
+			break
+	kit.expect("".join(order) == "撞撞撞喘撞撞撞喘", "每三下喘一次（%s）" % "".join(order))
+	kit.expect(still >= 70 and moved < 0.5, "喘气时站着不动")
+	for i in 400:
+		if foe.butts == 2 and foe.run == null:
+			break
+		man.hp = man.def.max_hp
+		man.global_position = foe.global_position + foe.facing * 2.4
+		b.step([])
+	foe.steady = 0
+	poke(b, foe, 180.0, 1.0, 99.0)
+	kit.expect(foe.state == S.STAGGER and foe.butts == 0, "被打断就重新数")
+	b.free()
+
+
+func _dazed() -> void:
+	print("砸地和撞墙各 1.5 秒")
+	var b := kit.field([Kit.BAGUETTE])
+	b.fighters[0].global_position = Vector3(50, 0, 0)
+	wall(b, 4.0)
+	await physics_frame
+	var foe := guokui(b)
+	start(foe, &"charge")
+	var out := 0
+	for i in 400:
+		b.step([])
+		if foe.dazed():
+			out += 1
+		elif out > 0:
+			break
+	kit.expect(absi(out - 90) <= 2 and foe.rest <= 24, "撞停到恢复行动 %d 步，之后最多再等 %d 步" % [out, foe.rest])
+	foe.global_position = Vector3(0, 0, -3)
+	start(foe, &"smash")
+	out = 0
+	for i in 400:
+		b.step([])
+		out += 0 if foe.guarding() else 1
+		if out > 0 and foe.guarding():
+			break
+	kit.expect(absi(out - 90) <= 2 and foe.rest <= 24, "砸地到举好盾 %d 步，之后最多再等 %d 步" % [out, foe.rest])
 	b.free()
 
 

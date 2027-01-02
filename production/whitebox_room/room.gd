@@ -30,6 +30,7 @@ const Models = preload("view/models.gd")
 const Foe = preload("res://combat/foe.gd")
 const FoeView = preload("view/foe_view.gd")
 const EffectsView = preload("view/effects_view.gd")
+const FoeSound = preload("foe_sound.gd")
 const SauceView = preload("view/sauce_view.gd")
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const SeasoningDef = preload("res://combat/data/seasoning_def.gd")
@@ -61,6 +62,8 @@ var devices := DeviceInput.new()
 var camera := PartyCamera.new()
 var room_view: RoomView
 var effects := EffectsView.new()
+## 普通敌人自己的声音。角色的声音归各个房间的 room_props/foley.gd。
+var foe_sound := FoeSound.new()
 var hud: Hud
 var actors: Array[ActorView] = []
 var coats: Array[SauceView] = []
@@ -104,6 +107,7 @@ func _ready() -> void:
 	_build_place()
 	add_child(effects)
 	effects.setup(session.battle)
+	add_child(foe_sound)
 	if not WarmUp.find(session.rooms.map(func(r: Node3D) -> Array: return r.waves), SushiPartyDef).is_empty():
 		sushi = SushiView.new()
 		add_child(sushi)
@@ -272,6 +276,7 @@ func advance() -> void:
 	_frame()
 	camera.advance(DT)
 	effects.present(DT)
+	foe_sound.frame(session.battle, camera)
 	if sushi != null:
 		sushi.present(DT)
 	_present_place()
@@ -467,6 +472,14 @@ func _react() -> void:
 			&"charge_stop":
 				if e.crashed:
 					camera.shake(0.10)
+			&"breach":
+				camera.shake(0.15)
+			&"snap":
+				camera.shake(0.07)
+			&"beach":
+				camera.shake(0.12)
+			&"sugar_meet":
+				camera.shake(0.04)
 			&"topping_off", &"enraged", &"roe_burst":
 				camera.shake(0.12)
 			&"juice_burst", &"pit_back", &"parry":
@@ -484,6 +497,7 @@ func _react() -> void:
 			&"wiped":
 				hud.say("全员倒下")
 			&"restarted":
+				foe_sound.hush()
 				for foe: Variant in foe_views.keys():
 					_drop(foe)
 				for actor in actors:

@@ -14,8 +14,15 @@ const CHOCOLATE = preload("res://combat/content/chocolate.tres")
 const ICE = preload("res://combat/content/ice.tres")
 const TEA = preload("res://combat/content/tea.tres")
 const LASAGNA = preload("res://combat/content/lasagna.tres")
+const EGG = preload("res://combat/content/egg.tres")
+const GUOKUI = preload("res://combat/content/guokui.tres")
+## One seat, one threat share: the sweet bowl brings the salty one along through FoeDef.bodies.
+const DOUHUA = preload("res://combat/content/douhua.tres")
+const CHUNJUAN = preload("res://combat/content/chunjuan.tres")
+const TANGSANJIAO = preload("res://combat/content/tangsanjiao.tres")
+const ROUJIAMO = preload("res://combat/content/roujiamo.tres")
 const POOLS := {
-	&"morning": [[BUN, JIAO, STICK], [SOY, MILK]],
+	&"morning": [[BUN, JIAO, STICK, EGG, CHUNJUAN, TANGSANJIAO], [SOY, MILK, GUOKUI, DOUHUA, ROUJIAMO]],
 	&"mall": [[TEA, LASAGNA], [CHOCOLATE, ICE]],
 }
 const HP := [1., 1.5, 2.1, 2.8]
@@ -23,6 +30,10 @@ const GROWTH := 1.13
 const CENTER := 6.18
 const SPREAD := .5
 const WAVE_LIMIT := 4
+## Rolling and shield charges need a run-up. Narrow rooms still allow them, just less often.
+const RUNNERS: Array[StringName] = [&"egg", &"guokui"]
+## Never twice in one wave while anything else is left to pick.
+const ALONE: Array[StringName] = [&"lasagna", &"sweet_douhua", &"roujiamo"]
 enum Ground { OPEN = 1, NARROW = 2, ICE_TRACK = 4, BLADES = 8, SUCTION = 16 }
 
 
@@ -200,9 +211,11 @@ static func _pick(group: Array, wave: Wave, used: Dictionary, flags: int, rng: R
 			score -= .45
 		if flags & Ground.ICE_TRACK and foe.id == &"ice":
 			score += .7
+		if flags & Ground.NARROW and foe.id in RUNNERS:
+			score += .45
 		for prior in wave.foes:
 			if prior.id == foe.id:
-				score += 5. if foe.id != &"lasagna" else 10.
+				score += 10. if foe.id in ALONE else 5.
 		if score < best:
 			best = score
 			chosen = foe
@@ -215,5 +228,10 @@ func _for_party(base: Foe) -> Foe:
 	if not _scaled.has(base):
 		var scaled: Foe = base.duplicate()
 		scaled.max_hp = base.max_hp * HP[_players - 1]
+		# Companions with their own bar grow with the party too. Shared bars ignore this number.
+		# A fresh array: the duplicate still shares the original one.
+		var mates: Array[Foe] = []
+		mates.assign(base.bodies.map(_for_party))
+		scaled.bodies = mates
 		_scaled[base] = scaled
 	return _scaled[base]

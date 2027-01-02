@@ -39,7 +39,7 @@ func contact_active() -> bool:
 	return tumbling()
 
 
-## 晕着的时候随便打，但不会因为挨打提前醒。
+## 晕着的时候挨打不会提前醒。
 func _wear(impact: float) -> void:
 	if not dizzy():
 		super(impact)

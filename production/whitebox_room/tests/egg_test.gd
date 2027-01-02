@@ -83,7 +83,7 @@ func _bounces() -> void:
 			dizzy_at = i
 	kit.expect(turns.size() == 3, "正好弹三次（%d）" % turns.size())
 	kit.expect(turns.all(func(t: Array) -> bool: return t[0].bounce(t[1]).angle_to(t[2]) < 0.01), "每次都照镜面弹开")
-	kit.expect(top > 22.0 and top < 24.5, "最快约 24 m/s（%.1f）" % top)
+	kit.expect(top > 26.0 and top < 27.5, "最快约 27 m/s（%.1f）" % top)
 	kit.expect(far < 0.0, "始终在墙里（离墙最近 %.2f 米）" % -far)
 	kit.expect(dizzy_at > 0 and foe.run == null and foe.state == S.ROAM, "弹完停下晕住，之后恢复（第 %d 步晕）" % dizzy_at)
 	b.free()

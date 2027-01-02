@@ -1,0 +1,435 @@
+﻿声音,earshot 音源,音源种子,第几份录音,脚本种子,授权,录音作者与出处
+rou_leap_wind,bag/drop,2,3,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_leap_wind,gasp/breath,1,2,81383,CC0 1.0,jawbutch https://freesound.org/people/jawbutch/sounds/344415/
+rou_leap_wind,land/concrete,1,2,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+rou_leap_wind,paper/ball,0,1,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_leap_wind,paper/ball,2,1,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_leap_wind,sofa/sit,0,1,81383,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_leap_wind,step/leaves,1,3,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_leap_wind,step/mud,0,2,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_leap_wind,step/pebbles,1,7,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_leap_wind,whoosh/plank,0,1,81383,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-6-s1799.html
+rou_dive,bag/drop,2,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_dive,drain/gurgle,1,1,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/draining-a-bathtub-s0439.html
+rou_dive,land/concrete,1,2,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+rou_dive,splash/plunge,0,1,65884,CC0 1.0,dslrguide https://freesound.org/people/dslrguide/sounds/321490
+rou_dive,step/leaves,1,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_dive,step/mud,1,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_dive,step/puddle,0,2,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_dive,step/puddle,1,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_dive,step/puddle,2,4,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_dive,step/puddle,3,2,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_dive,straw/bubbles,0,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_dive,straw/bubbles,1,2,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rou_dive,straw/bubbles,2,1,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_dive,straw/bubbles,3,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_dive,water/plop,0,3,65884,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+rou_swim_loop,drain/gurgle,0,2,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/gurgling-sink-1-s1026.html
+rou_swim_loop,sofa/sit,0,1,67747,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_swim_loop,sofa/sit,1,1,67747,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_swim_loop,straw/bubbles,0,3,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_swim_loop,straw/bubbles,1,2,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rou_swim_loop,straw/bubbles,2,1,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_swim_loop,straw/bubbles,3,3,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_swim_loop,water/plop,0,3,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+rou_swim_loop,water/plop,1,1,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+rou_swim_loop,water/plop,2,2,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+rou_swim_loop,water/plop,3,3,67747,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+rou_swim_loop,whoosh/low,1,4,67747,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+rou_lurk_wind,drain/gurgle,1,1,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/draining-a-bathtub-s0439.html
+rou_lurk_wind,pot/boil,0,2,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/boiling-water-s0149.html
+rou_lurk_wind,straw/bubbles,0,3,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_lurk_wind,straw/bubbles,1,2,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+rou_lurk_wind,straw/bubbles,2,1,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_lurk_wind,straw/bubbles,3,3,26439,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+rou_lurk_wind,whoosh/low,1,4,26439,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+rou_breach,bag/drop,3,4,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_breach,hose/spray,0,1,38106,CC0 1.0,deleted_user_7146007 https://freesound.org/people/deleted_user_7146007/sounds/383714/
+rou_breach,land/concrete,0,1,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_breach,paper/ball,1,1,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_breach,splash/plunge,0,1,38106,CC0 1.0,dslrguide https://freesound.org/people/dslrguide/sounds/321490
+rou_breach,splash/plunge,1,2,38106,CC0 1.0,rombart https://freesound.org/people/rombart/sounds/186748
+rou_breach,step/puddle,0,2,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_breach,step/puddle,1,3,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_breach,step/puddle,2,4,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_breach,step/puddle,3,2,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_breach,step/twigs,2,1,38106,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_breach,whoosh/heavy,0,1,38106,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/558826
+rou_snap,book/shut,0,4,54370,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+rou_snap,book/shut,1,5,54370,CC0 1.0,zmobie https://freesound.org/people/zmobie/sounds/319809/
+rou_snap,knuckles/crack,0,1,54370,CC0 1.0,suspensiondigital https://freesound.org/people/suspensiondigital/sounds/389709/
+rou_snap,punch/body,1,7,54370,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_snap,punch/body,2,8,54370,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_snap,step/leaves,1,3,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_snap,step/mud,0,2,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_snap,step/mud,1,3,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_snap,step/puddle,0,2,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_snap,step/puddle,1,3,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_snap,step/puddle,2,4,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_snap,step/puddle,3,2,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_snap,step/twigs,1,2,54370,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_beach,bag/drop,1,1,3393,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rou_beach,book/shut,0,4,3393,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+rou_beach,heavy_drop/floor,0,3,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/fall-2-sheet-steel-bars-1-s1776.html
+rou_beach,land/concrete,0,1,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_beach,paper/ball,3,1,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_beach,punch/body,3,4,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/punch-6-s2461.html
+rou_beach,splash/plunge,2,1,3393,CC0 1.0,dslrguide https://freesound.org/people/dslrguide/sounds/321490
+rou_beach,step/mud,2,4,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_beach,step/puddle,0,2,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_beach,step/puddle,1,3,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_beach,step/puddle,2,4,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_beach,step/puddle,3,2,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_beach,step/twigs,1,2,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_beach,step/twigs,2,1,3393,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_flop_1,bag/drop,1,1,11811,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rou_flop_1,land/concrete,0,1,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_flop_1,paper/ball,1,1,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_flop_1,sofa/sit,0,1,11811,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_flop_1,step/mud,0,2,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_flop_1,step/puddle,0,2,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_1,step/puddle,1,3,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_1,step/puddle,2,4,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_1,step/twigs,1,2,11811,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_flop_2,bag/drop,2,3,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_flop_2,land/concrete,1,2,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+rou_flop_2,paper/ball,2,1,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_flop_2,sofa/sit,0,1,65561,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_flop_2,step/leaves,1,3,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_flop_2,step/mud,1,3,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_flop_2,step/mud,3,2,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_flop_2,step/puddle,0,2,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_2,step/puddle,1,3,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_2,step/puddle,2,4,65561,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_3,bag/drop,3,4,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_flop_3,land/concrete,0,1,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_flop_3,paper/ball,3,1,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_flop_3,sofa/sit,0,1,42031,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_flop_3,step/mud,2,4,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_flop_3,step/puddle,0,2,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_3,step/puddle,1,3,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_3,step/puddle,2,4,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_3,step/puddle,3,2,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_flop_3,step/twigs,2,1,42031,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_bite_wind,gasp/breath,0,1,60411,CC0 1.0,jawbutch https://freesound.org/people/jawbutch/sounds/344407/
+rou_bite_wind,leather/grab,1,1,60411,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rou_bite_wind,paper/ball,0,1,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_bite_wind,step/mud,0,2,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_bite_wind,step/mud,1,3,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_bite_wind,step/mud,2,4,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_bite_wind,step/pebbles,2,8,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_bite_wind,step/twigs,1,2,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_bite_wind,step/twigs,2,1,60411,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_bite_1,book/shut,0,4,32448,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+rou_bite_1,land/concrete,0,1,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_bite_1,paper/ball,0,1,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_bite_1,punch/body,1,7,32448,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_bite_1,step/mud,0,2,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_bite_1,step/pebbles,0,6,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_bite_1,step/puddle,1,3,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_bite_1,step/twigs,1,2,32448,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_bite_1,swish/fast,1,3,32448,CC0 1.0,qubodup https://freesound.org/people/qubodup/sounds/60007
+rou_bite_2,book/shut,1,5,79002,CC0 1.0,zmobie https://freesound.org/people/zmobie/sounds/319809/
+rou_bite_2,land/concrete,1,2,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+rou_bite_2,paper/ball,1,1,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_bite_2,punch/body,2,8,79002,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_bite_2,step/leaves,1,3,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_bite_2,step/mud,1,3,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_bite_2,step/pebbles,1,7,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_bite_2,step/puddle,3,2,79002,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_bite_2,swish/fast,2,1,79002,CC0 1.0,zapsplat.com https://freesound.org/people/zapsplat.com/sounds/719637
+rou_chomp_1,book/shut,1,5,64687,CC0 1.0,zmobie https://freesound.org/people/zmobie/sounds/319809/
+rou_chomp_1,punch/body,0,6,64687,CC0 1.0,rcroller https://freesound.org/people/rcroller/sounds/424144/
+rou_chomp_1,punch/body,2,8,64687,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_chomp_1,sofa/sit,0,1,64687,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_chomp_1,step/leaves,1,3,64687,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_chomp_1,step/mud,1,3,64687,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_chomp_1,step/puddle,1,3,64687,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_chomp_1,step/puddle,3,2,64687,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_chomp_2,book/shut,0,4,9461,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+rou_chomp_2,punch/body,2,8,9461,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_chomp_2,punch/body,3,4,9461,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/punch-6-s2461.html
+rou_chomp_2,sofa/sit,0,1,9461,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_chomp_2,step/mud,2,4,9461,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_chomp_2,step/puddle,1,3,9461,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_chomp_2,step/puddle,2,4,9461,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_chomp_2,step/twigs,2,1,9461,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_hurt_1,bag/drop,1,1,84030,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rou_hurt_1,land/concrete,0,1,84030,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_hurt_1,paper/ball,0,1,84030,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_hurt_1,sofa/sit,0,1,84030,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_hurt_1,step/mud,1,3,84030,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_hurt_1,step/twigs,1,2,84030,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_hurt_2,bag/drop,2,3,33668,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_hurt_2,land/concrete,1,2,33668,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+rou_hurt_2,paper/ball,1,1,33668,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_hurt_2,sofa/sit,0,1,33668,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_hurt_2,step/leaves,1,3,33668,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_hurt_2,step/mud,2,4,33668,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_hurt_3,bag/drop,3,4,65394,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_hurt_3,land/concrete,0,1,65394,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_hurt_3,paper/ball,2,1,65394,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_hurt_3,sofa/sit,0,1,65394,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_hurt_3,step/mud,3,2,65394,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_hurt_3,step/twigs,2,1,65394,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_down,bag/drop,1,1,60135,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+rou_down,bag/drop,2,3,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+rou_down,book/shut,0,4,60135,CC0 1.0,j1987 https://freesound.org/people/j1987/sounds/573198/
+rou_down,land/concrete,0,1,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+rou_down,paper/ball,0,1,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/ball-paper-1-s1220.html
+rou_down,punch/body,1,7,60135,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+rou_down,sofa/sit,0,1,60135,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+rou_down,step/leaves,1,3,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_down,step/leaves,3,2,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+rou_down,step/mud,0,2,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_down,step/mud,1,3,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_down,step/mud,2,4,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_down,step/mud,3,2,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+rou_down,step/pebbles,1,7,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_down,step/pebbles,2,8,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_down,step/pebbles,3,9,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+rou_down,step/puddle,1,3,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+rou_down,step/twigs,1,2,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+rou_down,step/twigs,2,1,60135,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_wind,crisp_packet/rustle,0,1,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_wind,door/creak,0,1,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/creaking-door-2-s3205.html
+juan_wind,leather/grab,0,2,66883,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_wind,leather/grab,1,1,66883,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_wind,sofa/sit,0,1,66883,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_wind,step/leaves,1,3,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_wind,step/leaves,3,2,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_wind,step/mud,3,2,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_wind,step/pebbles,0,6,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_wind,step/pebbles,2,8,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_wind,step/twigs,1,2,66883,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_whirl,cloth/flag,0,2,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+juan_whirl,cloth/rustle,0,3,10321,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_whirl,land/concrete,1,2,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+juan_whirl,step/leaves,1,3,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_whirl,step/leaves,3,2,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_whirl,step/pebbles,1,7,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_whirl,whip/swish,1,1,10321,CC0 1.0,blukotek https://freesound.org/people/blukotek/sounds/254871
+juan_whirl,whoosh/rope,0,1,10321,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-4-s1796.html
+juan_whirl_loop,broom/sweep,0,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/straw-broom-s0163.html
+juan_whirl_loop,broom/sweep,1,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/straw-broom-s0163.html
+juan_whirl_loop,broom/sweep,2,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/straw-broom-s0163.html
+juan_whirl_loop,broom/sweep,3,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/straw-broom-s0163.html
+juan_whirl_loop,cloth/flag,0,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+juan_whirl_loop,cloth/flag,1,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+juan_whirl_loop,cloth/flag,2,3,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-2-s1788.html
+juan_whirl_loop,cloth/flag,3,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+juan_whirl_loop,cloth/rustle,0,3,2867,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_whirl_loop,cloth/rustle,1,1,2867,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_whirl_loop,cloth/rustle,2,2,2867,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_whirl_loop,crisp_packet/rustle,0,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_whirl_loop,sofa/sit,0,1,2867,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_whirl_loop,step/leaves,1,3,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_whirl_loop,step/leaves,3,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_whirl_loop,step/mud,1,3,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_whirl_loop,step/mud,2,4,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_whirl_loop,step/mud,3,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_whirl_loop,step/pebbles,0,6,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_whirl_loop,step/pebbles,1,7,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_whirl_loop,step/pebbles,2,8,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_whirl_loop,step/pebbles,3,9,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_whirl_loop,step/twigs,1,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_whirl_loop,whoosh/rope,0,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-4-s1796.html
+juan_whirl_loop,whoosh/rope,1,2,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whoosh-3-s1795.html
+juan_whirl_loop,whoosh/spin,0,1,2867,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/boomerang-or-stick-passage-s2032.html
+juan_lash_1,cloth/flag,1,1,28171,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+juan_lash_1,cloth/flag,2,3,28171,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-2-s1788.html
+juan_lash_1,cloth/rustle,1,1,28171,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_lash_1,punch/body,1,7,28171,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+juan_lash_1,step/leaves,1,3,28171,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_lash_1,step/puddle,1,3,28171,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/shoes-in-the-water-s0690.html
+juan_lash_1,whip/crack,1,2,28171,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whip-crack-3-s2951.html
+juan_lash_2,cloth/flag,2,3,34097,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-2-s1788.html
+juan_lash_2,cloth/rustle,2,2,34097,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_lash_2,crisp_packet/rustle,0,1,34097,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_lash_2,punch/body,2,8,34097,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+juan_lash_2,step/mud,1,3,34097,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_lash_2,whip/crack,3,2,34097,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/whip-crack-3-s2951.html
+juan_stop,apple/bite,0,1,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+juan_stop,apple/bite,1,2,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+juan_stop,bag/drop,3,4,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+juan_stop,cloth/flag,1,1,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+juan_stop,cloth/rustle,1,1,2187,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_stop,ice_skate/glide,0,1,2187,CC0 1.0,Rehanjo https://freesound.org/people/Rehanjo/sounds/593623/
+juan_stop,land/concrete,0,1,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+juan_stop,land/concrete,1,2,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+juan_stop,step/mud,0,2,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_stop,step/mud,2,4,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_stop,step/mud,3,2,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_stop,step/pebbles,0,6,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_stop,step/pebbles,1,7,2187,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_reel,bag/drop,2,3,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+juan_reel,cloth/flag,0,2,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-4-s1790.html
+juan_reel,cloth/flag,1,1,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+juan_reel,cloth/flag,2,3,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-2-s1788.html
+juan_reel,cloth/rustle,0,3,86188,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_reel,cloth/rustle,1,1,86188,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_reel,cloth/rustle,2,2,86188,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_reel,crisp_packet/rustle,0,1,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_reel,land/concrete,0,1,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+juan_reel,land/concrete,1,2,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-1-s1835.html
+juan_reel,leather/grab,0,2,86188,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_reel,leather/grab,1,1,86188,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_reel,step/leaves,1,3,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_reel,step/leaves,3,2,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_reel,step/pebbles,0,6,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_reel,step/pebbles,1,7,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_reel,step/pebbles,2,8,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-gravels-s0510.html
+juan_reel,step/twigs,1,2,86188,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_hurt_1,bag/drop,1,1,67758,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_hurt_1,crisp_packet/rustle,0,1,67758,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_hurt_1,sofa/sit,0,1,67758,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_hurt_1,step/leaves,1,3,67758,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_hurt_1,step/mud,1,3,67758,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_hurt_1,step/twigs,1,2,67758,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_hurt_2,bag/drop,2,3,15860,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+juan_hurt_2,crisp_packet/rustle,0,1,15860,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_hurt_2,sofa/sit,0,1,15860,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_hurt_2,step/leaves,1,3,15860,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_hurt_2,step/leaves,3,2,15860,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_hurt_2,step/mud,2,4,15860,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_hurt_3,bag/drop,3,4,7938,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+juan_hurt_3,sofa/sit,0,1,7938,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_hurt_3,step/leaves,3,2,7938,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_hurt_3,step/mud,3,2,7938,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_hurt_3,step/twigs,1,2,7938,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_hurt_3,step/twigs,2,1,7938,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_down,apple/bite,0,1,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+juan_down,apple/bite,1,2,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/eat-a-rusk-s0407.html
+juan_down,bag/drop,1,1,99942,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_down,bag/drop,3,4,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+juan_down,cloth/flag,1,1,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/flag-6-s1792.html
+juan_down,cloth/rustle,1,1,99942,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+juan_down,crisp_packet/rustle,0,1,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html
+juan_down,land/concrete,0,1,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/jumping-on-concrete-2-s1836.html
+juan_down,sofa/sit,0,1,99942,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+juan_down,step/leaves,1,3,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_down,step/leaves,3,2,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/feet-in-leaves-2-s2889.html
+juan_down,step/mud,0,2,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_down,step/mud,1,3,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_down,step/mud,2,4,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_down,step/mud,3,2,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+juan_down,step/twigs,1,2,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+juan_down,step/twigs,2,1,99942,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+tang_wind,floor/creak,0,2,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/squeaking-parquet-2-s3052.html
+tang_wind,gasp/breath,2,3,4208,CC0 1.0,jayfrosting https://freesound.org/people/jayfrosting/sounds/333396/
+tang_wind,leather/grab,0,2,4208,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_wind,leather/grab,1,1,4208,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_wind,pot/boil,0,2,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/boiling-water-s0149.html
+tang_wind,sofa/sit,0,1,4208,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_wind,step/mud,0,2,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_wind,step/mud,2,4,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_wind,step/mud,3,2,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_wind,straw/bubbles,0,3,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_wind,straw/bubbles,1,2,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+tang_wind,straw/bubbles,2,1,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_wind,straw/bubbles,3,3,4208,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_squirt_1,blow/puff,0,1,80511,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+tang_squirt_1,leather/grab,0,2,80511,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_squirt_1,sofa/sit,0,1,80511,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_squirt_1,step/mud,0,2,80511,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_1,step/mud,1,3,80511,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_1,water/plop,0,3,80511,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_squirt_1,water/sizzle,0,1,80511,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_squirt_2,blow/puff,1,1,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+tang_squirt_2,leather/grab,1,1,9029,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_squirt_2,sofa/sit,0,1,9029,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_squirt_2,step/mud,1,3,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_2,step/mud,2,4,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_2,step/mud,3,2,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_2,water/plop,1,1,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_squirt_2,water/sizzle,1,1,9029,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_squirt_3,blow/puff,2,1,79539,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+tang_squirt_3,leather/grab,0,2,79539,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_squirt_3,sofa/sit,0,1,79539,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_squirt_3,step/mud,2,4,79539,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_3,step/mud,3,2,79539,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_squirt_3,water/plop,2,2,79539,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+tang_squirt_3,water/sizzle,2,1,79539,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_glob_loop,pan/sizzle,0,1,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/frying-pan-3-s0145.html
+tang_glob_loop,pot/boil,0,2,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/boiling-water-s0149.html
+tang_glob_loop,step/mud,0,2,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_glob_loop,step/mud,1,3,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_glob_loop,step/mud,2,4,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_glob_loop,step/mud,3,2,53542,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_glob_loop,whoosh/low,1,4,53542,CC0 1.0,Capashen https://freesound.org/people/Capashen/sounds/118934
+tang_meet,bag/drop,2,3,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+tang_meet,step/mud,0,2,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_meet,step/mud,1,3,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_meet,step/mud,2,4,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_meet,step/mud,3,2,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_meet,water/plop,0,3,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_meet,water/plop,1,1,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_meet,water/sizzle,0,1,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_meet,water/sizzle,2,1,83296,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_land_1,step/mud,0,2,85192,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_1,step/mud,1,3,85192,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_1,water/plop,0,3,85192,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_land_1,water/plop,1,1,85192,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_land_1,water/sizzle,0,1,85192,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_land_2,step/mud,1,3,56850,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_2,step/mud,2,4,56850,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_2,water/plop,1,1,56850,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_land_2,water/plop,2,2,56850,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+tang_land_2,water/sizzle,1,1,56850,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_land_3,step/mud,2,4,46244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_3,step/mud,3,2,46244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_land_3,water/plop,2,2,46244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+tang_land_3,water/plop,3,3,46244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_land_3,water/sizzle,2,1,46244,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_hit_1,punch/body,0,6,46139,CC0 1.0,rcroller https://freesound.org/people/rcroller/sounds/424144/
+tang_hit_1,step/mud,0,2,46139,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hit_1,step/mud,1,3,46139,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hit_1,water/plop,0,3,46139,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_hit_1,water/sizzle,1,1,46139,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_hit_2,punch/body,2,8,46401,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+tang_hit_2,step/mud,1,3,46401,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hit_2,step/mud,2,4,46401,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hit_2,water/plop,1,1,46401,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_hit_2,water/sizzle,2,1,46401,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_sag,blow/puff,1,1,24613,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+tang_sag,leather/grab,0,2,24613,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_sag,sigh/person,0,1,24613,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/sigh-by-the-mouth-s1405.html
+tang_sag,sofa/sit,0,1,24613,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_sag,step/mud,0,2,24613,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_sag,step/mud,2,4,24613,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_sag,step/mud,3,2,24613,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hurt_1,bag/drop,1,1,76587,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_hurt_1,leather/grab,0,2,76587,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_hurt_1,punch/body,1,7,76587,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+tang_hurt_1,sofa/sit,0,1,76587,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_hurt_1,step/mud,0,2,76587,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hurt_1,water/plop,0,3,76587,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_hurt_2,bag/drop,2,3,56017,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+tang_hurt_2,leather/grab,1,1,56017,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_hurt_2,punch/body,2,8,56017,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/503277/
+tang_hurt_2,sofa/sit,0,1,56017,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_hurt_2,step/mud,1,3,56017,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hurt_2,step/mud,3,2,56017,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hurt_2,water/plop,1,1,56017,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_hurt_3,bag/drop,3,4,69991,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+tang_hurt_3,leather/grab,0,2,69991,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_hurt_3,punch/body,3,4,69991,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/punch-6-s2461.html
+tang_hurt_3,sofa/sit,0,1,69991,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_hurt_3,step/mud,2,4,69991,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_hurt_3,water/plop,2,2,69991,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-2-s3428.html
+tang_down,bag/drop,2,3,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+tang_down,blow/puff,0,1,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/blow-hard-1-s1602.html
+tang_down,leather/grab,0,2,78485,CC0 1.0,Kenney (kenney.nl) https://kenney.nl/assets/rpg-audio
+tang_down,sofa/sit,0,1,78485,CC0 1.0,Kinoton https://freesound.org/people/Kinoton/sounds/397847/
+tang_down,step/mud,0,2,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_down,step/mud,1,3,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_down,step/mud,2,4,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_down,step/mud,3,2,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/steps-in-the-mud-s0495.html
+tang_down,straw/bubbles,0,3,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_down,straw/bubbles,1,2,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubble-2-s0183.html
+tang_down,straw/bubbles,2,1,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_down,straw/bubbles,3,3,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-bubbles-s0150.html
+tang_down,water/plop,0,3,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-3-s3429.html
+tang_down,water/plop,1,1,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/water-blop-1-s3427.html
+tang_down,water/sizzle,1,1,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html
+tang_down,water/sizzle,3,1,78485,CC0 1.0,BigSoundBank (bigsoundbank.com) https://bigsoundbank.com/quenching-cooling-1-s1694.html

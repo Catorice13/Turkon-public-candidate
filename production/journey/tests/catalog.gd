@@ -9,7 +9,7 @@ const VARIANTS := {
 	&"mall": [0, 1, 2, 6, 7, 8, 15, 16, 17, 18, 19, 20],
 }
 const FOES := {
-	&"morning": [&"bun", &"jiao", &"soy", &"stick", &"milk"],
+	&"morning": [&"bun", &"jiao", &"soy", &"stick", &"milk", &"egg", &"guokui", &"sweet_douhua", &"chunjuan", &"tangsanjiao", &"roujiamo"],
 	&"mall": [&"chocolate", &"ice", &"tea", &"lasagna"],
 }
 const EVENTS := {&"morning": [&"catch", &"shadow", &"bun"], &"mall": [&"slots", &"pickup"]}

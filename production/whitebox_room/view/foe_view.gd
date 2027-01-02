@@ -18,6 +18,9 @@ const Sushi = preload("foes/sushi.gd")
 const Egg = preload("foes/egg.gd")
 const Guokui = preload("foes/guokui.gd")
 const Douhua = preload("foes/douhua.gd")
+const Roujiamo = preload("foes/roujiamo.gd")
+const Chunjuan = preload("foes/chunjuan.gd")
+const Tangsanjiao = preload("foes/tangsanjiao.gd")
 const Beam = preload("beam_view.gd")
 const Edge = preload("foe_edge.gd")
 const WARNING = preload("warning.gdshader")
@@ -78,6 +81,12 @@ func setup(target: Foe) -> void:
 		_actor = Guokui.new()
 	elif key == &"sweet_douhua" or key == &"salty_douhua":
 		_actor = Douhua.new(key)
+	elif key == &"roujiamo":
+		_actor = Roujiamo.new()
+	elif key == &"chunjuan":
+		_actor = Chunjuan.new()
+	elif key == &"tangsanjiao":
+		_actor = Tangsanjiao.new()
 	elif Sushi.COLORS.has(key):
 		_actor = Sushi.new(key)
 	elif key in [&"lasagna", &"ice"]:

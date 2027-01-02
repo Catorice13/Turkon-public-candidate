@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="RoujiamoDef" format=3]
+
+[ext_resource type="Script" path="res://combat/data/roujiamo_def.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/action_def.gd" id="2"]
+[ext_resource type="Script" path="res://combat/data/strike_def.gd" id="3"]
+[ext_resource type="Script" path="res://combat/foes/roujiamo.gd" id="4"]
+[ext_resource type="Script" path="res://combat/data/segment_def.gd" id="5"]
+
+[sub_resource type="Resource" id="Gulp"]
+script = ExtResource("3")
+shape = 2
+open_tick = 61
+close_tick = 65
+reach = 1.3
+damage = 20.0
+knockback = 0.9
+
+[sub_resource type="Resource" id="Leap"]
+script = ExtResource("2")
+id = &"leap"
+label = "潜跃"
+gesture = "vault"
+strikes = Array[ExtResource("3")]([SubResource("Gulp")])
+commit_tick = 30
+total_ticks = 208
+lunge = 0.9
+lunge_from = 9
+lunge_ticks = 20
+
+[sub_resource type="Resource" id="BiteOne"]
+script = ExtResource("3")
+shape = 4
+open_tick = 27
+close_tick = 33
+reach = 1.15
+width = 1.1
+damage = 11.0
+knockback = 0.35
+
+[sub_resource type="Resource" id="BiteTwo"]
+script = ExtResource("3")
+shape = 4
+open_tick = 54
+close_tick = 60
+reach = 1.15
+width = 1.1
+damage = 11.0
+knockback = 0.45
+
+[sub_resource type="Resource" id="Ready"]
+script = ExtResource("5")
+gesture = "thrust"
+
+[sub_resource type="Resource" id="Lunge1"]
+script = ExtResource("5")
+from_tick = 26
+gesture = "thrust"
+travel = 1.4
+travel_ticks = 11
+ease_out = 1.7
+
+[sub_resource type="Resource" id="Turn"]
+script = ExtResource("5")
+from_tick = 37
+gesture = "thrust"
+
+[sub_resource type="Resource" id="Lunge2"]
+script = ExtResource("5")
+from_tick = 53
+gesture = "thrust"
+travel = 1.4
+travel_ticks = 11
+ease_out = 1.7
+
+[sub_resource type="Resource" id="Settle"]
+script = ExtResource("5")
+from_tick = 64
+gesture = "thrust"
+
+[sub_resource type="Resource" id="Bite"]
+script = ExtResource("2")
+id = &"bite"
+label = "连咬"
+gesture = "thrust"
+strikes = Array[ExtResource("3")]([SubResource("BiteOne"), SubResource("BiteTwo")])
+segments = Array[ExtResource("5")]([SubResource("Ready"), SubResource("Lunge1"), SubResource("Turn"), SubResource("Lunge2"), SubResource("Settle")])
+commit_tick = 26
+total_ticks = 96
+lunge = 0.0
+
+[resource]
+script = ExtResource("1")
+behavior = ExtResource("4")
+id = &"roujiamo"
+look = &"roujiamo"
+label = "潜水肉夹馍"
+description = "别人夹肉，它夹人。早市地上的积水再浅，它也能一头扎进去，只留一张倒着游的影子。"
+effect = "扎进水镜以后打不着它，只看得见倒影跟着你游，停下来张嘴的地方就是它要冲出来的地方。一口咬空会摔在岸上，肚皮朝天扑腾一阵。在岸上会连扑两口。"
+role = "brawler"
+max_hp = 118.0
+radius = 0.55
+weight = 1.7
+poise = 4.5
+speed = 1.9
+stagger_ticks = 30
+attacks = Array[ExtResource("2")]([SubResource("Leap"), SubResource("Bite")])
+attack_range = 9.0
+keep_range = Vector2(1.1, 1.9)
+rest_ticks = Vector2i(44, 76)
+steady_ticks = 110

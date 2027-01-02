@@ -14,6 +14,14 @@ one enemy enemy_test &
 one egg egg_test &
 one guokui guokui_test &
 one douhua douhua_test &
+one roujiamo roujiamo_test &
+one chunjuan chunjuan_test &
+one more-duel more_duel_test &
+one tangsanjiao tangsanjiao_test &
+one foe-sound-egg foe_sound_test egg &
+one foe-sound-guokui foe_sound_test guokui &
+one foe-sound-douhua foe_sound_test douhua &
+one foe-sound-more foe_sound_test roujiamo chunjuan tangsanjiao &
 one qingtuan qingtuan_test &
 one goo goo_test &
 one bowl bowl_test &

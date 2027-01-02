@@ -18,6 +18,8 @@ func _initialize() -> void:
 		for pool in groups:
 			for foe in pool:
 				original[foe.id] = foe.max_hp
+				for mate in foe.bodies:
+					original[mate.id] = mate.max_hp
 	_sample()
 	await _narrow_spawn()
 	await _floor(33, 1)
@@ -112,8 +114,15 @@ func _verify(pack: Director.Pack, theme: StringName, k: int, s: int) -> void:
 				blockers += 1
 			if foe.id not in FloorFoes.FOES[theme] or tier == 0:
 				bad.get_or_add("跨主题或掉金未登记", s)
+			for mate in foe.bodies:
+				if not is_equal_approx(mate.max_hp, original[mate.id] * [1., 1.5, 2.1, 2.8][k]):
+					bad.get_or_add("同伴血量没跟着缩放", s)
 			if not is_equal_approx(foe.max_hp, original[foe.id] * [1., 1.5, 2.1, 2.8][k]):
 				bad.get_or_add("血量重复缩放", s)
+		if wave.foes.filter(func(foe): return foe.id == &"roujiamo").size() > 1:
+			bad.get_or_add("同波两只肉夹馍", s)
+		if wave.foes.filter(func(foe): return foe.id == &"sweet_douhua").size() > 1:
+			bad.get_or_add("同波两对豆花", s)
 		if blockers > 1:
 			bad.get_or_add("同波多次封路", s)
 	if count != pack.count or cost != pack.quarters:
@@ -230,7 +239,8 @@ func _floor(s: int, seats: int, down := false) -> void:
 				if e.kind != &"foe_enter":
 					continue
 				var foe: Kit.Battle.Foe = e.foe
-				emitted += 1
+				# A companion body belongs to its leader's seat.
+				emitted += int(Director.tier(foe.def.id) > 0)
 				if not arena.contains(foe.position) or not arena.spot_is_clear(foe.position, foe.radius()):
 					bad.get_or_add("出生压墙", [s, index, foe.position])
 				for other in run.battle.foes:

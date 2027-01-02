@@ -21,14 +21,29 @@ func join(lead: Node3D) -> void:
 	pair = Pair.new(lead, self)
 	lead.pair = pair
 	var best := Vector3.ZERO
+	var most := -INF
 	for turn: float in SIDES:
 		var way := Vector3.BACK.rotated(Vector3.UP, turn) * APART
 		var hit := KinematicCollision3D.new()
 		var free := hit.get_travel() if test_move(global_transform, way, hit) else way
 		free.y = 0.0
-		if free.length() > best.length() + 0.05:
+		free *= 0.97
+		# 墙让出的地方越大越好，但不能压着同一波别的敌人，也别贴到玩家脸上。
+		var worth := free.length() - (10.0 if _crowded(global_position + free) else 0.0)
+		if worth > most + 0.05:
+			most = worth
 			best = free
-	global_position += best * 0.97
+	global_position += best
+
+
+func _crowded(at: Vector3) -> bool:
+	for other in battle.foes:
+		if other != self and other.alive() and at.distance_to(other.global_position) < radius() + other.radius() + 0.05:
+			return true
+	for fighter in battle.fighters:
+		if fighter.alive() and at.distance_to(fighter.global_position) < radius() + fighter.radius() + 1.5:
+			return true
+	return false
 
 
 func move(id: StringName) -> AttackRun.ActionDef:

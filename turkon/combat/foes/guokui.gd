@@ -18,6 +18,9 @@ var planted := 0
 var reeling := false
 ## 这次冲锋冲了几步，零是没在冲。画面也读它。
 var rushed := 0
+## 盾碎以后连着撞了几下；大于零就是正站着喘气，还要喘几步。
+var butts := 0
+var winded := 0
 
 ## 刚刚这一下是不是被盾挡下的。冰冻紧跟在命中后面，靠它认该冻盾还是冻本体。
 var _stopped := false
@@ -45,6 +48,11 @@ func second_bar() -> float:
 
 func charging() -> bool:
 	return rushed > 0
+
+
+## 冲锋撞停以后原地发晕。
+func dazed() -> bool:
+	return run != null and run.def.id == &"charge" and run.clock > run.def.last_close()
 
 
 func armored() -> bool:
@@ -118,6 +126,14 @@ func _reel() -> void:
 	_enter(State.STAGGER)
 
 
+## 被打断、冻住，连撞从头数。
+func _enter(next: State) -> void:
+	super(next)
+	if next == State.STAGGER:
+		butts = 0
+		winded = 0
+
+
 func _brace() -> void:
 	super()
 	if reeling:
@@ -133,6 +149,8 @@ func freeze() -> void:
 		plate_ice = def.plate_ice_ticks if has_plate() else 0
 		return
 	if not charging():
+		butts = 0
+		winded = 0
 		super()
 		return
 	frozen = 240
@@ -169,6 +187,9 @@ func _roam() -> Vector3:
 		return Vector3.ZERO
 	if has_plate():
 		return super()
+	if winded > 0:
+		winded -= 1
+		return Vector3.ZERO
 	# 头槌够不着就先追上去。
 	var prey: Node3D = battle.nearest_fighter(global_position)
 	if prey == null or global_position.distance_to(prey.global_position) > def.bare_reach:
@@ -192,6 +213,20 @@ func _rest_up() -> void:
 	super()
 	if not has_plate():
 		rest = battle.rng.randi_range(def.bare_rest.x, def.bare_rest.y)
+
+
+## 撞完一下。连撞够数就站着喘，喘完马上能接着追。
+func recover() -> void:
+	var butted := run != null and run.def.id == &"butt"
+	super()
+	if not butted:
+		return
+	butts += 1
+	if butts >= def.bare_streak:
+		butts = 0
+		winded = def.winded_ticks
+		rest = 2
+		battle.note(&"winded", {"foe": self, "at": global_position})
 
 
 # --- 出招 ---------------------------------------------------------------

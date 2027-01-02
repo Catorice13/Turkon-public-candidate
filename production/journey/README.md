@@ -62,7 +62,7 @@
 | [便当](../../turkon/journey/departure.gd) | 追画人、武器、食材、酱四个稳定 ID。`begin/change` 只改草案，`submit` 锁定一次，首层揭幕后 `arrived` 才写 `user://journey_bento.cfg`。失效格需补选，取消不发物。不是局次快照、永久进度或解锁池。 |
 | [启程](journey.gd) | 暂用纸本菜单、实时预览和蒸笼遮幕代替正式庭院、越框递盒与变身。默认木叶，织丝者仅为试型外观；法棍、紫糯玉米、百货四件食材、四种酱头槽可选。常规为占位，未做难度、独立角色技能和多人选择。 |
 | [局内](floor.gd) | 复用 `connected.gd`、`DungeonSession`、`DeviceInput` 和原 60 Hz 规则。`Pantry.fit` 与 `triggers.hold` 仅开局一次。银龙只跟随，不占席、不发弹、不结算；特殊过场暂隐，落点重聚。未接自动战斗、跨障碍寻路与正式同行演出。木叶三招粗版和白盒快捷键不开放。 |
-| [普通战斗](encounters.gd) | 按实际图纸种子、层、房号与地块主题生成，普通敌生命按开局席数在本层副本上缩放，不改样板资源。早市肉包、水饺、豆浆、油条、鲜奶；百货巧克力、冰淇淋、[猪猪奶茶 R2](../enemies/mall_four/tea/tea.gd)、千层面。预热含首战备选，不保证单局全见。 |
+| [普通战斗](encounters.gd) | 按实际图纸种子、层、房号与地块主题生成，普通敌生命按开局席数在本层副本上缩放，不改样板资源。早市肉包、水饺、豆浆、油条、鲜奶、茶叶蛋、锅盔、甜咸豆花（一对占一个名额、一份威胁和一份金币，同一波不出两对）、潜水肉夹馍（同一波最多一只）、旋风春卷、烫嘴糖三角（窄房里茶叶蛋和锅盔少见）；百货巧克力、冰淇淋、[猪猪奶茶 R2](../enemies/mall_four/tea/tea.gd)、千层面。预热含首战备选，不保证单局全见。 |
 | 关卡与退出 | 首层奇数种子早市在前、百货电梯回井，偶数反序、早市雾渡回船厅。后续层暂沿用主题顺序。旧热汤和两波队长仍占位。沿用首领清场出口换层；地牢和事件共用 `FloorSession.check_wipe`，`on_wipe` 只在整合局接管归厅，老样板照常重启。 |
 | [显示偏好](../../turkon/journey/display.gd) | `user://journey_display.cfg` 独立存不限、60、90、144、240、300 与垂直同步；同步开启时还可能受刷新率限制。未改规则时钟，非实测帧率承诺。 |
 
@@ -78,6 +78,7 @@
 
 ```powershell
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/journey/tests/threat.gd
+../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/journey/tests/newcomers.gd
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/room_layouts/tests/bridge.gd -- morning seed=78 crew=4 cold
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/room_layouts/tests/tides.gd -- morning seed=55 crew=4 cold
 ../Godot_v4.7.2-stable_win64_console.exe --headless --path turkon --fixed-fps 60 -s ../production/dungeon_floor/tests/rules_test.gd

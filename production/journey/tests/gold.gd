@@ -72,6 +72,10 @@ func _fight(plot: int) -> void:
 			for foe in host.foes:
 				if foe.def.practice:
 					continue
+				if Floor.Encounters.tier(foe.def.id) == 0:
+					# A companion body shares its leader's seat and its roll.
+					foe.hp = 0.
+					continue
 				var roll := loot._roll(room, &"enemy", Vector2i(wave - 1, members))
 				expected += Loot.enemy_amount(foe.def.id, roll)
 				foe.hp = 0.
