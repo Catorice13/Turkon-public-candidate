@@ -64,6 +64,9 @@ func resolve_props(battle: Battle) -> void:
 			var shot: Battle.Shot = event.shot
 			var end := shot.at + shot.flight.normalized() * shot.def.radius
 			_impact(end, shot.flight.normalized(), battle.ticks, shot.owner)
+		elif event.kind == &"wall_bounce" and event.shot.team == &"crew":
+			# 折回去之前也结实撞了一下。
+			_impact(event.wall, event.way, battle.ticks, event.shot.owner)
 	for beam in battle.beams:
 		if beam.blocked and beam.run.owner.team == &"crew":
 			_impact(beam.to, beam.from.direction_to(beam.to), battle.ticks, beam.run.owner)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tea_egg"
+label = "咕噜咕噜茶叶蛋"
+description = "咕噜咕噜弹丸"
+hint = "闪避后，下一次武器攻击发射的弹幕全部穿透 +1、反弹 +1。冷却 3 秒。"
+tier = "普通"
+taste = 16
+on = &"dodge"
+per_weapon = false
+wait_ticks = 180
+effect = &"prime"
+gift_pierce = 1
+gift_bounce = 1

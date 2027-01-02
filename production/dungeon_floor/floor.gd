@@ -171,7 +171,7 @@ func _enter() -> void:
 
 
 func _warm_sources() -> Array:
-	return [WEAPONS, Items.ALL, theme]
+	return [WEAPONS, Items.ALL, EARLY_ITEMS, theme]
 
 
 ## 主题、武器、道具的数据里提到的一切，加上刚搭好的场景里每种材质，都先画一遍。以前画过的不再重复。

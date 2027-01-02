@@ -57,6 +57,11 @@ func restart() -> void:
 	_shares.clear()
 
 
+## 这次触发没派上用场，间隔不算。
+func hand_back() -> void:
+	_ready.clear()
+
+
 func roll() -> bool:
 	return rule.chance >= 1.0 or _rng.randf() < rule.chance
 

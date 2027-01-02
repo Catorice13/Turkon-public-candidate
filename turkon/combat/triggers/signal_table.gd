@@ -26,5 +26,6 @@ static var table := {
 	&"wounded": RESULT,      ## 受击并且受伤
 	&"self_hurt": RESULT,    ## 自己烧血
 	&"healed": RESULT,       ## 真的回了血
+	&"revived": RESULT,      ## 倒下后自己站起来。队友救起、换层站起、重开都不算
 	&"kill_reward": REWARD,  ## 击杀奖励
 }

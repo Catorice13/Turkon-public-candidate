@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spring_roll"
+label = "飓风春卷"
+description = "击碎风卷残云"
+hint = "近战武器命中敌人时，20% 概率以自己为中心旋转挥砍一圈，造成主武器基础伤害的 150%。一次出手只判一次。"
+tier = "稀有"
+taste = 16
+on = &"hit"
+need = 5
+ban = 136
+chance = 0.2
+once = true
+effect = &"wheel"
+value = 1.5
+radius = 2.2
+knockback = 0.3

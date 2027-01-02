@@ -18,6 +18,8 @@ uniform float broken = 0.0;
 uniform float clock = 0.0;
 // 浪尖自己发多少光。
 uniform float gleam = 0.18;
+// 1 是稠的汤汁：不反光，自己透一点亮，浪尖上浮着一块块豆花。
+uniform float milky = 0.0;
 // 从正 X 方向起每隔一份角度量一次到墙有多远，墙后面的一段不画。
 uniform float open[96];
 
@@ -69,9 +71,17 @@ void fragment() {
 	float line = harm * (1.0 - smoothstep(0.045, 0.062, from_edge));
 	vec3 water = mix(deep, clear, smoothstep(0.1, 1.0, high));
 	water = mix(water, ink, harm * 0.45 * (1.0 - smoothstep(0.15, 0.75, high)));
+	if (milky > 0.0) {
+		// 一绺绺顺着浪卷上来的笔毛，和浮在上面的豆花块。
+		float along = turn / 96.0 * TAU * radius;
+		float hair = grain(vec2(along * 5.0, across * 1.3 - clock * 3.0)) * 0.6 + grain(vec2(along * 13.0, across * 3.0 - clock * 5.0)) * 0.4;
+		water = mix(water, ink, smoothstep(0.58, 0.80, hair) * 0.45 * milky);
+		float lump = smoothstep(0.60, 0.68, grain(vec2(along * 2.6 + 3.0, across * 3.0 - clock * 1.1))) * smoothstep(0.25, 0.6, high);
+		crest = max(crest, lump * milky);
+	}
 	ALBEDO = mix(mix(water, foam, crest), ink, line);
-	EMISSION = foam * crest * gleam;
-	METALLIC = 0.35 * (1.0 - crest) * (1.0 - line);
-	ROUGHNESS = mix(0.05, 0.55, max(crest, line));
-	SPECULAR = 0.9;
+	EMISSION = foam * crest * gleam + water * 0.32 * milky * (1.0 - line) * (1.0 - crest);
+	METALLIC = 0.35 * (1.0 - crest) * (1.0 - line) * (1.0 - milky);
+	ROUGHNESS = mix(mix(0.05, 0.38, milky), 0.55, max(crest, line));
+	SPECULAR = mix(0.9, 0.3, milky);
 }

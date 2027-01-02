@@ -367,6 +367,23 @@ func _happen(e: Dictionary) -> void:
 			# 影子张嘴到冲出来是一段新的提示，长度正好。
 			var fish: Node3D = e.foe
 			play("rou_lurk_wind", e.at, 0.0, fish, func() -> bool: return fish.alive() and fish.lurking)
+		# 早市六件先借敌人现成的声音，以后换成自己的。
+		&"wheel":
+			play("juan_whirl", e.at, -3.0)
+		&"guard_hit":
+			play("guokui_shatter" if e.broken else "guokui_block", e.fighter.global_position)
+		&"guard_full":
+			play("guokui_up", e.fighter.global_position, -6.0)
+		&"primed":
+			play("egg_bounce", e.fighter.global_position, -12.0)
+		&"wall_bounce":
+			play("egg_bounce", e.at, -9.0)
+		&"wave":
+			if e.wave.def.id == &"twin_sweet":
+				play("douhua_clash", e.wave.at)
+				later(roundi(0.1 * 60), "sweet_splash", e.wave.at)
+			elif e.wave.def.id == &"twin_salty":
+				later(e.wave.wait, "salty_splash", e.wave.at, 2.0)
 		&"breach":
 			play("rou_breach", e.at)
 		&"snap":

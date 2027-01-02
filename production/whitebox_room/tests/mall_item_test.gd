@@ -121,7 +121,7 @@ func _snow() -> void:
 	b.step([dodge()])
 	for i in 36:
 		b.step([])
-	kit.expect(survivor.hp == 42.5 and survivor.frozen == 240, "玉米雪球实伤 37.5")
+	kit.expect(survivor.hp == 42.0 and survivor.frozen == 240, "玉米雪球 37.5，取整打 38")
 	b.free()
 
 
@@ -162,7 +162,7 @@ func _volley() -> void:
 	kit.expect(h.fired == 2, "第 360 步重新可用")
 	for i in 31:
 		b.step([])
-	kit.expect(targets[3].hp == 68.5, "切换玉米，幻影实伤 22.5")
+	kit.expect(targets[3].hp == 68.0, "切换玉米，幻影 22.5，取整打 23")
 	b.free()
 
 

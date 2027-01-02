@@ -8,6 +8,7 @@ const Holder = preload("holder.gd")
 const Firing = preload("firing.gd")
 const Fact = preload("fact.gd")
 const Deed = preload("deed.gd")
+const Boons = preload("../boons.gd")
 const MAX_SLOTS := 4
 ## 每步最多执行多少个效果，超出的顺延到下一步。
 const STEP_BUDGET := 100
@@ -16,6 +17,8 @@ const STREAK_KINDS := [&"attack", &"hit"]
 ## 正在生效的触发。期间报告的任何事、发出的任何飞行物都自动记在它名下。
 var cause: Firing
 var tick := 0
+## 谁手上的规则变过一次就加一，护盾靠它知道要不要重新对。
+var changes := 0
 ## 决定每条规则随机数的种子来源。
 var seed_from: RandomNumberGenerator
 ## 每执行一次触发调用一次，交给画面和统计。
@@ -72,6 +75,7 @@ func hold(slot: int, rule: Rule, weapon := 0) -> Holder:
 		return null
 	var holder := Holder.new(rule, slot, seed_from.seed if seed_from != null else 0, rule.on != &"" and _effects[rule.effect][0], weapon)
 	_held[slot][name] = holder
+	changes += 1
 	if rule.before != &"":
 		var rules: Array = _before[slot].get_or_add(rule.before, [])
 		rules.append(holder)
@@ -94,6 +98,7 @@ func drop(slot: int, id: StringName, weapon := 0) -> void:
 	if holder == null:
 		return
 	_held[slot].erase(name)
+	changes += 1
 	if holder.rule.before != &"":
 		_before[slot][holder.rule.before].erase(holder)
 		return
@@ -135,6 +140,11 @@ func provider(slot: int, power: String) -> Holder:
 func problem(rule: Rule) -> String:
 	if rule.id == &"":
 		return "没有 id"
+	for kind: StringName in rule.gives:
+		if kind not in Boons.KINDS:
+			return "没有名为 %s 的加成" % kind
+	if rule.hp_below.size() != rule.hp_times.size():
+		return "血量分档和倍数要一样多"
 	if rule.before != &"":
 		if rule.on != &"" or rule.grants != "none" or rule.whose != "mine":
 			return "事前改写只能改自己，不能同时听信号或授予能力"
@@ -144,7 +154,7 @@ func problem(rule: Rule) -> String:
 	if rule.grants == "convert" and rule.shot == null:
 		return "转换能力要填 shot"
 	if rule.on == &"":
-		return "" if rule.grants != "none" else "既不听信号，也没有被动能力"
+		return "" if rule.passive() else "既不听信号，也没有被动能力"
 	if not Signals.table.has(rule.on):
 		return "信号 %s 不在登记表里" % rule.on
 	if not _effects.has(rule.effect):
@@ -160,6 +170,12 @@ func problem(rule: Rule) -> String:
 		return "次数至少为 1"
 	if rule.effect in [&"shots", &"spray", &"snow"] and rule.shot == null:
 		return "发射投射物要填 shot"
+	if rule.effect == &"grow" and rule.grows not in Boons.KINDS:
+		return "没有名为 %s 的加成" % rule.grows
+	if rule.effect == &"waves" and rule.waves.is_empty():
+		return "放冲击波要填 waves"
+	if rule.effect == &"wheel" and rule.radius <= 0.0:
+		return "转一圈要填 radius"
 	if rule.effect == &"coat" and rule.radius <= 0.0:
 		return "裹酱要填炸开的 radius"
 	return ""

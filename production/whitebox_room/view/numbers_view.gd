@@ -1,8 +1,9 @@
 extends Node3D
 ## 飘起来的伤害数字和短词，循环使用。只读战斗事件，与命中同一步出现。
 ## 武器伤害是墨色大字、白边；道具触发的伤害是青色小字，排在右侧。
+## 暴击是更大的琥珀金字，带一个“!”；红色只留给自己受伤。
 
-enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE }
+enum Look { WEAPON, TRIGGER, HURT, GOLD, HEAL, WORD, PLATE, CRIT }
 
 const Fighter = preload("res://combat/fighter.gd")
 const MAX_LABELS := 96
@@ -23,8 +24,9 @@ const STYLES := {
 	Look.GOLD: [Color("ffcf3d"), Color("5b3a08"), 46, 1.20],
 	Look.HEAL: [Color("8fe07a"), INK, 42, 0.90],
 	Look.WORD: [Color("d6f0ff"), INK, 44, 0.90],
-	# 打在锅盔的饼盾上，不是打在它身上。
+	# 打在饼盾上，不是打在身上：锅盔手里的那块，或玩家身上的护盾。
 	Look.PLATE: [Color("d9a14c"), Color("4a2e12"), 38, 0.55],
+	Look.CRIT: [Color("ffb429"), Color("3a1d08"), 80, 0.80],
 }
 
 var _labels: Array[Label3D] = []
@@ -56,26 +58,34 @@ func _init() -> void:
 
 
 func damage(e: Dictionary) -> void:
-	var look := Look.WEAPON if e.by == &"" else Look.TRIGGER
-	var amount: float = e.amount
-	if e.has("plate"):
-		look = Look.PLATE
 	if e.target is Fighter:
-		look = Look.HURT
-		amount = e.lost
-		if amount <= 0.0:
-			return
+		# 护盾挡下的和真正扣掉的分开写。
+		if e.get("soaked", 0.0) > 0.0:
+			_count(e, Look.PLATE, e.soaked)
+		if e.lost > 0.0:
+			_count(e, Look.HURT, e.lost)
+	elif e.has("plate"):
+		_count(e, Look.PLATE, e.amount)
+	elif e.get("crit", false):
+		_count(e, Look.CRIT, e.amount)
+	else:
+		_count(e, Look.WEAPON if e.by == &"" else Look.TRIGGER, e.amount)
+
+
+func _count(e: Dictionary, look: Look, amount: float) -> void:
+	var tail := "!" if e.get("crit", false) else ""
 	var key := [e.target, look]
 	var row: Array = _rows.get(key, [0, -1, 0.0])
 	if row[0] >= ROWS:
 		row[2] += amount
-		_labels[row[1]].text = str(roundi(row[2]))
+		_labels[row[1]].text = str(roundi(row[2])) + tail
+		_rows[key] = row
 		return
 	var right := _right()
-	var at: Vector3 = e.at + Vector3.UP * (1.45 + 0.33 * row[0])
+	var at: Vector3 = e.at + Vector3.UP * ((1.72 if look == Look.CRIT else 1.45) + 0.33 * row[0])
 	var aside: float = SIDEWAYS[_turn % SIDEWAYS.size()]
-	at += right * ((0.42 + aside if look == Look.TRIGGER else -aside) + _apart(e.target, right)) + Vector3.UP * LIFT[_turn % LIFT.size()]
-	row = [row[0] + 1, _put(at, str(roundi(amount)), look), amount]
+	at += right * ((0.42 + aside if look == Look.TRIGGER or (look == Look.PLATE and e.target is Fighter) else -aside) + _apart(e.target, right)) + Vector3.UP * LIFT[_turn % LIFT.size()]
+	row = [row[0] + 1, _put(at, str(roundi(amount)) + tail, look), amount]
 	_rows[key] = row
 
 
@@ -142,7 +152,7 @@ func _put(at: Vector3, text: String, look: Look) -> int:
 ## 预热用：每种字号把会用到的字先画一遍。
 func show_off(at: Vector3) -> void:
 	for look: Look in STYLES:
-		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+金完美闪避破韧盾碎", look)
+		_put(at + Vector3.UP * (0.6 + 0.2 * look), "0123456789+!金完美闪避破韧盾碎", look)
 
 
 func rest() -> void:

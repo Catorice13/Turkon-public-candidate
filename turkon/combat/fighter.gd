@@ -11,6 +11,8 @@ const AttackRun = preload("attack_run.gd")
 const WeaponInstance = preload("weapon_instance.gd")
 const DodgeTrail = preload("dodge_trail.gd")
 const Tether = preload("tether.gd")
+const Boons = preload("boons.gd")
+const Shields = preload("shields.gd")
 const DT := 1.0 / 60.0
 const TURN_RATE := deg_to_rad(1080.0)
 const STEER := 40.0
@@ -27,9 +29,20 @@ var input := InputFrame.new()
 var state := State.FREE
 var state_ticks := 0
 var hp := 0.0
-## 先于生命承受伤害。全部挡住时不算受伤。
-var shield := 0.0
+## 先于生命承受伤害，全部挡住时不算受伤。这里是合计，各来源分开记在 shields 里。
+var shield: float:
+	get:
+		return shields.total()
+	set(amount):
+		shields.set_total(amount)
+var shields := Shields.new()
 var gold := 0
+## 伤害、暴击之类的加成。
+var boons := Boons.new()
+## 哪件东西的复活次数已经用掉几次。用掉就没了，重开一局才回来。
+var spent := {}
+## 攒着等下一次武器出手的弹幕加成：来源 → (穿透, 反弹)。
+var primed := {}
 var safe := 0
 var facing := Vector3.FORWARD
 var aim := Vector3.FORWARD
@@ -62,6 +75,9 @@ var _asked_wait := 0
 var _press_alive := false
 var _rescue_locked := false
 var _charge_part := 0.0
+## 护盾上次对过的那份持有清单。
+var _hub: RefCounted
+var _changes := -1
 
 
 func setup(index: int, definition: FighterDef, held: WeaponInstance) -> void:
@@ -113,6 +129,9 @@ func step(frame: InputFrame) -> void:
 	dodge_cool = maxi(dodge_cool - 1, 0)
 	look = maxi(look - 1, 0)
 	weapon.tick(state == State.ATTACK or state == State.CHARGE)
+	_keep_shields()
+	if battle.calm and alive() and shields.mend():
+		battle.note(&"guard_full", {"fighter": self})
 	if state == State.DOWN:
 		steer = Vector3.ZERO
 		_travel(Vector3.ZERO)
@@ -416,8 +435,11 @@ func _travel(extra: Vector3) -> void:
 func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: Dictionary) -> bool:
 	if state == State.DOWN or safe > 0 or slipping():
 		return false
-	var lost := maxf(amount - shield, 0.0)
-	shield = maxf(shield - amount, 0.0)
+	_keep_shields()
+	var lost := shields.absorb(amount)
+	info["soaked"] = amount - lost
+	if info.soaked > 0.0:
+		battle.note(&"guard_hit", {"fighter": self, "amount": info.soaked, "way": -away, "broken": shield <= 0.0})
 	if lost > 0.0:
 		lost = battle.triggers.rewrite(&"lose_hp", slot, weapon.id, lost)
 		lost = minf(lost, hp)
@@ -436,6 +458,16 @@ func hurt(amount: float, away: Vector3, knockback: float, _poise: float, info: D
 		_enter(State.DOWN)
 		battle.note(&"down", {"fighter": self})
 	return true
+
+
+## 手上的道具变过了，护盾跟着对一遍。
+func _keep_shields() -> void:
+	var hub: RefCounted = battle.triggers
+	if hub == _hub and hub.changes == _changes:
+		return
+	_hub = hub
+	_changes = hub.changes
+	shields.match_rules(hub.holdings(slot).map(func(held: RefCounted) -> Resource: return held.rule).filter(func(rule: Resource) -> bool: return rule.shield > 0.0))
 
 
 ## 自己烧血：不算受击，不打断任何连续，也不会把自己烧死。
@@ -462,6 +494,36 @@ func revive(ratio: float, safe_ticks: int) -> void:
 	push = Vector3.ZERO
 	_enter(State.FREE)
 	battle.note(&"revive", {"fighter": self})
+
+
+## 现在倒下的话，哪件东西能让他自己站起来。没有就是空的。
+func revive_rule() -> Resource:
+	var best: Resource
+	for held: RefCounted in battle.triggers.holdings(slot):
+		var rule: Resource = held.rule
+		if rule.revives <= spent.get(rule.id, 0):
+			continue
+		if best == null or [rule.revive_order, String(rule.id)] < [best.revive_order, String(best.id)]:
+			best = rule
+	return best
+
+
+## 把攒着的弹幕加成全部领走。
+func take_primed() -> Vector2i:
+	var gift := Vector2i.ZERO
+	for one: Vector2i in primed.values():
+		gift += one
+	primed.clear()
+	return gift
+
+
+## 新开一局：这一局里攒下来的全部清掉，道具还在手上。
+func new_run() -> void:
+	gold = 0
+	shields.restart()
+	boons.restart()
+	spent.clear()
+	primed.clear()
 
 
 func _step_rescue() -> void:

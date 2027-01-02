@@ -26,8 +26,12 @@ func _init(world: Node, hub: Hub) -> void:
 	hub.add_effect(&"spray", false, _spray)
 	hub.add_effect(&"coat", false, _coat)
 	hub.add_effect(&"oil", false, _oil)
+	hub.add_effect(&"wheel", false, _wheel)
+	hub.add_effect(&"prime", false, _prime)
+	hub.add_effect(&"waves", false, _waves)
 	hub.add_effect(&"gold", true, _gold)
 	hub.add_effect(&"heal", true, _heal)
+	hub.add_effect(&"grow", true, _grow)
 
 
 ## 走廊的木桩只在没有真敌人时供试招。
@@ -95,7 +99,7 @@ func convert(owner: Fighter, at: Vector3) -> bool:
 		return false
 	if not trail.tried:
 		trail.tried = true
-		trail.volley = hub.intercept(holder, trail.deed, owner.weapon.id, owner.weapon.def.base_damage, at)
+		trail.volley = hub.intercept(holder, trail.deed, owner.weapon.id, owner.boons.edge(owner).might(), at)
 	if trail.volley == null or trail.volley.holder != holder:
 		return false
 	# 先选还没瞄过的最近目标，全瞄过一轮再重来。
@@ -151,8 +155,38 @@ func _strike(rule: Rule, fact: Fact, slot: int) -> void:
 ## 在事情发生的地方炸开，隔墙炸不到。
 func _blast(rule: Rule, fact: Fact, slot: int) -> void:
 	var owner: Fighter = battle.fighters[slot]
-	battle.note(&"blast", {"at": fact.at, "radius": rule.radius, "by": rule.id})
+	battle.note(&"blast", {"at": fact.at, "radius": rule.radius, "by": rule.id, "faint": battle.crowded(owner, fact.at)})
 	battle.blast(owner.team, fact.at, rule.radius, rule.value, rule.knockback, 0.0, _info(fact, owner))
+
+
+## 以自己为中心转一圈，value 是主武器基础伤害的几倍。不打断正在出的招，也不切子弹。
+func _wheel(rule: Rule, fact: Fact, slot: int) -> void:
+	var owner: Fighter = battle.fighters[slot]
+	battle.note(&"wheel", {"fighter": owner, "at": owner.global_position, "way": _way(fact, owner), "radius": rule.radius, "by": rule.id})
+	battle.blast(owner.team, owner.global_position, rule.radius, fact.base_damage * rule.value, rule.knockback, 0.0, _info(fact, owner))
+
+
+## 给下一次武器出手的弹攒一份加成。上一份还没用掉时不叠加，冷却也不重新走。
+func _prime(rule: Rule, _fact: Fact, slot: int) -> void:
+	var owner: Fighter = battle.fighters[slot]
+	if owner.primed.has(rule.id):
+		battle.triggers.cause.holder.hand_back()
+		return
+	owner.primed[rule.id] = Vector2i(rule.gift_pierce, rule.gift_bounce)
+	battle.note(&"primed", {"fighter": owner, "by": rule.id})
+
+
+## 从自己站的地方先后放出几道冲击波，每道对每个敌人各打一次。
+func _waves(rule: Rule, fact: Fact, slot: int) -> void:
+	var owner: Fighter = battle.fighters[slot]
+	for i in rule.waves.size():
+		var wave = battle.launch_wave(rule.waves[i], owner.team, fact.at)
+		wave.wait = rule.wave_gap_ticks * i
+		wave.damage = rule.value
+		wave.owner = owner
+		wave.weapon_id = fact.weapon
+		wave.source = &"food"
+		wave.cause = battle.triggers.cause
 
 
 ## 从玩家身边朝目标发射；自己的动作就朝出手的方向。
@@ -196,3 +230,8 @@ func _gold(rule: Rule, fact: Fact, slot: int) -> void:
 
 func _heal(rule: Rule, _fact: Fact, slot: int) -> void:
 	battle.fighters[slot].heal(rule.value)
+
+
+## 这一项加成再长一点，一直留到这局结束。
+func _grow(rule: Rule, _fact: Fact, slot: int) -> void:
+	battle.fighters[slot].boons.grow(rule.id, rule.grows, rule.value)

@@ -53,6 +53,11 @@ func season(list: Array) -> void:
 	combo_index = 0
 
 
+## 面板基础伤害。酱换出来的形态没写自己的，就按原来那把算。
+func might() -> float:
+	return def.base_damage if def.base_damage > 0.0 else base.base_damage
+
+
 func recipe() -> RecipeDef:
 	return _recipe
 

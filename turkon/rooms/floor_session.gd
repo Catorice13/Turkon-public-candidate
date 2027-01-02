@@ -33,6 +33,7 @@ func add_room(room: BattleRoom) -> void:
 
 
 func step(frames: Array) -> void:
+	battle.engaged = current != null
 	battle.step(frames)
 	if wiped_ticks >= 0:
 		check_wipe()
@@ -55,7 +56,7 @@ func check_wipe() -> void:
 				on_wipe.call()
 			else:
 				restart()
-	elif not battle.fighters.is_empty() and battle.living().is_empty():
+	elif not battle.fighters.is_empty() and battle.living().is_empty() and battle.rising < 0 and not battle.can_rise():
 		wiped_ticks = 0
 		battle.note(&"wiped")
 
@@ -87,8 +88,7 @@ func restart() -> void:
 		room.restore()
 	for fighter in battle.fighters:
 		fighter.revive(1.0, 60)
-		fighter.gold = 0
-		fighter.shield = 0.0
+		fighter.new_run()
 		fighter.relocate(start_points[fighter.slot], 60)
 	battle.note(&"restarted")
 

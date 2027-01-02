@@ -9,7 +9,7 @@ const FoeDef = preload("res://combat/data/foe_def.gd")
 ## 泗寿司各自的颜色和头上的料一致。
 const Sushi = preload("foes/sushi.gd")
 const COLORS := [Color("3f9c86"), Color("8a6cc0"), Color("d08a3a"), Color("c4566a")]
-const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
+const HELP := "WASD 移动 · 鼠标瞄准 · 左键连招，按住蓄力 · 右键技能 · 空格闪避 · F 按住救援\n手柄按 Start 加入：左摇杆移动，右摇杆瞄准，RT/RB 攻击，LT/LB 技能，A 闪避，X 救援\nF2 方向键 2P 加入（小键盘 1 攻击、2 技能、3 闪避、0 救援）· C 换角色 · R 重来 · F1 隐藏提示\n1/2 换武器 · 3/4/5 换头、中、尾三个槽的酱（按住 Shift 给 2P）· 0 全部拆下 · U 同一种酱能不能重复装 · H 摆出能推动的练习靶\nT 给 1P 一套测试道具 · G 开关格挡（没有格挡道具时，近战碰不到子弹）· 走廊里的木桩可以随便打，不给奖励\nY 早市六件全拿或收回，单件：F5 尖牙夹 · F6 三角冠 · F7 春卷 · F8 茶叶蛋 · F9 护罩 · F10 双生花\nJ 1P 血量 60% → 30% → 满 · L 1P 挨一下 12 · K 1P 当场倒下（Shift+K 全员）\nF3 显示帧率 · F4 觉得不对劲时按一下，会记进日志"
 
 var session: Session
 var camera: Camera3D
@@ -26,7 +26,10 @@ var _note_left := 0.0
 var _clock := 0.0
 const SLOT_NAMES := ["头", "中", "尾"]
 const SHORT := {&"layers": "受伤前 10% 转移伤害", &"snow": "闪避 10% 冻结 · 250%",
-	&"chocolate": "完闪转弹 · 150% · 6 秒", &"pearl": "逐弹 13% 替换 · 150%"}
+	&"chocolate": "完闪转弹 · 150% · 6 秒", &"pearl": "逐弹 13% 替换 · 150%",
+	&"spring_roll": "近战命中 20% 甩一圈", &"tea_egg": "闪避后，下次弹穿透反弹 +1", &"pot_helmet": "护盾 20 · 脱战恢复"}
+## 锅盔色，和护罩、挡下的数字是同一种。
+const CRUST := Color("d9a14c")
 ## [玩家, 规则] → 最近一次触发后还亮多久。
 var _lit := {}
 
@@ -74,6 +77,7 @@ func _draw() -> void:
 		_text(Vector2(x, y - 6), "%dP  %s" % [fighter.slot + 1, fighter.weapon.def.label], 16, ink)
 		draw_rect(Rect2(x, y + 4, 200, 12), Color(0, 0, 0, 0.18))
 		draw_rect(Rect2(x, y + 4, 200 * fighter.hp / fighter.def.max_hp, 12), tint)
+		_shield(fighter, x, y)
 		var recipe := fighter.weapon.recipe()
 		var ready := 1.0 - float(fighter.weapon.skill_wait) / recipe.skill_cooldown_ticks
 		draw_rect(Rect2(x, y + 22, 200, 5), Color(0, 0, 0, 0.18))
@@ -117,6 +121,19 @@ func _draw() -> void:
 		_text(Vector2(size.x - 206, 27), speed, 15, ink)
 	if _note_left > 0.0:
 		_text(Vector2(0, size.y * 0.20), note, 26, Color(ink, minf(_note_left * 2.0, 1.0)), size.x, true)
+
+
+## 护盾压在血条上沿，和血条同一个比例尺；空掉的部分留一道浅底。
+func _shield(fighter: Fighter, x: float, y: float) -> void:
+	var most := fighter.shields.most()
+	if most <= 0.0:
+		return
+	var now := fighter.shield
+	var wide := minf(200.0 * most / fighter.def.max_hp, 200.0)
+	draw_rect(Rect2(x - 1, y, wide + 2, 7), Color("4a2e12", 0.55))
+	draw_rect(Rect2(x, y + 1, wide, 5), Color(1, 1, 1, 0.35))
+	draw_rect(Rect2(x, y + 1, wide * now / most, 5), CRUST)
+	_text(Vector2(x + 96, y - 6), "盾 %d/%d" % [ceili(now), roundi(most)], 13, Color("8a5a1c"), 104, false, true)
 
 
 ## 首领：名字、血条，下面一条很细的韧性条。几个首领就往下排几组；几个身体共用一条血的只画一组。
@@ -267,9 +284,27 @@ func _items(fighter: Fighter, at: Vector2) -> void:
 		Dots.draw(self, row + Vector2(4, -5), 4.5 + 2.0 * glow, Color(0, 0, 0, 0.2).lerp(Color("1fa396"), glow))
 		_text(row + Vector2(16, 0), rule.label, 14, Color("22343a").lerp(Color("0f8378"), glow))
 		if fighter.slot == 0:
-			_text(row + Vector2(104 if SHORT.has(rule.id) else 52, 0), SHORT.get(rule.id, rule.hint), 12, Color("22343a", 0.8))
+			var brief := _brief(fighter, rule)
+			_text(row + Vector2((118 if rule.label.length() > 6 else 104) if brief != "" else 52, 0), brief if brief != "" else rule.hint, 12, Color("22343a", 0.8))
 		var times: int = held[i].changed if rule.before != &"" else held[i].fired
-		_text(row + Vector2(300 if fighter.slot == 0 else 160, 0), "×%d" % times, 13, Color("0f8378"))
+		if rule.revives > 0:
+			# 剩几次复活。用掉了只把次数变灰，双生轮转还在。
+			var rest: int = rule.revives - fighter.spent.get(rule.id, 0)
+			_text(row + Vector2(300 if fighter.slot == 0 else 160, 0), "余 %d" % rest, 13, Color("0f8378") if rest > 0 else Color(0, 0, 0, 0.32))
+		elif rule.on != &"" or rule.before != &"":
+			_text(row + Vector2(300 if fighter.slot == 0 else 160, 0), "×%d" % times, 13, Color("0f8378"))
+
+
+## 道具后面那一句，会变的数写现在是多少。没有就是空的。
+static func _brief(fighter: Fighter, rule: Resource) -> String:
+	if rule.grows != &"":
+		return "暴击 +%d%% · 暴伤已攒 +%s%%" % [roundi(rule.gives.get(&"crit_chance", 0.0) * 100.0), String.num(fighter.boons.grown(rule.id, rule.grows) * 100.0, 1)]
+	if not rule.hp_below.is_empty():
+		var times: float = rule.times_at(fighter.hp, fighter.def.max_hp)
+		return "伤害 +%d%% · 基础 +%d" % [roundi(rule.gives.get(&"all", 0.0) * times * 100.0), roundi(rule.gives.get(&"add", 0.0) * times)] if times > 0.0 else "血量低于 70% 才生效"
+	if rule.revives > 0:
+		return "倒下自己站起来 · 双生轮转"
+	return SHORT.get(rule.id, "")
 
 
 func _over_head(fighter: Fighter, tint: Color) -> void:
@@ -281,11 +316,13 @@ func _over_head(fighter: Fighter, tint: Color) -> void:
 		var ratio := fighter.charge_ratio()
 		draw_arc(feet, 30, -PI * 0.5, -PI * 0.5 + TAU, 40, Color(0, 0, 0, 0.15), 5.0, true)
 		draw_arc(feet, 30, -PI * 0.5, -PI * 0.5 + TAU * ratio, 40, Color("f1a532") if ratio >= 1.0 else tint, 5.0, true)
-	if not fighter.alive():
+	# 正等着自己站起来的人不画救援圈。
+	if not fighter.alive() and not (session.battle.rising >= 0 and fighter.revive_rule() != null):
 		var progress := 0.0
 		for friend in session.battle.fighters:
 			if friend.rescue_target == fighter:
 				progress = float(friend.rescue_ticks) / friend.def.rescue_ticks
 		draw_arc(feet, 40, -PI * 0.5, -PI * 0.5 + TAU, 48, Color(0, 0, 0, 0.25), 7.0, true)
 		draw_arc(feet, 40, -PI * 0.5, -PI * 0.5 + TAU * progress, 48, Color("49b58c"), 7.0, true)
-		_text(feet + Vector2(-110, 66), "救援中 %.1f 秒" % (5.0 * (1.0 - progress)) if progress > 0.0 else "靠近按住 F 救援", 15, Color("22343a"), 220, true)
+		if session.battle.rising < 0:
+			_text(feet + Vector2(-110, 66), "救援中 %.1f 秒" % (5.0 * (1.0 - progress)) if progress > 0.0 else "靠近按住 F 救援", 15, Color("22343a"), 220, true)

@@ -214,6 +214,8 @@ func _hear(battle: Battle) -> void:
 func _wash(battle: Battle, delta: float) -> void:
 	var live := {}
 	for wave in battle.waves:
+		if wave.wait > 0:
+			continue
 		live[wave.id] = true
 		_waves[wave.id] = {"at": wave.at, "radius": wave.radius, "band": wave.def.band, "tall": 0.05 + 0.007 * wave.def.reach, "speed": wave.def.speed, "fade": 1.0}
 	var i := 0

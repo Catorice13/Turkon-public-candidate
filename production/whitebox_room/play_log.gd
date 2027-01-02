@@ -359,6 +359,19 @@ func step(events: Array, logic_ms: float) -> void:
 				line("%dP 倒地" % (e.fighter.slot + 1))
 			&"revive":
 				line("%dP 起身" % (e.fighter.slot + 1))
+			&"revived":
+				_add(e.fighter, "risen")
+				line("%dP 靠 %s 自己站起来，满血上限的 %d%%" % [e.fighter.slot + 1, e.by, roundi(100.0 * e.fighter.hp / e.fighter.def.max_hp)])
+			&"guard_hit":
+				_first("护盾挡下")
+				_add(e.fighter, "soaked", e.amount)
+				_add(e.fighter, "guards_broken", 1 if e.broken else 0)
+			&"wheel":
+				_first("春卷挥砍")
+			&"wall_bounce":
+				_first("弹撞墙折返")
+				if e.shot.owner is Fighter:
+					_add(e.shot.owner, "bounces")
 			&"room_locked":
 				_write_sheet("进房前")
 				_first("房间关门")
@@ -402,6 +415,9 @@ func _hit(e: Dictionary) -> void:
 	if e.get("owner") is Fighter and not e.target is Fighter:
 		_add(e.owner, "hits" if e.by == &"" else "item_hits")
 		_add(e.owner, "damage" if e.by == &"" else "item_damage", e.amount)
+		if e.get("crit", false):
+			_first("暴击")
+			_add(e.owner, "crits")
 
 
 ## 泗寿司的一下：打中了，或者被冲刺躲开。同一下擦过去会连着报好几步，隔半秒以上才算又一次。
@@ -493,6 +509,8 @@ func _write_sheet(title: String) -> void:
 		line("  %dP %s：出手 %d，命中 %d（伤害 %d），道具触发 %d、命中 %d（伤害 %d），闪避 %d（完美 %d），挡弹 %d，挨打 %d%s，掉血 %d，倒地 %d" % [
 			slot + 1, row.weapon, n.call("swings"), n.call("hits"), n.call("damage"), n.call("triggers"), n.call("item_hits"), n.call("item_damage"),
 			n.call("dodges"), n.call("perfect"), n.call("blocks"), n.call("hurt"), "（%s）" % "，".join(by) if not by.is_empty() else "", n.call("lost"), n.call("downs")])
+		if ["crits", "soaked", "guards_broken", "risen", "bounces"].any(func(key: String) -> bool: return n.call(key) > 0):
+			line("    暴击 %d 次，护盾挡下 %d 点、碎 %d 次，自己站起来 %d 次，弹反弹 %d 次" % [n.call("crits"), n.call("soaked"), n.call("guards_broken"), n.call("risen"), n.call("bounces")])
 		for pair: Array in [["moves", "各招"], ["fired", "各触发"]]:
 			if row.has(pair[0]):
 				line("    %s：%s" % [pair[1], "，".join(row[pair[0]].keys().map(func(what: String) -> String: return "%s %d" % [what, row[pair[0]][what]]))])

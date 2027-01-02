@@ -58,6 +58,8 @@ func hear(kind: StringName, data: Dictionary) -> void:
 				fact.tags = data.deed.tags
 				fact.weapon = data.deed.weapon
 				fact.at = data.at
+		&"revived":
+			_act(&"revived", data.fighter, Deed.new(0, data.fighter.weapon.id))
 		&"self_hurt", &"healed":
 			var fact := hub.tell(kind, data.fighter.slot)
 			if fact != null:
@@ -74,7 +76,7 @@ func _act(kind: StringName, fighter: Fighter, deed: Deed) -> void:
 	fact.weapon = deed.weapon
 	if kind == &"dodge" or kind == &"perfect_dodge":
 		fact.weapon = fighter.weapon.id
-		fact.base_damage = fighter.weapon.def.base_damage
+	fact.base_damage = fighter.boons.edge(fighter).might()
 	fact.at = fighter.global_position
 	fact.way = fighter.facing
 	if kind == &"attack":
@@ -126,6 +128,7 @@ func _tell_hit(kind: StringName, e: Dictionary, slot: int, deed: Deed, tags: int
 	fact.target = e.target
 	fact.target_marks = e.target.marks
 	fact.amount = e.amount
+	fact.base_damage = e.edge.might() if e.get("edge") != null else 0.0
 	fact.at = e.at
 	if kind == &"hit":
 		_count(fact, hit_runs)

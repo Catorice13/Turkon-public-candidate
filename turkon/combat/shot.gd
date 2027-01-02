@@ -4,6 +4,7 @@ extends RefCounted
 const ShotDef = preload("data/shot_def.gd")
 const Deed = preload("triggers/deed.gd")
 const Firing = preload("triggers/firing.gd")
+const Edge = preload("edge.gd")
 
 static var _next_id := 1
 
@@ -17,9 +18,17 @@ var source: StringName = &"ranged"
 ## 武器打出的记在那次出手的账上；道具发出的记在 cause 名下，爆开的子弹丸照样继承。
 var deed: Deed
 var cause: Firing
+## 出手那一刻的加成快照。道具发出的没有，看 cause 的。
+var edge: Edge
 ## 裹着酱：落点按这次触发炸开。
 var coat: Firing
-## 已经打过的目标。穿透时每个只打一次，从背后喷出的也不会回头打原来那个。
+## 还能穿过几个目标（-1 不限）、撞墙折回几次、弹向下一个敌人几次。定义是共用的，扣只扣在这里。
+var pierce := 0
+var bounce := 0
+var chain := 0
+## 出手时额外拿到的（穿透, 反弹）。画面靠它认出强化过的弹，自爆弹把它传给炸出来的小弹。
+var gift := Vector2i.ZERO
+## 这一段直线里已经打过的目标，每个只打一次；撞墙折回来算新的一段。从背后喷出的也不会回头打原来那个。
 var struck: Array[Node3D] = []
 ## 已经穿过几个目标。
 var passed := 0
@@ -49,3 +58,17 @@ func _init(definition: ShotDef) -> void:
 	def = definition
 	life = def.life_ticks
 	warning = def.charge_ticks
+	if not def.self_destructs():
+		pierce = def.pierce
+		chain = def.enemy_chain
+	if def.bursts() != ShotDef.Blast.ON_END:
+		bounce = def.wall_bounce
+
+
+## 多穿几个、多撞几次墙。一炸就没了的弹自己用不上，只记着。
+func empower(extra: Vector2i) -> void:
+	gift += extra
+	if not def.self_destructs() and pierce >= 0:
+		pierce += extra.x
+	if def.bursts() != ShotDef.Blast.ON_END:
+		bounce += extra.y

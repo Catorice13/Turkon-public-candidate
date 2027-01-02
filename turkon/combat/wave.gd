@@ -2,6 +2,7 @@ extends RefCounted
 ## 一圈已经放出去的冲击波。中心从此固定，与放出者之后去哪无关。
 
 const ShockwaveDef = preload("data/shockwave_def.gd")
+const Firing = preload("triggers/firing.gd")
 
 static var _next_id := 1
 
@@ -14,6 +15,12 @@ var radius := 0.0
 var owner: Node3D
 var action_id := 0
 var source: StringName = &"melee"
+var weapon_id := 0
+## 由哪次触发放出来。敌人的没有。
+var cause: Firing
+var damage := 0.0
+## 还要等几步才开始走。等着的时候打不到人，也不画。
+var wait := 0
 ## 只有半边时朝哪边。
 var way := Vector3.FORWARD
 ## 已经从谁身上过去了。打中、闪过都算，每人只算一次。
@@ -26,6 +33,7 @@ func _init(definition: ShockwaveDef) -> void:
 	_next_id += 1
 	def = definition
 	radius = def.start
+	damage = def.damage
 
 
 ## 往外走一步，返回走之前的半径。

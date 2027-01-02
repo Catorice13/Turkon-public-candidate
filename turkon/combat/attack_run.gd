@@ -8,6 +8,7 @@ const SegmentDef = preload("data/segment_def.gd")
 const Deed = preload("triggers/deed.gd")
 const Tags = preload("triggers/tags.gd")
 const SeasoningDef = preload("data/seasoning_def.gd")
+const Edge = preload("edge.gd")
 
 static var _next_id := 1
 
@@ -29,6 +30,11 @@ var spends := false
 var committed := false
 ## 这次出手的连锁账本。敌人的攻击没有。
 var deed: Deed
+## 提交那一刻的加成快照。敌人的攻击没有。
+var edge: Edge
+## 这次出手打出的弹多穿几个、多撞几次墙。第一次发弹时才去领，领一次。
+var gift := Vector2i.ZERO
+var claimed := false
 ## 每个 Strike 已命中的目标，保证同一窗口里每个目标最多命中一次。
 var struck: Array[Dictionary] = []
 
@@ -74,6 +80,8 @@ func advance(battle: Node) -> int:
 	clock += 1
 	if not committed and clock >= def.commit_tick:
 		committed = true
+		if deed != null:
+			edge = owner.boons.edge(owner)
 		# 先清层数再结算打击，这一招自己打中的从头攒起。
 		if spends:
 			battle.spend_layers(owner)

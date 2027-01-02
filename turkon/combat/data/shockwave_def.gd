@@ -16,3 +16,5 @@ extends Resource
 @export var safe_ticks := -1
 ## 只往放出者面前这么宽的一片走，360 是整圈。
 @export_range(10.0, 360.0, 1.0) var arc_deg := 360.0
+## 墙、摊位和水道都挡不住。
+@export var through := false

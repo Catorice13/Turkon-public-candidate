@@ -202,7 +202,7 @@ func _secret() -> void:
 				var away := spot.at - who.global_position
 				if away.length() < KNOCK and (away.length() < 0.6 or away.normalized().dot(who.facing) > 0.4):
 					finder = who
-			elif e.kind == &"shot_end" and not e.hit and e.shot.team == &"crew" and e.at.distance_to(spot.at) < SHOT_KNOCK:
+			elif (e.kind == &"wall_bounce" or (e.kind == &"shot_end" and not e.hit)) and e.shot.team == &"crew" and e.at.distance_to(spot.at) < SHOT_KNOCK:
 				finder = e.shot.owner
 	if finder != null:
 		world.open_secret()

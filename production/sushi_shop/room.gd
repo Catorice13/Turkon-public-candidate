@@ -96,7 +96,7 @@ func _begin(options: PackedStringArray) -> void:
 
 ## 开打前要给显卡先看一遍的东西：武器、敌人、飞行物，还有这间店自己的玻璃、水和鱼。
 func exhibits(warm: WarmUp) -> Array[Array]:
-	var sources: Array = [WEAPONS, Items.ALL, Items.DUMMY]
+	var sources: Array = [WEAPONS, Items.ALL, EARLY_ITEMS, Items.DUMMY]
 	for battle_room in session.rooms:
 		sources.append(battle_room.waves)
 	var out := warm.gather(sources)

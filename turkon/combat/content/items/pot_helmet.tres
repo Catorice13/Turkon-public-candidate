@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pot_helmet"
+label = "锅盔护罩"
+description = "铜钟罩"
+hint = "护盾上限 +20。脱离战斗后逐渐恢复，从空到满 5 秒。"
+tier = "稀有"
+taste = 2
+shield = 20.0
+shield_mend_ticks = 300

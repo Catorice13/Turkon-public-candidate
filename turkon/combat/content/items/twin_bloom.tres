@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+[ext_resource type="Script" path="res://combat/data/shockwave_def.gd" id="2"]
+
+[sub_resource type="Resource" id="Sweet"]
+script = ExtResource("2")
+id = &"twin_sweet"
+start = 0.9
+reach = 34.0
+speed = 20.0
+band = 1.5
+knockback = 1.2
+through = true
+
+[sub_resource type="Resource" id="Salty"]
+script = ExtResource("2")
+id = &"twin_salty"
+start = 0.9
+reach = 34.0
+speed = 20.0
+band = 1.5
+knockback = 1.2
+through = true
+
+[resource]
+script = ExtResource("1")
+id = &"twin_bloom"
+label = "甜咸双生花"
+description = "【彼岸双生】"
+hint = "复活次数 +1，这次复活恢复全部血量。每次倒下后自己站起来，都触发“双生轮转”：一甜一咸两道冲击波扫过全场，各造成 120 伤害。"
+tier = "传说"
+taste = 18
+on = &"revived"
+effect = &"waves"
+value = 120.0
+waves = Array[ExtResource("2")]([SubResource("Sweet"), SubResource("Salty")])
+wave_gap_ticks = 20
+revives = 1
+revive_hp = 1.0
+revive_safe_ticks = 120

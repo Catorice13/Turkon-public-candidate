@@ -26,6 +26,7 @@ life_ticks = 44
 damage = 8.0
 poise = 2.0
 knockback = 0.5
+blast_kind = 2
 blast_radius = 1.7
 blast_damage = 16.0
 blast_poise = 3.0

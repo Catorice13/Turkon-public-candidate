@@ -186,7 +186,7 @@ func _happen(e: Dictionary, low: Callable) -> void:
 				scraps._puff(tip + e.way * (i - 1) * 0.6 + Vector3.UP * 0.1, 0.60, Color(FLOUR, 0.55), 0.55, e.way.rotated(Vector3.UP, 1.5 * (i - 1)) * 0.7, 0.2)
 			scraps._spray(veg, low.call(e.at) + Vector3.UP * 1.1, 5, 1.4, 1.8, 0.10, 0.9, tip.y, e.way)
 		&"fire":
-			if e.owner.def.look == &"tangsanjiao":
+			if e.owner is Foe and e.owner.def.look == &"tangsanjiao":
 				_spit(e.owner, low)
 		&"sugar_meet":
 			var at: Vector3 = low.call(e.at)

@@ -17,11 +17,12 @@ const ROWS := 12
 const FALL := 0.3
 ## 余波在浪后面多远开始。
 const BEHIND := 0.45
-## 不是清水的浪各自什么颜色：深处、薄处、浪沫。没写到的照着色器里的水色。
-const TINTS := {&"sauce": [Color("3a1204"), Color("a84d0c"), Color("ffab35")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("e6ff8a")]}
+## 不是清水的浪各自什么颜色：深处、薄处、浪沫，第四个是边上的墨线。没写到的照着色器里的水色。
+const TINTS := {&"twin_sweet": [Color("8f5f2c"), Color("dfb87c"), Color("fcf4e2"), Color("4b2b12")], &"twin_salty": [Color("2e1d17"), Color("7e5a44"), Color("efe4d2"), Color("170d0a")],
+	&"sauce": [Color("3a1204"), Color("a84d0c"), Color("ffab35")], &"pit_ripple": [Color("35531a"), Color("a9d13e"), Color("e6ff8a")]}
 ## 浪尖亮得像刀口的几种：[刚出来多亮, 几秒内变薄, 变到几成高]，水珠是什么颜色。没写到的不变。
-const SHARP := {&"sauce": [1.5, 0.45, 0.45], &"pit_ripple": [1.0, 0.8, 0.7]}
-const DROPS := {&"sauce": [Color("e0a060"), Color("3a1406")], &"pit_ripple": [Color("e6f59a"), Color("6f9a1e")]}
+const SHARP := {&"twin_sweet": [0.6, 0.7, 0.95], &"twin_salty": [0.6, 0.7, 0.95], &"sauce": [1.5, 0.45, 0.45], &"pit_ripple": [1.0, 0.8, 0.7]}
+const DROPS := {&"twin_sweet": [Color("f3dfb6"), Color("a87236")], &"twin_salty": [Color("a88468"), Color("33201a")], &"sauce": [Color("e0a060"), Color("3a1406")], &"pit_ripple": [Color("e6f59a"), Color("6f9a1e")]}
 
 ## 冲击波编号 → {node, ripple, at, radius, band, speed, tall, open, left, live, age}。
 var shown := {}
@@ -89,7 +90,7 @@ static func make() -> Array:
 	Pond.dress(paint, &"surf")
 	var body := Models.part(mesh(), paint)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	body.custom_aabb = AABB(Vector3(-30, -1, -30), Vector3(60, 3, 60))
+	body.custom_aabb = AABB(Vector3(-40, -1, -40), Vector3(80, 4, 80))
 	var ripple := Ground.plane(RIPPLE)
 	ripple.material_override.render_priority = 0
 	ripple.material_override.set_shader_parameter("open", Ground.all_open())
@@ -122,6 +123,8 @@ func rest() -> void:
 ## low 把场地上一点换成那里的地面。
 func present(battle: Battle, delta: float, low: Callable) -> void:
 	for wave in battle.waves:
+		if wave.wait > 0:
+			continue
 		if not shown.has(wave.id):
 			_launch(battle, wave, low.call(wave.at))
 		shown[wave.id].radius = wave.radius
@@ -152,7 +155,7 @@ func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
 		node.show()
 	# 脚下就是水时，余波由水面自己荡，不再另画白线。
 	pair[1].visible = not Pond.here()
-	var open := Ground.open_ways(battle, wave.at, wave.def.reach + 1.0)
+	var open := Ground.all_open() if wave.def.through else Ground.open_ways(battle, wave.at, wave.def.reach + 1.0)
 	if wave.def.arc_deg < 360.0:
 		# 只有半边的浪：朝向之外打不到，也就不画。
 		for i in Ground.RAYS:
@@ -160,6 +163,9 @@ func _launch(battle: Battle, wave: RefCounted, at: Vector3) -> void:
 			if Vector3(cos(turn), 0, sin(turn)).angle_to(wave.way) > deg_to_rad(wave.def.arc_deg) * 0.5:
 				open[i] = 0.0
 	var tints: Array = TINTS.get(wave.def.id, [null, null, null])
+	# 豆花汁稠，不反光，自己透一点亮。
+	pair[0].material_override.set_shader_parameter("milky", 1.0 if wave.def.through else 0.0)
+	pair[0].material_override.set_shader_parameter("ink", tints[3] if tints.size() > 3 else null)
 	for i in 3:
 		pair[0].material_override.set_shader_parameter(["deep", "clear", "foam"][i], tints[i])
 	pair[1].material_override.set_shader_parameter("pale", tints[2])

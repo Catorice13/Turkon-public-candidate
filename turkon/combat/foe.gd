@@ -359,7 +359,6 @@ func _face(direction: Vector3, rate: float) -> void:
 func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: Dictionary) -> bool:
 	if not vulnerable() or (run != null and run.safe()):
 		return false
-	amount *= _taken()
 	info["amount"] = amount
 	hp = maxf(hp - amount, last_hp())
 	flash = 6
@@ -370,7 +369,7 @@ func hurt(amount: float, away: Vector3, knockback: float, impact: float, info: D
 	return true
 
 
-## 最终受到几成伤害。增伤和减伤都在这一个乘区里相加，不影响削韧。
+## 最终受到几成伤害。增伤和减伤都在这一个乘区里相加，不影响削韧。由 battle.gd 算伤害时一起乘，见 damage.gd。
 func _taken() -> float:
 	return def.break_damage if state == State.BROKEN else 1.0
 

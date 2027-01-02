@@ -8,6 +8,7 @@ extends Node3D
 ##   weapon=corn 1P 改用玉米
 ##   items       开局就给 1P 测试道具
 ##   mall_items  开局就给 1P 商场四件道具
+##   early_items 开局就给 1P 早市六件
 ##   sauces=tomato,,cola  开局就给 1P 的武器装酱，依次是头、中、尾
 ##   spar        配合 demo：先打一会儿木桩再进房
 ##   cold        跳过开场预热，用来对比卡顿
@@ -25,6 +26,10 @@ const Pilot = preload("pilot.gd")
 const Items = preload("items/all.gd")
 const MALL_ITEMS := [preload("res://combat/content/items/layers.tres"), preload("res://combat/content/items/snow.tres"),
 	preload("res://combat/content/items/chocolate.tres"), preload("res://combat/content/items/pearl.tres")]
+## 按 F5–F10 的顺序。
+const EARLY_ITEMS := [preload("res://combat/content/items/jaws.tres"), preload("res://combat/content/items/crown.tres"),
+	preload("res://combat/content/items/spring_roll.tres"), preload("res://combat/content/items/tea_egg.tres"),
+	preload("res://combat/content/items/pot_helmet.tres"), preload("res://combat/content/items/twin_bloom.tres")]
 const ActorView = preload("view/actor_view.gd")
 const Models = preload("view/models.gd")
 const Foe = preload("res://combat/foe.gd")
@@ -77,6 +82,8 @@ var live := DisplayServer.get_name() != "headless"
 var play_log: PlayLog
 var show_speed := true
 var _dummy_wait := 0
+## 按键让人挨的那几下，[谁, 多重]。
+var _strikes: Array[Array] = []
 ## 上一次因为一下打中两个身体而震屏的是哪次出手。
 var _shook := 0
 ## 上一次因为打碎屏障震屏是第几步。
@@ -139,6 +146,8 @@ func _ready() -> void:
 	if "mall_items" in options:
 		for rule in MALL_ITEMS:
 			session.battle.triggers.hold(0, rule)
+	if "early_items" in options:
+		_toggle_early()
 	for option in options:
 		if option.begins_with("sauces="):
 			_season(0, _named(option.trim_prefix("sauces=")))
@@ -200,7 +209,7 @@ func _begin(options: PackedStringArray) -> void:
 		add_child(crossing)
 		crossing.add_child(crossing.curtain)
 		var warm := WarmUp.new(self)
-		var sources: Array = [WEAPONS, Items.ALL, Items.DUMMY]
+		var sources: Array = [WEAPONS, Items.ALL, EARLY_ITEMS, Items.DUMMY]
 		for battle_room in session.rooms:
 			sources.append(battle_room.waves)
 		await crossing.run(warm.jobs(self, session.battle.fighters[0].global_position, warm.gather(sources), warm.finish))
@@ -256,6 +265,7 @@ func advance() -> void:
 	_keep_dummy()
 	var from := Time.get_ticks_usec()
 	session.step(_let_through(frames))
+	_land_strikes()
 	_after_rules()
 	if live:
 		play_log.step(session.battle.events, (Time.get_ticks_usec() - from) / 1000.0)
@@ -409,6 +419,43 @@ func _toggle_items() -> void:
 	_say("收回测试道具" if has else "1P 得到测试道具")
 
 
+## 早市六件全给 1P，已经全有了就全收回。index 有值时只开关那一件。
+func _toggle_early(index := -1) -> void:
+	var hub := session.battle.triggers
+	var some: Array = EARLY_ITEMS if index < 0 else [EARLY_ITEMS[index]]
+	var has := some.all(func(rule: Resource) -> bool: return hub.held(0, rule.id) != null)
+	for rule: Resource in some:
+		if has:
+			hub.drop(0, rule.id)
+		elif hub.held(0, rule.id) == null:
+			hub.hold(0, rule)
+	_say("%s%s" % ["收回" if has else "1P 得到", "早市六件" if index < 0 else some[0].label])
+
+
+## 试道具用：1P 的血量在六成、三成和满之间换。
+func _next_hp() -> void:
+	var fighter := session.battle.fighters[0]
+	if not fighter.alive():
+		return
+	var part := fighter.hp / fighter.def.max_hp
+	var to := 0.6 if part > 0.61 else (0.3 if part > 0.31 else 1.0)
+	fighter.hp = fighter.def.max_hp * to
+	_say("1P 血量 %d%%" % roundi(to * 100.0))
+
+
+## 试道具用：让人挨一下，不管是不是刚受过伤。排到下一步规则走完时才打，画面和日志才接得到。
+func _strike(fighter: Fighter, amount: float) -> void:
+	_strikes.append([fighter, amount])
+
+
+func _land_strikes() -> void:
+	for pair in _strikes:
+		if pair[0].alive():
+			pair[0].safe = 0
+			session.battle.deal(pair[0], pair[0].global_position + pair[0].facing, pair[1], 0.3, 0.0, {"owner": null})
+	_strikes.clear()
+
+
 ## 只开关格挡，对场上所有玩家生效。
 func _toggle_block() -> void:
 	var hub := session.battle.triggers
@@ -429,8 +476,10 @@ func _react() -> void:
 				actors[e.fighter.slot].afterimage(e.at.direction_to(e.to))
 			&"hit":
 				if e.dealt and e.target is Fighter:
-					actors[e.target.slot].performer.flinch()
-					camera.shake(0.10)
+					# 护盾整个挡下的不算受伤，身子不缩。
+					if e.lost > 0.0:
+						actors[e.target.slot].performer.flinch()
+						camera.shake(0.10)
 				elif e.dealt and e.amount >= 20.0:
 					camera.shake(0.07)
 				elif e.dealt and e.get("chipped", false) and (e.shield == 0 or session.battle.ticks - _chipped >= CHIP_GAP):
@@ -439,6 +488,15 @@ func _react() -> void:
 					camera.shake(0.09 if e.shield == 0 else 0.055)
 			&"reflect":
 				camera.shake(0.12)
+			&"wheel":
+				camera.shake(0.05)
+			&"guard_hit":
+				camera.shake(0.12 if e.broken else 0.05)
+			&"revived":
+				camera.shake(0.12)
+			&"wave":
+				if e.wave.def.through:
+					camera.shake(0.20 if e.wave.wait == 0 else 0.12)
 			&"slam":
 				camera.shake(0.09 if e.strike.reach < 1.5 else 0.15)
 			&"splat":
@@ -549,6 +607,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_items()
 		KEY_G:
 			_toggle_block()
+		KEY_Y:
+			_toggle_early()
+		KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10:
+			_toggle_early(event.physical_keycode - KEY_F5)
+		KEY_J:
+			_next_hp()
+		KEY_L:
+			_strike(session.battle.fighters[0], 12.0)
+		KEY_K:
+			for fighter in session.battle.fighters:
+				if fighter.slot == 0 or event.shift_pressed:
+					_strike(fighter, 1e6)
 		KEY_R:
 			session.restart()
 			_react()

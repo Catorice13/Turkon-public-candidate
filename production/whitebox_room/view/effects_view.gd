@@ -25,6 +25,7 @@ const Sesame = preload("sesame.gd")
 const Strokes = preload("strokes.gd")
 const Scraps = preload("scraps.gd")
 const MoreFx = preload("more_fx.gd")
+const ItemFx = preload("item_fx.gd")
 const LINK_SECONDS := 0.13
 const Sauces = preload("res://combat/content/sauces/all.gd")
 const ShotDef = preload("res://combat/data/shot_def.gd")
@@ -37,6 +38,8 @@ const TRIGGER := Color("23b5a6")
 const WEAPON := Color("fff6e0")
 ## 花生酱结晶的屏障。
 const SHIELD := Color("ffd98a")
+## 暴击的火花：更大一朵，琥珀金。
+const CRIT := Color("ffc24a")
 const MAX_SPARKS := 256
 const MAX_RIBBONS := 4
 const MAX_SPLATS := 96
@@ -59,6 +62,8 @@ var strokes := Strokes.new()
 ## 茶叶蛋、锅盔、豆花的占位特效。
 var scraps := Scraps.new()
 var more := MoreFx.new(scraps)
+## 早市六件：春卷、护罩、茶叶蛋、双生花。
+var items := ItemFx.new(scraps)
 var _shots := {}
 var _pasta: Array[Mesh] = []
 ## 弹丸定义 → 样板、空闲的节点。
@@ -147,6 +152,7 @@ func _init() -> void:
 	add_child(strokes)
 	add_child(scraps)
 	add_child(more)
+	add_child(items)
 
 
 func setup(target: Battle) -> void:
@@ -284,6 +290,7 @@ func show_off(at: Vector3) -> void:
 	strokes.show_off(at)
 	scraps.show_off(at)
 	more.show_off(at)
+	items.show_off(at)
 
 
 ## 收起所有还亮着的特效。
@@ -306,6 +313,7 @@ func rest() -> void:
 	strokes.rest()
 	scraps.rest()
 	more.rest()
+	items.rest()
 
 
 func _exit_tree() -> void:
@@ -455,7 +463,10 @@ func present(delta: float) -> void:
 					_burst(_face_of(e) + Vector3.UP * 0.1, 0.5, SHIELD, 0.14)
 					numbers.damage(e)
 				elif e.dealt:
-					_burst(e.at + Vector3.UP * chest(e.target), 0.42 if e.amount < 15.0 else 0.75, _hit_tint(e), 0.16)
+					if not (e.target is Fighter and e.lost <= 0.0):
+						# 被护盾整个挡下的，身上不冒火花，罩子自己会亮。
+						var crit: bool = e.get("crit", false)
+						_burst(e.at + Vector3.UP * chest(e.target), (0.42 if e.amount < 15.0 else 0.75) * (1.7 if crit else 1.0), CRIT if crit else _hit_tint(e), 0.22 if crit else 0.16)
 					numbers.damage(e)
 			&"both_hit":
 				_link(e.first.global_position + Vector3.UP * chest(e.first), e.second.global_position + Vector3.UP * chest(e.second))
@@ -473,20 +484,29 @@ func present(delta: float) -> void:
 				if e.shot.def.look == &"sugar_glob":
 					# 摊开的糖和汽由 more_fx.gd 画。
 					continue
+				if e.faint and e.shot.def.look != &"snowball":
+					_faint(e.at + Vector3.UP * 0.72, e.shot.def.blast_radius)
+					continue
 				if e.shot.def.look == &"frost":
 					_burst(e.at + Vector3.UP * 0.6, 0.82, Color("a0e6ff"), 0.25)
 					continue
 				if e.shot.def.look == &"snowball":
 					_melts.append(Vector4(e.at.x, e.at.y, e.at.z, 0.0))
-					_burst(e.at + Vector3.UP * 0.28, e.shot.def.blast_radius * 0.68, Color("ffe5db"), 0.16)
+					if not e.faint:
+						_burst(e.at + Vector3.UP * 0.28, e.shot.def.blast_radius * 0.68, Color("ffe5db"), 0.16)
 					continue
 				var from: Resource = _sauce_of.get(e.shot.def)
-				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22), from.color if from != null else Color("fff3d6"), 0.24 if e.shot.def.blast_radius > 0.0 else 0.12)
+				# 没炸成的只是落地，不画那一大朵。
+				_burst(e.at + Vector3.UP * 0.72, maxf(e.shot.def.blast_radius, 0.22) if e.bang else 0.22, from.color if from != null else Color("fff3d6"), 0.24 if e.bang else 0.12)
 				if from != null:
 					_splat(e.at, maxf(e.shot.def.radius * 3.2, e.shot.def.span * 0.7), from.color)
 			&"blast":
-				var from: Resource = _sauce_of.get(e.by)
-				_burst(e.at + Vector3.UP * 0.45, e.radius, from.color if from != null else TRIGGER, 0.26)
+				if e.faint:
+					_faint(e.at + Vector3.UP * 0.45, e.radius)
+					continue
+				# by 空着的是弹自己命中时炸的，用弹的颜色。
+				var from: Resource = _sauce_of.get(e.by if e.by != &"" else e.shot.def)
+				_burst(e.at + Vector3.UP * 0.45, e.radius, from.color if from != null else (TRIGGER if e.by != &"" else WEAPON), 0.26)
 				if from != null:
 					_splat(e.at, e.radius * 1.9, from.color)
 			&"spray":
@@ -560,6 +580,7 @@ func present(delta: float) -> void:
 	strokes.present(battle, _on_floor)
 	scraps.present(battle, delta, _on_floor)
 	more.present(battle, delta, _on_floor)
+	items.present(battle, delta, _on_floor)
 	surf.present(battle, delta, _on_floor)
 	sesame.present(battle, delta, _on_floor)
 
@@ -620,6 +641,11 @@ func _burst(at: Vector3, size: float, color: Color, life: float) -> void:
 	_next = (_next + 1) % MAX_SPARKS
 
 
+## 紧挨着刚炸过一处：只留一圈很淡的边，不再叠火花和酱渍。伤害和范围照旧。
+func _faint(at: Vector3, size: float) -> void:
+	_burst(at, size, Color(1.0, 0.96, 0.86, 0.30), 0.12)
+
+
 func _put(i: int, at: Vector3, size: float, color: Color, life: float) -> void:
 	_at[i] = at
 	_size[i] = size
@@ -639,7 +665,7 @@ func _show_sparks(delta: float) -> void:
 		var t := clampf(_age[i] / _life[i], 0.0, 1.0)
 		var grown := lerpf(0.25, 1.0, 1.0 - pow(1.0 - t, 3.0)) * _size[i]
 		_sparks.set_instance_transform(shown, Transform3D(facing.scaled(Vector3.ONE * grown), _at[i]))
-		_sparks.set_instance_color(shown, Color(_tint[i], (1.0 - t) * 0.55))
+		_sparks.set_instance_color(shown, Color(_tint[i], (1.0 - t) * 0.55 * _tint[i].a))
 		shown += 1
 	_sparks.visible_instance_count = shown
 

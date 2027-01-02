@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"jaws"
+label = "迅捷尖牙夹"
+description = "咬碎他们！"
+hint = "暴击率 +8%。每击杀一个敌人，暴击伤害 +0.5%，一直留到这局结束。"
+tier = "珍贵"
+taste = 8
+on = &"kill_reward"
+effect = &"grow"
+grows = &"crit_damage"
+value = 0.005
+gives = Dictionary[StringName, float]({
+&"crit_chance": 0.08
+})

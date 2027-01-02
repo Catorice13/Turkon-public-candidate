@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TriggerRule" format=3]
+
+[ext_resource type="Script" path="res://combat/triggers/trigger_rule.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"crown"
+label = "血怒三角冠"
+description = "浴血戴冠"
+hint = "血量低于 70% 时，武器基础伤害 +1、伤害 +20%。低于 35% 时翻倍。"
+tier = "珍贵"
+taste = 6
+gives = Dictionary[StringName, float]({
+&"add": 1.0,
+&"all": 0.2
+})
+hp_below = Array[float]([0.7, 0.35])
+hp_times = Array[float]([1.0, 2.0])
